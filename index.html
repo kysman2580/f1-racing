@@ -1,0 +1,3136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Google Analytics (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VT85Z7DT4X"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-VT85Z7DT4X');
+    </script>
+    <!-- Primary Meta (SEO: Google, Naver) -->
+    <title>F1 Style 3D Racing Game | Real-time Lap &amp; Sector Times – racing.kysman.com</title>
+    <meta name="description" content="Play a real-time 3D F1-style racing game in your browser. Lap times, sector splits, and F1-style dashboard. Best experienced on desktop. Free to play at racing.kysman.com.">
+    <meta name="keywords" content="F1 racing game, 3D racing, browser game, lap time, sector time, F1 dashboard, racing game online, free racing game">
+    <meta name="robots" content="index, follow">
+    <meta name="author" content="racing.kysman.com">
+    <link rel="canonical" href="https://racing.kysman.com/">
+    <!-- Open Graph (Facebook, Kakao, Naver sharing + GEO) -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://racing.kysman.com/">
+    <meta property="og:title" content="F1 Style 3D Racing Game | Real-time Lap &amp; Sector Times">
+    <meta property="og:description" content="Play a real-time 3D F1-style racing game in your browser. Lap times, sector splits, and F1-style dashboard. Best on desktop. Free to play.">
+    <meta property="og:image" content="https://racing.kysman.com/og-image.png">
+    <meta property="og:site_name" content="racing.kysman.com">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:locale:alternate" content="ko_KR">
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://racing.kysman.com/">
+    <meta name="twitter:title" content="F1 Style 3D Racing Game | Real-time Lap &amp; Sector Times">
+    <meta name="twitter:description" content="Play a real-time 3D F1-style racing game in your browser. Lap times, sector splits, F1 dashboard. Free to play.">
+    <meta name="twitter:image" content="https://racing.kysman.com/og-image.png">
+    <!-- International / 해외 유입: hreflang -->
+    <link rel="alternate" hreflang="en" href="https://racing.kysman.com/">
+    <link rel="alternate" hreflang="en-US" href="https://racing.kysman.com/">
+    <link rel="alternate" hreflang="x-default" href="https://racing.kysman.com/">
+    <!-- Theme & PWA-friendly -->
+    <meta name="theme-color" content="#000000">
+    <meta name="format-detection" content="telephone=no">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+    <!-- JSON-LD: Search & AI (GEO) friendly structured data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://racing.kysman.com/#website",
+          "url": "https://racing.kysman.com/",
+          "name": "racing.kysman.com",
+          "description": "F1-style 3D racing game. Real-time lap and sector times, F1 dashboard. Play in browser on desktop.",
+          "inLanguage": ["en", "en-US"],
+          "potentialAction": {
+            "@type": "PlayAction",
+            "target": "https://racing.kysman.com/"
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://racing.kysman.com/#webapp",
+          "name": "F1 Style 3D Racing Game",
+          "url": "https://racing.kysman.com/",
+          "description": "A real-time 3D F1-style racing game you can play in your browser. Features lap times, sector splits, and an F1-style dashboard. Best experienced on desktop. Free to play.",
+          "applicationCategory": "Game",
+          "operatingSystem": "Any",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "dateModified": "2025-02-20"
+        }
+      ]
+    }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            font-family: 'Arial Black', 'Segoe UI', sans-serif;
+            background: #000;
+        }
+
+        /* 모바일 접속 시 PC 이용 안내 */
+        #mobileBlockOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #0a0c10;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+        #mobileBlockOverlay.show { display: flex; }
+        #mobileBlockOverlay .mobile-block-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.8; }
+        #mobileBlockOverlay .mobile-block-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 12px; }
+        #mobileBlockOverlay .mobile-block-desc { font-size: 15px; color: rgba(255,255,255,0.65); line-height: 1.5; }
+        
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            color: white;
+        }
+        #loading .loading-spinner {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 24px;
+            border: 4px solid rgba(255,255,255,0.2);
+            border-top-color: #00d4aa;
+            border-radius: 50%;
+            animation: loading-spin 0.9s linear infinite;
+        }
+        @keyframes loading-spin {
+            to { transform: rotate(360deg); }
+        }
+        #loadingText {
+            font-size: 22px;
+            margin-bottom: 0;
+            text-shadow: 0 0 16px rgba(0,212,170,0.4);
+            color: rgba(255,255,255,0.9);
+        }
+        
+        #hud { z-index: 100; }
+        .race-info-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            min-width: 180px;
+            background: linear-gradient(180deg, rgba(10,12,16,0.92) 0%, rgba(5,6,10,0.95) 100%);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 10px;
+            padding: 16px 20px;
+            font-family: 'Orbitron',monospace;
+            font-size: 15px;
+            color: rgba(255,255,255,0.95);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+        }
+        .race-info-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(0,212,170,0.6), transparent);
+            border-radius: 10px 10px 0 0;
+        }
+        .race-info-panel .race-info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .race-info-panel .race-info-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .race-info-panel .race-info-row:first-child { padding-top: 0; }
+        .race-info-panel .race-info-label { color: rgba(255,255,255,0.6); font-size: 12px; letter-spacing: 0.05em; }
+        .race-info-panel .race-info-value { font-weight: 700; font-size: 17px; color: #00d4aa; text-shadow: 0 0 10px rgba(0,212,170,0.3); }
+        .sector-dashboard {
+            left: auto;
+            right: 20px;
+            min-width: 160px;
+        }
+        .sector-dashboard .race-info-row:first-child { padding-top: 0; border-top: none; }
+        .sector-dashboard .sector-title { font-size: 11px; color: rgba(255,255,255,0.5); letter-spacing: 0.1em; margin-bottom: 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sector-dashboard .sector-subtitle { font-size: 9px; color: rgba(255,255,255,0.35); margin-bottom: 6px; }
+        .sector-val.sector-purple { color: #b388ff; text-shadow: 0 0 10px rgba(179,136,255,0.6); }
+        .sector-val.sector-green { color: #69f0ae; text-shadow: 0 0 10px rgba(105,240,174,0.5); }
+        .sector-val.sector-yellow { color: #ffd54f; }
+        
+        .alert {
+            color: #ff0000 !important;
+            font-weight: bold;
+            animation: blink 0.5s infinite;
+        }
+        
+        .warning {
+            color: #ffa500 !important;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.7; }
+        }
+        @keyframes shiftLightBlink {
+            0%, 40% { opacity: 1; box-shadow: 0 0 12px rgba(255,100,50,0.9); }
+            50%, 100% { opacity: 0.4; box-shadow: 0 0 6px rgba(255,100,50,0.5); }
+        }
+        .rpmBar-wrap.shift-indicator .f1-rpm-segment.on.red { animation: shiftLightBlink 0.2s ease-in-out infinite; }
+        /* ----- F1 스타일 계기판 ----- */
+        .f1-dashboard {
+            position: fixed;
+            bottom: 24px;
+            left: 20px;
+            width: 320px;
+            background: linear-gradient(180deg, #1a1d22 0%, #0d0f12 100%);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px;
+            padding: 14px 18px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+            font-family: 'Rajdhani','Orbitron','Share Tech Mono',monospace;
+            z-index: 100;
+        }
+        .f1-dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .f1-dashboard-main {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 10px;
+        }
+        .f1-gear-box {
+            width: 56px;
+            height: 64px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(0,212,170,0.3);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 20px rgba(0,212,170,0.1);
+        }
+        .f1-gear-box.reverse { border-color: rgba(255,100,80,0.5); box-shadow: inset 0 0 20px rgba(255,80,60,0.1); }
+        .f1-gear-display {
+            font-size: 38px;
+            font-weight: 700;
+            color: #00d4aa;
+            text-shadow: 0 0 16px rgba(0,212,170,0.5);
+            line-height: 1;
+        }
+        .f1-gear-display.reverse { color: #ff6a50; text-shadow: 0 0 16px rgba(255,100,80,0.5); }
+        .f1-speed-box {
+            flex: 1;
+            text-align: right;
+        }
+        .f1-speed-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 2px;
+            text-shadow: 0 0 12px rgba(255,255,255,0.3);
+        }
+        .f1-speed-unit {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-left: 4px;
+        }
+        .f1-rpm-strip {
+            display: flex;
+            gap: 3px;
+            height: 10px;
+            border-radius: 4px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.4);
+        }
+        .f1-rpm-segment {
+            flex: 1;
+            border-radius: 2px;
+            background: rgba(60,65,70,0.8);
+            transition: background 0.05s, box-shadow 0.05s;
+        }
+        .f1-rpm-segment.on { box-shadow: 0 0 8px currentColor; }
+        .f1-rpm-segment.on.green { background: #00e676; color: rgba(0,230,118,0.8); }
+        .f1-rpm-segment.on.yellow { background: #ffd54f; color: rgba(255,213,79,0.8); }
+        .f1-rpm-segment.on.red { background: #ff5252; color: rgba(255,82,82,0.9); }
+        .f1-dashboard-footer {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 4px 12px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.7);
+        }
+        .f1-dashboard-footer span { font-weight: 600; color: #fff; }
+        
+        
+        #gameOver {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 72px;
+            color: #ff0000;
+            text-shadow: 0 0 30px #ff0000;
+            display: none;
+            text-align: center;
+            z-index: 1000;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+        
+        /* ----- F1 스타팅 라이트 (5열 x 4행, 아래서 2개씩 열 순서로 점등 후 전부 소등 = 출발) ----- */
+        .f1-lights-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 8vh;
+            z-index: 1600;
+            pointer-events: none;
+        }
+        .f1-lights-overlay.hidden { display: none; }
+        .f1-lights-gantry {
+            position: relative;
+            background: linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%);
+            border: 3px solid #333;
+            border-radius: 12px;
+            padding: 24px 32px 50px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
+        }
+        .f1-lights-grid {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            align-items: stretch;
+        }
+        .f1-lights-column {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .f1-light {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #2a2a2a;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+            transition: background 0.08s, box-shadow 0.08s;
+        }
+        .f1-light.on {
+            background: #e00;
+            box-shadow: 0 0 12px #f00, 0 0 24px rgba(255,0,0,0.6), inset 0 0 8px rgba(255,100,100,0.5);
+        }
+
+        .disqualify-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1700;
+        }
+        .disqualify-overlay.hidden { display: none; }
+        .disqualify-box {
+            text-align: center;
+            padding: 40px;
+        }
+        .disqualify-title {
+            font-size: 64px;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 0 0 24px #ff0000;
+            margin-bottom: 16px;
+        }
+        .disqualify-desc {
+            font-size: 20px;
+            color: rgba(255,255,255,0.9);
+        }
+
+        /* ----- 닉네임 입력 / 차량 선택 모달 (fly.pieter.com 스타일) ----- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1500;
+        }
+        .modal-overlay.hidden { display: none; }
+        .modal-box {
+            background: rgba(28, 32, 42, 0.95);
+            border: 2px solid rgba(0, 170, 255, 0.4);
+            border-radius: 16px;
+            padding: 28px 36px;
+            max-width: 90%;
+            width: 560px;
+            box-shadow: 0 0 30px rgba(0, 170, 255, 0.2);
+        }
+        #nicknameScreen .modal-box {
+            position: relative;
+            width: 560px;
+            padding: 36px 40px 32px;
+            background: rgba(38, 42, 52, 0.98);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+        }
+        .help-trigger {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            min-width: 28px;
+            height: 28px;
+            border-radius: 0;
+            border: 1px solid transparent;
+            background: transparent;
+            color: rgba(255,255,255,0.85);
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 10px;
+            transition: background 0.2s, border-color 0.2s, color 0.2s;
+        }
+        .help-trigger:hover {
+            border-color: rgba(255,255,255,0.35);
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+        }
+        #gameHelpModal .modal-box {
+            width: min(95vw, 480px);
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding-bottom: 24px;
+        }
+        #gameHelpModal .modal-title { flex-shrink: 0; margin-bottom: 12px; }
+        #gameHelpModal .modal-desc {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.65;
+            margin-bottom: 0;
+            padding-right: 6px;
+            margin-right: -6px;
+        }
+        #gameHelpModal .modal-desc::-webkit-scrollbar { width: 8px; }
+        #gameHelpModal .modal-desc::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+        #gameHelpModal .modal-desc::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+        #gameHelpModal .modal-desc::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+        #gameHelpModal .game-help-footer {
+            flex-shrink: 0;
+            margin-top: 16px;
+            padding-top: 14px;
+            padding-bottom: 4px;
+            border-top: 1px solid rgba(255,255,255,0.12);
+            text-align: right;
+        }
+        #gameHelpModal .game-help-footer .btn-close {
+            padding: 10px 20px;
+            font-size: 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.25);
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.9);
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        #gameHelpModal .game-help-footer .btn-close:hover {
+            background: rgba(255,255,255,0.14);
+            border-color: rgba(255,255,255,0.35);
+        }
+        #gameHelpModal .help-section { margin-bottom: 14px; }
+        #gameHelpModal .help-section:last-child { margin-bottom: 0; }
+        #gameHelpModal .help-section h3 { font-size: 14px; color: rgba(255,255,255,0.95); margin-bottom: 6px; }
+        #gameHelpModal .help-section p, #gameHelpModal .help-section ul { margin-bottom: 6px; font-size: 13px; color: rgba(255,255,255,0.78); }
+        #gameHelpModal .help-section ul { padding-left: 20px; }
+        #gameHelpModal .help-section kbd { background: rgba(255,255,255,0.12); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+        #gameHelpModal .help-sector-caption { font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 10px; margin-bottom: 6px; }
+        #gameHelpModal .help-sector-map-wrap { text-align: center; margin-bottom: 8px; }
+        #gameHelpModal .help-sector-map { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); }
+        #nicknameScreen .modal-title {
+            font-size: 34px;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: #fff;
+            margin-bottom: 4px;
+            line-height: 1.1;
+            text-align: center;
+        }
+        .modal-stack {
+            font-size: 11px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.38);
+            margin-bottom: 20px;
+            letter-spacing: 0.03em;
+        }
+        #nicknameScreen .modal-stack {
+            text-align: center;
+        }
+        .modal-title {
+            font-size: 22px;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+        .modal-desc {
+            color: rgba(255,255,255,0.85);
+            font-size: 14px;
+            margin-bottom: 20px;
+            line-height: 1.45;
+        }
+        #nicknameScreen .modal-desc {
+            font-size: 15px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.68);
+            line-height: 1.6;
+            margin-bottom: 26px;
+        }
+        .modal-input {
+            width: 100%;
+            padding: 14px 16px;
+            font-size: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 10px;
+            background: rgba(0,0,0,0.3);
+            color: #fff;
+            margin-bottom: 20px;
+        }
+        #nicknameScreen .modal-input {
+            padding: 12px 16px;
+            font-size: 16px;
+            font-weight: 400;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.94);
+            color: #1a1a1a;
+            margin-bottom: 18px;
+        }
+        #nicknameScreen .modal-input::placeholder {
+            color: rgba(0, 0, 0, 0.4);
+        }
+        #nicknameScreen .modal-input:focus {
+            outline: none;
+            border-color: rgba(0, 170, 255, 0.5);
+            box-shadow: 0 0 0 2px rgba(0, 170, 255, 0.15);
+        }
+        .modal-input:focus {
+            outline: none;
+            border-color: rgba(0, 170, 255, 0.7);
+            box-shadow: 0 0 12px rgba(0, 170, 255, 0.3);
+        }
+        .modal-input::placeholder { color: rgba(255,255,255,0.4); }
+        .modal-error {
+            color: #ff6666;
+            font-size: 13px;
+            margin-bottom: 12px;
+            min-height: 18px;
+        }
+        #nicknameScreen .modal-error {
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        .btn-primary {
+            width: 100%;
+            padding: 16px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: #22c55e;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            margin-top: 20px;
+        }
+        #nicknameScreen .btn-primary {
+            padding: 14px 20px;
+            font-size: 17px;
+            font-weight: 600;
+            border-radius: 8px;
+            margin-top: 0;
+        }
+        #nicknameScreen .modal-footer {
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+            line-height: 1.5;
+        }
+        #nicknameScreen .modal-footer .footer-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        #nicknameScreen .modal-footer .footer-row:last-child { margin-bottom: 0; }
+        #nicknameScreen .modal-footer a {
+            color: rgba(255,255,255,0.65);
+            text-decoration: none;
+        }
+        #nicknameScreen .modal-footer a:hover { text-decoration: underline; color: rgba(255,255,255,0.85); }
+        #nicknameScreen .modal-footer .footer-sep { color: rgba(255,255,255,0.25); }
+        #nicknameScreen .modal-footer .map-credit { color: rgba(255,255,255,0.45); font-size: 10px; margin-top: 8px; }
+        /* 시작 화면 우측 하단: 후기·버그·아이디어 */
+        .feedback-trigger {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 1501;
+            font-size: 13px;
+            color: rgba(255,255,255,0.55);
+            text-decoration: none;
+            padding: 8px 14px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            background: rgba(0,0,0,0.35);
+            transition: color 0.2s, border-color 0.2s, background 0.2s;
+        }
+        .feedback-trigger:hover { color: rgba(255,255,255,0.9); border-color: rgba(0,212,170,0.5); background: rgba(0,0,0,0.5); }
+        #nicknameScreen.hidden .feedback-trigger { display: none; }
+        #nicknameScreen.hidden .records-trigger { display: none; }
+        .records-trigger { position: absolute; left: 20px; bottom: 20px; padding: 10px 16px; font-size: 13px; border-radius: 8px; background: rgba(0,0,0,0.4); color: rgba(255,255,255,0.9); text-decoration: none; border: 1px solid rgba(255,255,255,0.2); }
+        .records-trigger:hover { background: rgba(0,212,170,0.2); color: #00d4aa; border-color: #00d4aa; }
+        #raceEndBtnWrap { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: none; }
+        #raceEndBtnWrap.visible { display: block; }
+        #raceEndBtn { padding: 10px 18px; font-size: 13px; border-radius: 8px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.3); cursor: pointer; }
+        #raceEndBtn:hover { background: rgba(200,60,60,0.4); border-color: rgba(255,100,100,0.6); }
+        #endRaceModal .modal-box { width: min(95vw, 400px); background: rgba(10,12,16,0.95); }
+        #endRaceModal .end-race-times { margin: 16px 0; padding: 16px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; font-size: 15px; color: #fff; }
+        #endRaceModal .end-race-times .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: rgba(255,255,255,0.95); }
+        #endRaceModal .end-race-times .row:last-child { margin-bottom: 0; }
+        #endRaceModal .end-race-times .row span:first-child { color: rgba(255,255,255,0.85); font-weight: 500; }
+        #endRaceModal .end-race-times .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; color: #00d4aa; font-size: 16px; }
+        #endRaceModal .end-race-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+        #endRaceModal .end-race-actions button { padding: 10px 18px; border-radius: 8px; cursor: pointer; border: none; font-size: 14px; }
+        #endRaceModal .btn-end-only { background: rgba(255,255,255,0.15); color: #fff; }
+        #endRaceModal .btn-submit-record { background: #00d4aa; color: #0a0c10; font-weight: 600; }
+        #recordsModal .modal-box { width: min(95vw, 520px); max-height: 85vh; overflow: hidden; display: flex; flex-direction: column; background: rgba(10,12,16,0.92); backdrop-filter: blur(8px); }
+        #recordsModal .records-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+        #recordsModal .records-tabs button { padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.9); cursor: pointer; font-size: 13px; }
+        #recordsModal .records-tabs button.active { border-color: #00d4aa; background: rgba(0,212,170,0.2); color: #00d4aa; }
+        #recordsModal .records-list { overflow-y: auto; flex: 1; min-height: 200px; }
+        #recordsModal .record-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 14px; color: #fff; }
+        #recordsModal .record-row.me { background: rgba(0,212,170,0.12); color: #00d4aa; }
+        #recordsModal .record-rank { width: 28px; font-weight: 600; color: rgba(255,255,255,0.7); }
+        #recordsModal .record-nickname { flex: 1; min-width: 0; color: inherit; }
+        #recordsModal .record-row.me .record-nickname { color: #00d4aa; }
+        #recordsModal .record-vehicle { width: 90px; flex-shrink: 0; font-size: 12px; color: rgba(255,255,255,0.65); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #recordsModal .record-row.me .record-vehicle { color: rgba(0,212,170,0.9); }
+        #recordsModal .record-time { font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.95); }
+        #recordsModal .record-row.me .record-time { color: #00d4aa; }
+        #recordsModal .records-empty { padding: 24px; text-align: center; color: rgba(255,255,255,0.45); }
+        #recordsModal .btn-close { width: 100%; padding: 12px 18px; font-size: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.9); cursor: pointer; margin-top: 12px; transition: background 0.2s, border-color 0.2s; }
+        #recordsModal .btn-close:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.35); }
+        /* 후기·버그·아이디어 모달 */
+        #feedbackModal .modal-box { width: min(95vw, 440px); }
+        #feedbackModal .feedback-type-row { display: flex; gap: 10px; margin-bottom: 14px; }
+        #feedbackModal .feedback-type-btn {
+            flex: 1;
+            padding: 10px 12px;
+            font-size: 13px;
+            border: 1px solid rgba(255,255,255,0.25);
+            border-radius: 8px;
+            background: rgba(0,0,0,0.3);
+            color: rgba(255,255,255,0.85);
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        #feedbackModal .feedback-type-btn:hover { border-color: rgba(255,255,255,0.4); background: rgba(0,0,0,0.4); }
+        #feedbackModal .feedback-type-btn.active { border-color: #00d4aa; background: rgba(0,212,170,0.12); color: #00d4aa; }
+        #feedbackModal .feedback-body { width: 100%; min-height: 100px; padding: 12px 14px; font-size: 14px; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; background: rgba(0,0,0,0.3); color: #fff; resize: vertical; margin-bottom: 12px; }
+        #feedbackModal .feedback-body::placeholder { color: rgba(255,255,255,0.4); }
+        #feedbackModal .feedback-row { margin-bottom: 12px; }
+        #feedbackModal .feedback-contact { width: 100%; padding: 10px 12px; font-size: 13px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: rgba(0,0,0,0.25); color: #fff; }
+        #feedbackModal .feedback-country { width: 100%; padding: 10px 12px; font-size: 14px; font-weight: 500; border: 1px solid rgba(255,255,255,0.5); border-radius: 8px; background: rgba(30,35,45,0.9); color: #fff; margin-bottom: 16px; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23fff' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+#feedbackModal .feedback-country option { background: #1e232d; color: #fff; }
+        #feedbackModal .feedback-contact::placeholder { color: rgba(255,255,255,0.4); }
+        #feedbackModal .feedback-actions { display: flex; gap: 10px; justify-content: flex-end; }
+        #feedbackModal .feedback-actions button { padding: 10px 18px; font-size: 14px; border-radius: 8px; cursor: pointer; border: none; }
+        #feedbackModal .btn-close { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.9); }
+        #feedbackModal .btn-send { background: #00d4aa; color: #0a0c10; font-weight: 600; }
+        #feedbackModal .btn-close:hover { background: rgba(255,255,255,0.18); }
+        #feedbackModal .btn-send:hover { background: #00e6b8; }
+        .btn-primary:hover { background: #16a34a; }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-primary:disabled { background: #555; cursor: not-allowed; }
+        #gameLoadOverlay {
+            position: fixed; inset: 0; z-index: 10000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.85); color: #fff;
+        }
+        #gameLoadOverlay.hidden { display: none; }
+        #gameLoadOverlay .game-load-spinner {
+            width: 48px; height: 48px; margin-bottom: 16px;
+            border: 4px solid rgba(255,255,255,0.2); border-top-color: #22c55e; border-radius: 50%;
+            animation: game-load-spin 0.9s linear infinite;
+        }
+        @keyframes game-load-spin { to { transform: rotate(360deg); } }
+        #gameLoadOverlay .game-load-text { font-size: 18px; font-weight: 500; }
+        #vehicleSelectScreen .modal-box { width: min(95vw, 920px); }
+        #vehicleList {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            gap: 14px;
+            justify-content: center;
+            align-items: stretch;
+        }
+        .vehicle-card {
+            background: #1a1d24;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            flex: 1 1 0;
+            min-width: 160px;
+            max-width: 260px;
+            cursor: pointer;
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+        .vehicle-card:hover {
+            transform: scale(1.05);
+            border-color: #22c55e;
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.35);
+        }
+        .vehicle-card.selected {
+            border-color: #22c55e;
+            box-shadow: 0 0 0 2px #22c55e, 0 0 14px rgba(34, 197, 94, 0.3);
+        }
+        .vehicle-card.selected:hover {
+            border-color: #22c55e;
+            box-shadow: 0 0 0 2px #22c55e, 0 0 20px rgba(34, 197, 94, 0.4);
+        }
+        .vehicle-card.paid-locked { cursor: pointer; }
+        .vehicle-card.paid-locked:hover { border-color: #22c55e; box-shadow: 0 0 20px rgba(34,197,94,0.4); }
+        /* 이미지 영역: 16:9 + cover → Solid White처럼 위아래 빈 공간 없이 꽉 차게 */
+        .vehicle-card .vehicle-img-wrap {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: linear-gradient(180deg, #2d323c 0%, #252830 50%, #1e2128 100%);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.4);
+            font-size: 14px;
+        }
+        .vehicle-card .vehicle-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+        }
+        .vehicle-card .name { font-size: 13px; font-weight: 300; color: #fff; margin-bottom: 8px; }
+        .vehicle-card .vehicle-price { font-size: 13px; font-weight: 300; color: #fff; margin-bottom: 12px; }
+        .vehicle-card .specs { list-style: none; font-size: 12px; font-weight: 400; color: rgba(255,255,255,0.7); line-height: 1.8; margin-bottom: 0; text-align: center; padding: 0 4px 6px; }
+        .vehicle-card .specs li { margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vehicle-card .badge { display: none; }
+        #paymentSuccessBanner { display: none; margin-bottom: 12px; padding: 12px 14px; background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.5); border-radius: 8px; color: #86efac; font-size: 13px; line-height: 1.5; }
+        #paymentSuccessBanner.show { display: block; }
+        .unlock-link-request { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.15); }
+        .unlock-link-trigger { background: none; border: none; padding: 0; color: rgba(255,255,255,0.85); font-size: 13px; text-decoration: underline; cursor: pointer; }
+        .unlock-link-trigger:hover { color: #86efac; }
+        .unlock-link-form { margin-top: 10px; }
+        .unlock-link-form.hidden { display: none; }
+        .unlock-link-desc { font-size: 12px; color: rgba(255,255,255,0.7); margin-bottom: 8px; }
+        .unlock-link-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+        .unlock-link-email { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.3); color: #fff; font-size: 13px; }
+        .unlock-link-email::placeholder { color: rgba(255,255,255,0.4); }
+        .unlock-link-btn { padding: 8px 14px; border-radius: 6px; border: none; background: rgba(34,197,94,0.25); color: #86efac; font-size: 13px; cursor: pointer; }
+        .unlock-link-btn:hover { background: rgba(34,197,94,0.4); }
+        .unlock-link-result { font-size: 12px; color: rgba(255,255,255,0.8); line-height: 1.5; }
+        .unlock-link-result a { color: #22c55e; }
+        .vehicle-select-notice { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 10px; margin-bottom: 4px; text-align: center; }
+        .vehicle-select-notice .emph { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <!-- SEO/GEO: Crawlable & AI-friendly page summary (visually hidden, not displayed in game) -->
+    <div class="sr-only" aria-hidden="true" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">
+        <h1>F1 Style 3D Racing Game</h1>
+        <p>Play a real-time 3D F1-style racing game in your browser. Features lap times, sector splits, and an F1-style dashboard. Best on desktop. Free to play at racing.kysman.com.</p>
+    </div>
+    <!-- 모바일 접속 시 표시 (PC에서만 이용 가능 안내) -->
+    <div id="mobileBlockOverlay" aria-live="polite">
+        <div class="mobile-block-icon">🖥️</div>
+        <div class="mobile-block-title">Please use on PC</div>
+        <div class="mobile-block-desc">This service is not available on mobile.<br>Please use a desktop (PC) browser.</div>
+    </div>
+    <script>
+        (function() {
+            var ua = navigator.userAgent || '';
+            var mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (window.innerWidth > 0 && window.innerWidth <= 768);
+            if (mobile) document.getElementById('mobileBlockOverlay').classList.add('show');
+        })();
+    </script>
+
+    <!-- 진입 시 먼저 표시: 차량·트랙 로드 후 닉네임 창으로 전환 -->
+    <div id="loading">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div id="loadingText">Loading vehicle & track…</div>
+    </div>
+
+    <!-- 닉네임 입력 화면 (차량·트랙 로드 완료 후 표시) -->
+    <div id="nicknameScreen" class="modal-overlay hidden">
+        <div class="modal-box">
+            <button type="button" class="help-trigger" id="nicknameHelpTrigger" aria-label="How to play · Rules">RULE</button>
+            <div class="modal-title">racing.kysman.com</div>
+            <div class="modal-stack">Built with Three.js · Yuka · Cursor · GLTF</div>
+            <div class="modal-desc">8-speed gearbox and real F1-style starting lights!
+                Enjoy drift and high-speed driving on the circuit.
+                Enter your nickname and start your engine!</div>
+            <input type="text" id="nicknameInput" class="modal-input" placeholder="Nickname (3–12 chars)" maxlength="12" autocomplete="username" />
+            <div id="nicknameError" class="modal-error"></div>
+            <button type="button" id="nicknamePlayBtn" class="btn-primary">Join Race</button>
+            <div class="modal-footer">
+                <div class="footer-row">
+                    <a href="terms.html" target="_blank" id="linkTerms">Terms of Service</a>
+                    <span class="footer-sep">|</span>
+                    <a href="privacy.html" target="_blank" id="linkPrivacy">Privacy Policy</a>
+                </div>
+                <div class="map-credit">Track: 1992 Spa Francorchamps by Dave Love SketchFab (CC-BY-4.0) · <a href="terms.html#credits" target="_blank">Credits</a></div>
+            </div>
+        </div>
+        <a href="#" class="feedback-trigger" id="feedbackTrigger" aria-label="Feedback · Bug · Idea">Feedback · Bug · Idea</a>
+        <a href="#" class="records-trigger" id="recordsTrigger" aria-label="Records · Leaderboard">🏁 Records · Leaderboard</a>
+    </div>
+
+    <!-- 게임 방법 모달 -->
+    <div id="gameHelpModal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-title">How to Play</div>
+            <div class="modal-desc">
+                <div class="help-section">
+                    <h3>Controls</h3>
+                    <p><kbd>↑</kbd> or <kbd>W</kbd> Accelerate · <kbd>↓</kbd> or <kbd>S</kbd> Brake / Reverse</p>
+                    <p><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</p>
+                    <p><kbd>Space</kbd> Upshift (8 gears). Downshift is automatic.</p>
+                </div>
+                <div class="help-section">
+                    <h3>Race</h3>
+                    <p>When the F1-style lights go out, go! Moving before that results in disqualification.</p>
+                    <p>Off the track you hit grass: speed is limited and grip is reduced.</p>
+                    <p>Lap times and sectors (S1, S2, S3) are saved and can be submitted to the leaderboard.</p>
+                    <p class="help-sector-caption">Sector layout (S1, S2, S3)</p>
+                    <div class="help-sector-map-wrap">
+                        <img src="assets/sector-map.png" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
+                    </div>
+                </div>
+                <div class="help-section">
+                    <h3>Vehicles</h3>
+                    <p>Default vehicles are free. Some vehicles are paid; after purchase they unlock on this device. You can buy them on the vehicle selection screen.</p>
+                </div>
+            </div>
+            <div class="game-help-footer">
+                <button type="button" class="btn-close" id="gameHelpModalClose">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 후기·버그·아이디어 모달 -->
+    <div id="feedbackModal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-title">Feedback · Bug · Idea</div>
+            <div class="modal-desc">Your feedback helps us improve the service.</div>
+            <div class="feedback-type-row">
+                <button type="button" class="feedback-type-btn active" data-type="Review">Review</button>
+                <button type="button" class="feedback-type-btn" data-type="Bug">Bug Report</button>
+                <button type="button" class="feedback-type-btn" data-type="Idea">Idea</button>
+            </div>
+            <textarea class="feedback-body" id="feedbackBody" placeholder="Enter your message..."></textarea>
+            <div class="feedback-row">
+                <input type="text" class="feedback-contact" id="feedbackContact" placeholder="Contact (optional, email or nickname)" />
+            </div>
+            <select class="feedback-country" id="feedbackCountry" aria-label="Country / Region">
+                <option value="">Country / Region (optional)</option>
+                <option value="South Korea">South Korea</option>
+                <option value="United States">United States</option>
+                <option value="Japan">Japan</option>
+                <option value="China">China</option>
+                <option value="Other">Other</option>
+            </select>
+            <div class="feedback-actions">
+                <button type="button" class="btn-close" id="feedbackModalClose">Close</button>
+                <button type="button" class="btn-send" id="feedbackSend">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 차량 선택 화면 (닉네임 확인 후 표시, 현재 1대만) -->
+    <div id="vehicleSelectScreen" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-title">Select Vehicle</div>
+            <div class="modal-desc">Choose your car for the race.</div>
+            <div id="paymentSuccessBanner" aria-live="polite"></div>
+            <!-- 차량 이름은 JS의 VEHICLE_DISPLAY_NAMES 에서만 수정 (표시 시 반영됨) -->
+            <div id="vehicleList">
+                <div class="vehicle-card" data-vehicle-id="kysman">
+                    <div class="vehicle-img-wrap">
+                        <img class="vehicle-img" src="assets/CarThumbnail/kysman.png" alt="" onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='block');">
+                        <span class="vehicle-img-placeholder" style="display:none;">Vehicle</span>
+                    </div>
+                    <div class="name">—</div>
+                    <div class="vehicle-price">—</div>
+                    <ul class="specs"><li>—</li><li>—</li><li>—</li></ul>
+                    <div class="badge"></div>
+                </div>
+                <div class="vehicle-card" data-vehicle-id="tcrWhite">
+                    <div class="vehicle-img-wrap">
+                        <img class="vehicle-img" src="assets/CarThumbnail/TCR_White.png" alt="" onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='block');">
+                        <span class="vehicle-img-placeholder" style="display:none;">Vehicle</span>
+                    </div>
+                    <div class="name">—</div>
+                    <div class="vehicle-price">—</div>
+                    <ul class="specs"><li>—</li><li>—</li><li>—</li></ul>
+                    <div class="badge"></div>
+                </div>
+                <div class="vehicle-card" data-vehicle-id="redBlack">
+                    <div class="vehicle-img-wrap">
+                        <img class="vehicle-img" src="assets/CarThumbnail/red-black.png" alt="" onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='block');">
+                        <span class="vehicle-img-placeholder" style="display:none;">Vehicle</span>
+                    </div>
+                    <div class="name">—</div>
+                    <div class="vehicle-price">—</div>
+                    <ul class="specs"><li>—</li><li>—</li><li>—</li></ul>
+                    <div class="badge"></div>
+                </div>
+                <div class="vehicle-card" data-vehicle-id="white">
+                    <div class="vehicle-img-wrap">
+                        <img class="vehicle-img" src="assets/CarThumbnail/white.png" alt="" onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='block');">
+                        <span class="vehicle-img-placeholder" style="display:none;">Vehicle</span>
+                    </div>
+                    <div class="name">—</div>
+                    <div class="vehicle-price">—</div>
+                    <ul class="specs"><li>—</li><li>—</li><li>—</li></ul>
+                    <div class="badge"></div>
+                </div>
+                <div class="vehicle-card" data-vehicle-id="green">
+                    <div class="vehicle-img-wrap">
+                        <img class="vehicle-img" src="assets/CarThumbnail/green.png" alt="" onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='block');">
+                        <span class="vehicle-img-placeholder" style="display:none;">Vehicle</span>
+                    </div>
+                    <div class="name">—</div>
+                    <div class="vehicle-price">—</div>
+                    <ul class="specs"><li>—</li><li>—</li><li>—</li></ul>
+                    <div class="badge"></div>
+                </div>
+            </div>
+            <p class="vehicle-select-notice">Paid vehicles are digital goods; <span class="emph">no refunds or cancellations</span> after purchase.</p>
+            <button type="button" id="vehicleStartBtn" class="btn-primary">Start</button>
+            <div id="unlockLinkRequest" class="unlock-link-request">
+                <button type="button" id="unlockLinkTrigger" class="unlock-link-trigger">Already purchased?</button>
+                <div id="unlockLinkForm" class="unlock-link-form hidden">
+                    <div class="unlock-link-desc">Already purchased? Enter the email you used at checkout. We'll send a one-time login link to unlock the paid vehicle in this browser.</div>
+                    <div class="unlock-link-row">
+                        <input type="email" id="unlockLinkEmail" placeholder="Email used at checkout" class="unlock-link-email">
+                        <button type="button" id="unlockLinkRequestBtn" class="unlock-link-btn">Get link</button>
+                    </div>
+                    <div id="unlockLinkResult" class="unlock-link-result"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 차량·트랙 로드 중 전체 화면 (차량 선택 화면 진입 시 표시, 로드 완료 후 숨김) -->
+    <div id="gameLoadOverlay" class="hidden">
+        <div class="game-load-spinner"></div>
+        <div class="game-load-text">Loading vehicle &amp; track…</div>
+    </div>
+
+    <div class="race-info-panel">
+        <div class="race-info-row">
+            <span class="race-info-label">TIME</span>
+            <span class="race-info-value" id="totalTime">0:00</span>
+        </div>
+        <div class="race-info-row">
+            <span class="race-info-label">LAP</span>
+            <span class="race-info-value" id="lapCount">1</span>
+        </div>
+        <div class="race-info-row">
+            <span class="race-info-label">CURR</span>
+            <span class="race-info-value" id="currentLapTime">0:00.00</span>
+        </div>
+        <div class="race-info-row">
+            <span class="race-info-label">BEST</span>
+            <span class="race-info-value" id="bestLapTime">—</span>
+        </div>
+    </div>
+    <div id="sectorDashboard" class="race-info-panel sector-dashboard">
+        <div class="sector-title">SECTOR BEST</div>
+        <div class="sector-subtitle">Start→S1 / S1→S2 / S2→Finish</div>
+        <div id="sectorTimesContainer">
+            <div class="race-info-row"><span class="race-info-label">S1</span><span class="race-info-value sector-val" data-sector="S1">—</span></div>
+            <div class="race-info-row"><span class="race-info-label">S2</span><span class="race-info-value sector-val" data-sector="S2">—</span></div>
+            <div class="race-info-row"><span class="race-info-label">S3</span><span class="race-info-value sector-val" data-sector="S3">—</span></div>
+        </div>
+    </div>
+    <div id="hud" class="f1-dashboard">
+        <div class="f1-dashboard-header">
+            <span id="trackName">—</span>
+            <span id="hudNickname">—</span>
+        </div>
+        <div class="f1-dashboard-main">
+            <div id="gearBox" class="f1-gear-box">
+                <span id="gearDisplay" class="f1-gear-display">1</span>
+            </div>
+            <div class="f1-speed-box">
+                <span id="speed" class="f1-speed-value">0</span><span class="f1-speed-unit">km/h</span>
+            </div>
+        </div>
+        <div id="rpmBarWrap" class="rpmBar-wrap f1-rpm-strip">
+            <div class="f1-rpm-segment" data-i="0"></div><div class="f1-rpm-segment" data-i="1"></div><div class="f1-rpm-segment" data-i="2"></div><div class="f1-rpm-segment" data-i="3"></div><div class="f1-rpm-segment" data-i="4"></div><div class="f1-rpm-segment" data-i="5"></div><div class="f1-rpm-segment" data-i="6"></div><div class="f1-rpm-segment" data-i="7"></div><div class="f1-rpm-segment" data-i="8"></div><div class="f1-rpm-segment" data-i="9"></div><div class="f1-rpm-segment" data-i="10"></div><div class="f1-rpm-segment" data-i="11"></div>
+        </div>
+        <div class="f1-dashboard-footer">
+            <span>P<span id="position">1</span></span>
+        </div>
+    </div>
+    
+    <div id="raceEndBtnWrap"><button type="button" id="raceEndBtn">Submit record</button></div>
+    <div id="gameOver">
+        Busted!<br>
+        <div style="font-size: 36px; margin-top: 20px;">GAME OVER</div>
+        <div style="font-size: 24px; margin-top: 20px;">Press F5 to restart</div>
+    </div>
+
+    <!-- F1 스타팅 라이트 (차량 선택 후 시작 시 연출) -->
+    <div id="f1LightsOverlay" class="f1-lights-overlay hidden">
+        <div class="f1-lights-gantry">
+            <div class="f1-lights-grid" id="f1LightsGrid"></div>
+        </div>
+    </div>
+
+    <div id="disqualifyOverlay" class="disqualify-overlay hidden">
+        <div class="disqualify-box">
+            <div class="disqualify-title">Disqualified!</div>
+            <div class="disqualify-desc">You moved before the lights went out.<br>Restarting...</div>
+        </div>
+    </div>
+
+    <!-- 레이스 종료 시 기록 갱신 선택 모달 -->
+    <div id="endRaceModal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-title">Race Over</div>
+            <div class="modal-desc">Submit your best lap to the server?</div>
+            <div id="endRaceTimes" class="end-race-times"></div>
+            <div class="end-race-actions">
+                <button type="button" class="btn-end-only" id="endRaceOnlyBtn">End</button>
+                <button type="button" class="btn-submit-record" id="endRaceSubmitBtn">Submit record</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 리더보드 모달 (닉네임 화면에서 열기) -->
+    <div id="recordsModal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-title">🏁 Records · Leaderboard</div>
+            <div class="records-tabs">
+                <button type="button" class="active" data-sort="lap">Lap time</button>
+                <button type="button" data-sort="s1">S1</button>
+                <button type="button" data-sort="s2">S2</button>
+                <button type="button" data-sort="s3">S3</button>
+            </div>
+            <div id="recordsList" class="records-list"></div>
+            <button type="button" class="btn-close" id="recordsModalClose">Close</button>
+        </div>
+    </div>
+
+    <audio id="bgmNormal" loop preload="auto">
+        <source src="nomalDrive.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="bgmCrowd" loop preload="auto">
+        <source src="assets/Sound/200809__webbfilmsuk__f1-crowd-air-horns.wav" type="audio/wav">
+    </audio>
+    <audio id="bgmRace" loop preload="auto"></audio>
+    <!-- Three.js (ES module for GLTFLoader) + Yuka -->
+    <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"}}
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/yuka@0.7.8/build/yuka.min.js"></script>
+    <script src="recorded-path.js"></script>
+    
+    <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/DRACOLoader.js';
+    import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/libs/meshopt_decoder.module.js';
+
+    // 공용 GLTF 로더 (Draco 압축 + Meshopt GLB 지원)
+    const gltfLoader = new GLTFLoader();
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+    gltfLoader.setDRACOLoader(dracoLoader);
+    if (typeof gltfLoader.setMeshoptDecoder === 'function') gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+
+    // 단일 파일 개발. 추후 레이싱카 여러 대 추가해 실제 경주 느낌으로 확장 예정
+
+        // ========== 게임 상태 ==========
+        let gameOver = false;
+        let gameStartTime = Date.now();
+        let survivalTime = 0;
+        let raceStartTime = null;  // 출발한 순간(차량이 움직이기 시작할 때)부터 시간 측정
+        const DEPART_SPEED_THRESHOLD = 0.03;  // 이 속도(약 3km/h) 이상이면 출발로 간주
+        // F1 타이밍 (세션 시간 = raceStartTime 기준 초, 출발 전에는 0)
+        let lapCount = 1;
+        let lapStartSessionTime = 0;   // 현재 랩 시작 시점 (세션 초)
+        let lastFinishTime = 0;       // 마지막 피니시 통과 시점 (세션 초)
+        let lastS1Time = 0;
+        let lastS2Time = 0;
+        let bestLapTime = null;       // 베스트 랩 (초)
+        let bestS1 = null, bestS2 = null, bestS3 = null;           // 개인 베스트 섹터 (초)
+        let sessionBestS1 = null, sessionBestS2 = null, sessionBestS3 = null; // 퍼플 (세션 베스트)
+        let lastCrossTimeS1 = 0, lastCrossTimeS2 = 0, lastCrossTimeFinish = 0; // 스플릿별 cooldown (타임스탬프)
+        let hasLeftFinishLine = false; // 출발 후 피니시에서 멀어졌는지 (첫 피니시 통과는 랩 미인정)
+        let gameStarted = false;
+        // 한 바퀴 경로 기록 (50ms 간격). 완주 시 recordedPath에 저장 후 클립보드 복사
+        const RECORD_PATH_INTERVAL_MS = 50;
+        let recordPathBuffer = [];
+        let recordedPath = [];
+        let lastRecordTime = 0;
+        let lightsOutHappened = false;  // F1 신호 전부 꺼진 시점 (이전에 움직이면 실격)
+        // 닉네임/차량 (로컬 저장, 추후 레이싱카 멀티 확장용)
+        let playerNickname = '';
+        let selectedVehicleId = 'kysman';
+        let loadedVehicleId = null;  // 차량 선택 화면 진입 시 미리 로드한 차량 (Start 시 동일하면 재로드 생략)
+        const STORAGE_NICKNAME = 'seoulDrift_nickname';
+        const STORAGE_VEHICLE = 'seoulDrift_vehicle';
+        // 로컬에서 게임 실행 시 Worker 주소 (로컬: 'http://localhost:8787')
+        const LOCAL_API_BASE = 'http://localhost:8787';
+        // 앞단: race.kysman.com, API: Worker
+        const PRODUCTION_API_BASE = 'https://racing-api.kysman2580.workers.dev';
+        const isLocal = typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+        const RACING_API_BASE = isLocal ? LOCAL_API_BASE : PRODUCTION_API_BASE;
+        // 배포 시 콘솔 로그 숨김. 로컬 또는 ?debug=true 일 때만 출력 (디버깅 시 아래 if 블록 주석 처리)
+        const DEBUG_LOGS = isLocal || (typeof location !== 'undefined' && location.search.includes('debug=true'));
+        // if (!DEBUG_LOGS && typeof console !== 'undefined') {
+        //     const noop = function () {};
+        //     console.log = console.warn = console.error = console.info = console.debug = noop;
+        // }
+        const PLAYER_HEIGHT_ABOVE_TRACK = 0.5; // 트랙 바닥(y=0) 기준 차량 높이 (공중에 뜨면 줄이기)
+        const PLAYER_CAR_SIZE = 11;            // 플레이어 차 크기 (숫자 키울수록 차가 커짐, 8→11)
+
+        const bgmNormal = document.getElementById('bgmNormal');
+        const bgmCrowd = document.getElementById('bgmCrowd');
+        const bgmRace = document.getElementById('bgmRace');
+        const BGM_RACE_TRACKS = [
+            'assets/Sound/freesound_community-f1practice3melbgp2012dr066-23465.mp3',
+            'assets/Sound/freesound_community-long-beach-indy-car-2014-04-13-20067.mp3'
+        ];
+        let audioStarted = false;
+
+        // ========== Three.js 기본 세팅 ==========
+        const scene = new THREE.Scene();
+        const SCENE_FOG_NEAR = 500;
+        const SCENE_FOG_FAR = 4000;
+        scene.fog = new THREE.Fog(0x9dd4eb, SCENE_FOG_NEAR, SCENE_FOG_FAR);
+        scene.background = new THREE.Color(0x87ceeb); // 스카이박스 안 나올 때 기본 하늘색
+
+        // 하늘: skybox.glb (안 보이면 SKYBOX_SIDE 바꿔보기)
+        const SKYBOX_GLB_PATH = 'assets/sky/skybox.glb';
+        const SKYBOX_SCALE = 10000;
+        const SKYBOX_SIDE = THREE.DoubleSide; // DoubleSide=양쪽 다 그림. 안 보이면 BackSide 또는 FrontSide로 바꿔보기
+        gltfLoader.load(SKYBOX_GLB_PATH, function(gltf) {
+            const root = gltf.scene;
+            root.position.set(0, 0, 0);
+            root.scale.setScalar(SKYBOX_SCALE);
+            root.traverse(function(c) {
+                if (c.isMesh && c.material) {
+                    c.material.depthWrite = false;
+                    c.material.fog = false;
+                    c.material.side = SKYBOX_SIDE;
+                }
+            });
+            scene.add(root);
+            // console.log('[Sky] skybox.glb 적용됨 (side:', SKYBOX_SIDE === THREE.DoubleSide ? 'DoubleSide' : SKYBOX_SIDE === THREE.BackSide ? 'BackSide' : 'FrontSide', ')');
+        }, undefined, function(err) { /* console.warn('[Sky] skybox.glb 로드 실패:', err); */ });
+
+        // near·far: far가 너무 크면 멀리 지형이 깨져 보이고, 너무 작으면 스카이박스(SKYBOX_SCALE 10000)가 잘려서 하늘이 안 보임
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 1, 90000);
+        camera.position.set(0, 6, -10);
+        const cameraLookTarget = new THREE.Vector3(0, 0, 0);
+        
+        // 성능 옵션 (저사양 시 조정)
+        const PERF_PIXEL_RATIO_MAX = 1.25;
+        const PERF_SHADOW_MAP_SIZE = 1024;
+        const PERF_SHADOW_ENABLED = true;
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 2, PERF_PIXEL_RATIO_MAX));
+        renderer.shadowMap.enabled = PERF_SHADOW_ENABLED;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        if (renderer.outputEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+        document.body.appendChild(renderer.domElement);
+
+        // PBR 환경맵 (차량에만 적용). scene.environment 쓰면 스카이박스/배경까지 바뀌므로 차량 머티리얼에만 envMap 지정
+        let carEnvMap = null;
+        try {
+            const size = 4;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#b0b8c0';
+            ctx.fillRect(0, 0, size, size);
+            carEnvMap = new THREE.CubeTexture(Array(6).fill(canvas));
+            carEnvMap.needsUpdate = true;
+        } catch (e) { /* console.warn('[PBR] 차량 envMap 생성 실패:', e); */ }
+
+        // Yuka 초기화
+        const time = new YUKA.Time();
+        const entityManager = new YUKA.EntityManager();
+
+        // 트랙·오브젝트를 담는 그룹 (AR/GPS 제거 후 단순화)
+        const trackContainer = new THREE.Group();
+        scene.add(trackContainer);
+
+        const ambientLight = new THREE.AmbientLight(0x6688aa, 0.55);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xaaccff, 0.7);
+        directionalLight.position.set(50, 100, 50);
+        directionalLight.castShadow = PERF_SHADOW_ENABLED;
+        directionalLight.shadow.mapSize.width = PERF_SHADOW_MAP_SIZE;
+        directionalLight.shadow.mapSize.height = PERF_SHADOW_MAP_SIZE;
+        directionalLight.shadow.camera.left = -800;
+        directionalLight.shadow.camera.right = 800;
+        directionalLight.shadow.camera.top = 800;
+        directionalLight.shadow.camera.bottom = -800;
+        scene.add(directionalLight);
+
+
+        // 플레이어 (Group: 회전이 자식 차량 모델에 전달되어야 함)
+        const player = new THREE.Group();
+        player.matrixAutoUpdate = true;
+        player.position.set(0, PLAYER_HEIGHT_ABOVE_TRACK, 0);
+        const playerPlaceholder = new THREE.Mesh(
+            new THREE.BoxGeometry(2, 1, 4),
+            new THREE.MeshStandardMaterial({ color: 0xff0000, metalness: 0.7, roughness: 0.3 })
+        );
+        playerPlaceholder.castShadow = PERF_SHADOW_ENABLED;
+        player.add(playerPlaceholder);
+        scene.add(player);
+
+        // ========== F1 스타일 기어/엔진 ==========
+        const F1_GEARS = 8;
+        // 기어별 최대 속도 (게임 단위, ×100 = km/h). 1단 낮음 → 8단 320 km/h
+        const F1_GEAR_MAX_SPEED = [0.30, 0.52, 0.68, 1.00, 1.42, 1.90, 2.50, 3.6]; // 8단 360 km/h (1·2단 상향으로 변속 시 끊김 완화)
+        const F1_REVERSE_MAX = 0.25;           // 후진 최대
+        const F1_SHIFT_DELAY_MS = 80;          // 변속 락 시간 (ms)
+        const F1_UPshift_MIN_RPM = 0.48;       // 현재 기어 최대의 48% 이상이어야 업시프트 가능 (저속에서 막 올리는 것 방지)
+        const F1_BASE_ACCEL = 0.032;           // 기어별 가속 기반
+        const F1_FRICTION = 0.988;             // 악셀 뗐을 때 감속
+        const F1_GRIP_BASE = 0.38;             // 기본 그립
+        const F1_DOWNFORCE = 0.012;            // 속도당 그립 보너스 (고속 안정)
+        const F1_TURN_BASE = 0.040;            // 저속 시 최대 조향률 (커브에서 잘 꺾이도록)
+        const F1_STEER_SMOOTH = 0.18;          // 조향 입력 보간
+        const F1_SPEED_STEER_LOW = 1.12;       // 저속(커브) 시 조향 100% 이상
+        const F1_SPEED_STEER_HIGH = 0.42;      // 고속(직선) 시 조향 42% (핸들 무거움)
+        const F1_STALL_SPEED = 0.02;           // 이하면 런치 보정만 (너무 크면 출발이 답답함)
+        const F1_STALL_ACCEL_RATIO = 0.85;     // 스톨 구간에서 가속 배율 (기존 0.4 → 출발이 너무 느림)
+        const F1_LAUNCH_RAMP = 0.6;            // 출발 시 0→1초 가속 완만 (런치 컨트롤)
+        const F1_GRASS_FRICTION = 0.965;       // 풀 위 마찰 (도로보다 강한 감속)
+        const F1_GRASS_GRIP_RATIO = 0.5;       // 풀 위 그립 (50%)
+        const F1_GRASS_MAX_SPEED_RATIO = 0.65; // 풀 위 최대속도 (기어 최대의 65%)
+
+        // F1 현실형 가속/감속 (점진 가속, 자연 감속, 조향 드래그)
+        const F1_REAL_MAX_SPEED = 3.6;         // 360 km/h (게임 단위: ×100 = km/h)
+        const F1_REAL_ACCEL_BASE = 0.0125;     // 초반 가속 (실제 F1: 0→100 약 2.5초, 0→200 약 5~6초)
+        const F1_REAL_ACCEL_TAPER = 0.62;      // 후반 완만 (1~2g): (1 - speed/max)^TAPER
+        const F1_REAL_COAST_FRICTION = 0.992;  // ↑ 뗐을 때 자연 감속
+        const F1_REAL_BRAKE_FORCE = 0.022;    // ↓ 브레이크 (실제처럼 점진 감속, 360→0 약 2.5초)
+        const F1_REAL_STEER_DRAG_LIGHT = 0.02; // 살짝 틀 때 1~3% 감속
+        const F1_REAL_STEER_DRAG_HEAVY = 0.12; // 30° 이상 세게 틀 때 감속
+        const F1_REAL_STEER_ANGLE_LIGHT = 15;  // 이 각도 미만 = 살짝
+        const F1_REAL_STEER_ANGLE_HEAVY = 30;  // 이 각도 이상 = 세게 (도)
+        const F1_REAL_MAX_STEER_DEG = 45;      // steerInput -1~1 → 0~45도
+
+        const playerPhysics = {
+            velocity: new THREE.Vector3(0, 0, 0),
+            rotation: 0,
+            speed: 0,
+            gear: 1,                            // 1~8 전진, 0 = 후진(R)
+            shiftLockUntil: 0,                  // 이 시간까지 변속 불가
+            launchTime: 0,                     // 출발 후 경과 (0이면 아직 출발 전)
+            reverseHoldTime: 0,                 // S 길게 눌러 후진 진입
+            maxSpeed: F1_GEAR_MAX_SPEED[0],    // 현재 기어 최대속도 (동적)
+            acceleration: F1_BASE_ACCEL,
+            friction: F1_FRICTION,
+            turnSpeed: F1_TURN_BASE,
+            grip: F1_GRIP_BASE,
+            steerInput: 0,                     // -1~1 보간된 조향 (확확 꺾임 방지)
+            steeringAngle: 0,                   // 현재 조향 각도 (도, 0~F1_REAL_MAX_STEER_DEG)
+            enginePlaybackRate: 0.5,            // RPM 피치: 0.5 + (speed/max)*2.5
+            steerSpeedRatio: 0                  // 조향용 속도비 보간 (변속 시 끊김 방지)
+        };
+
+        const playerVehicle = new YUKA.Vehicle();
+        playerVehicle.position.set(0, PLAYER_HEIGHT_ABOVE_TRACK, 0);
+        playerVehicle.maxSpeed = 20;
+        entityManager.add(playerVehicle);
+
+        // 바닥에 붙이기용 오프셋 (양수면 더 내림, 차가 떠 보이면 값 올리기)
+        const CAR_GROUND_OFFSET = 0.55;
+
+        // GLTF 차량 모델 스케일/중심 맞춤 (게임 크기 ~2x1x4에 맞춤). vehicleId 있으면 CAR_EXTRA_LIFT_BY_VEHICLE 적용
+        function setupCarModel(gltfScene, targetSize = 4, vehicleId) {
+            gltfScene.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(gltfScene);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            gltfScene.position.sub(center);
+            const maxDim = Math.max(size.x, size.y, size.z);
+            if (maxDim <= 0) return gltfScene;
+            const scale = targetSize / maxDim;
+            gltfScene.scale.setScalar(scale);
+            gltfScene.matrixAutoUpdate = true;
+            let yOffset = (size.y * scale) / 2 - 0.5 - CAR_GROUND_OFFSET;
+            const extraLift = (vehicleId && CAR_EXTRA_LIFT_BY_VEHICLE[vehicleId]) ? CAR_EXTRA_LIFT_BY_VEHICLE[vehicleId] : 0;
+            yOffset += extraLift;
+            // 플레이어 자식일 때: 부모 기준 (0, yOffset, 0)에 두어야 카메라 위치에 보임. x,z를 0으로 안 하면 center 값만큼 멀리 떠서 안 보임
+            gltfScene.position.set(0, yOffset, 0);
+            gltfScene.updateMatrix();
+            gltfScene.updateMatrixWorld(true);
+            gltfScene.traverse(c => {
+                c.matrixAutoUpdate = true;
+                if (c.isMesh) {
+                    c.castShadow = PERF_SHADOW_ENABLED;
+                    c.receiveShadow = PERF_SHADOW_ENABLED;
+                    if (c.material) {
+                        const m = c.material;
+                        if (Array.isArray(m)) m.forEach(mat => applyCarMaterial(mat));
+                        else applyCarMaterial(m);
+                    }
+                }
+            });
+            return gltfScene;
+        }
+
+        function applyCarMaterial(m) {
+            m.depthWrite = true;
+            if (m.transparent && m.opacity < 0.01) m.opacity = 1;
+            if (m.color) {
+                const r = m.color.r, g = m.color.g, b = m.color.b;
+                const sum = r + g + b;
+                if (sum < 0.15) m.color.setRGB(0.25, 0.25, 0.3);
+            }
+            if (m.isMeshStandardMaterial && carEnvMap) {
+                m.envMap = carEnvMap;
+                if (m.envMapIntensity === undefined) m.envMapIntensity = 1;
+            }
+        }
+
+        function setVehicleColor(obj, hex) {
+            obj.traverse(c => { if (c.material && c.material.color) c.material.color.setHex(hex); });
+        }
+
+        const MAP_BOUNDARY = 5000;
+
+        const loader = gltfLoader;
+
+        // ========== Spa-Francorchamps 실사 스케일·GPS 앵커·지면 고정 ==========
+        const TRACK_DISPLAY_NAME = 'Spa-Francorchamps';  // HUD에 표시할 트랙 이름 (F1 스타일)
+        const TRACK_MAP_PATH = 'assets/map/scene.gltf'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
+        const SPA_CIRCUIT_LENGTH_M = 6940;      // 실주로 길이 6.94 km
+        const USE_REAL_WORLD_SCALE = true;       // true면 트랙을 6.94km 기준으로 스케일
+        const TRACK_POSITION = { x: 0, y: 0, z: 0 };
+        const TRACK_ROTATION_Y = -Math.PI / 2;
+        const TRACK_CENTER_AT_ORIGIN = true;
+        const TRACK_FLOOR_AT_Y_ZERO = true;     // 도로면을 y=0에 맞춤
+        const TRACK_ROAD_USE_MAX_Y = true;     // true=도로면이 bbox 맨 위(max.y)에 있음 → y=0에 맞춤. false=맨 아래(min.y)에 맞춤
+        const TRACK_FLIP_X = false;            // X축 뒤집기 안 함 (원래대로)
+        const TRACK_SCALE_FALLBACK = 0.1;
+        // Spa 1992: 스폰은 1번 스타트. 랩 완주/피니시 = FINISH_LINE_SEGMENT 가로선을 넘을 때
+        const TRACK_START_POSITION = { x: 1908.6024632831025, z: 1844.1873402258923 }; // 1번 섹터 스타트/스폰 위치
+        const SPLIT_COOLDOWN_SEC = 1;    // 스플릿 중복 방지 (초)
+        const SPLIT_NEAR_RADIUS = 150;  // 스플릿 지점에서 이 거리(m) 이내일 때만 통과 인정 (정확히 한 점이 아니라 구역 통과로 인정)
+        const LAP_TIME_TOLERANCE_SEC = 0.05; // S1+S2+S3 ≈ 랩타임 검증 허용 오차
+        const DEBUG_TIMING = false;      // true면 S1/S2/FINISH 통과 시 콘솔 로그 (렉 유발 가능)
+
+        // 스플릿 라인: point(직선 위 한 점), normal(진행 방향 수직, 단위벡터). 부호 변화 distPrev*distCurr<0 && distCurr>0 이면 정방 통과.
+        function _norm2(x, z) {
+            const len = Math.sqrt(x * x + z * z);
+            return len > 1e-6 ? { x: x / len, z: z / len } : { x: 0, z: 0 };
+        }
+        // 주행 순서: 시작 → S1끝 → S2끝 → 피니시(아래 선분). 피니시는 가로선 선분: 이 선을 넘으면 S3+랩 갱신
+        const FINISH_LINE_SEGMENT = {
+            start: { x: 1909.4692459009184, z: 1835.2055302532408 },
+            end:   { x: 1909.621491001581, z: 1868.2498139538054 }
+        };
+        const splitLines = [
+            { id: 'S1', point: { x: -2449.531559541525, z: 1734.8179596580999 }, normal: _norm2(-1, 0) },          // S1 끝
+            { id: 'S2', point: { x: -1348.5439309560843, z: -1411.0272020081534 }, normal: _norm2(0, -1) },        // S2 끝
+        ];
+        const TRACK_START_ROTATION_Y = -1.57 + Math.PI; // 스타트 시 차 방향 (180° 회전)
+        const TRACK_OBSTACLE_HEIGHT = 0.5;      // 도로면보다 이만큼 위에 있으면 장애물(배리어)로 간주
+        const PLAYER_COLLISION_RADIUS = 2.5;   // 장애물과의 충돌 반경
+
+        // ----- AI car (one car, follows recorded path, Basic/kysman model) -----
+        const AI_START_OFFSET_RIGHT = 4;       // 스타트 라인에서 플레이어 오른쪽으로 떨어진 거리
+        const AI_PATH_SPEED = 2.2;             // 경로 따라갈 속도 (게임 단위, 약 220 km/h)
+        const AI_COLLISION_RADIUS = 5;         // 이 거리 이내면 충돌로 감속
+        const AI_COLLISION_DECEL = 0.85;       // 충돌 시 플레이어/AI 속도에 곱할 계수
+        let aiPath = [];                       // window.RECORDED_PATH_EMBED 복사 (길이·인터폴용)
+        let aiPathLength = 0;                  // 경로 총 길이 (pathT 증가량 계산용)
+        let aiCar = null;                      // THREE.Group (AI 차량)
+        let aiPathT = 0;                       // 0..1 경로 진행
+        let aiSpeed = AI_PATH_SPEED;           // 현재 속도 (충돌 시 감속)
+
+        function initAIPath() {
+            aiPath = (window.RECORDED_PATH_EMBED && Array.isArray(window.RECORDED_PATH_EMBED) && window.RECORDED_PATH_EMBED.length > 0)
+                ? window.RECORDED_PATH_EMBED.slice() : [];
+            aiPathLength = 0;
+            for (let i = 1; i < aiPath.length; i++) {
+                const a = aiPath[i - 1], b = aiPath[i];
+                aiPathLength += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+            }
+            return aiPath.length > 0 && aiPathLength > 0;
+        }
+        function getAIPathPosition(t) {
+            if (aiPath.length === 0 || aiPathLength <= 0) return null;
+            let d = (t % 1) * aiPathLength;
+            if (d < 0) d += aiPathLength;
+            for (let i = 1; i < aiPath.length; i++) {
+                const a = aiPath[i - 1], b = aiPath[i];
+                const seg = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+                if (d <= seg) {
+                    const f = seg > 1e-6 ? d / seg : 0;
+                    return {
+                        x: a.x + (b.x - a.x) * f,
+                        y: a.y + (b.y - a.y) * f,
+                        z: a.z + (b.z - a.z) * f,
+                        rotY: a.rotY + (b.rotY - a.rotY) * f
+                    };
+                }
+                d -= seg;
+            }
+            const last = aiPath[aiPath.length - 1];
+            return { x: last.x, y: last.y, z: last.z, rotY: last.rotY };
+        }
+        const FINISH_LINE_NEAR_DIST = 25;       // 이 거리 이내면 피니시 구간으로 보고 충돌 패널티 완화
+        function distToFinishSegment(x, z) {
+            const A = FINISH_LINE_SEGMENT.start, B = FINISH_LINE_SEGMENT.end;
+            const vx = B.x - A.x, vz = B.z - A.z;
+            const wx = x - A.x, wz = z - A.z;
+            const vv = vx * vx + vz * vz;
+            if (vv < 1e-12) return Math.hypot(wx, wz);
+            let t = (wx * vx + wz * vz) / vv;
+            t = Math.max(0, Math.min(1, t));
+            const cx = A.x + t * vx, cz = A.z + t * vz;
+            return Math.hypot(x - cx, z - cz);
+        }
+        let trackMeshes = [];
+        let trackObstacleMeshes = [];
+
+        const _raySurface = new THREE.Raycaster();
+        _raySurface.far = 20000;  // y=1e4→0 구간에 맞춤 (불필요한 far 방지)
+        const _originSurface = new THREE.Vector3();
+        const _dirDown = new THREE.Vector3(0, -1, 0);
+        function getTrackSurfaceHit(x, z) {
+            if (trackMeshes.length === 0) return null;
+            _originSurface.set(x, 1e4, z);
+            _raySurface.set(_originSurface, _dirDown);
+            const hits = _raySurface.intersectObjects(trackMeshes, false);
+            if (hits.length === 0) return null;
+            return hits[0];
+        }
+        function getTrackSurfaceY(x, z) {
+            const hit = getTrackSurfaceHit(x, z);
+            return hit ? hit.point.y : null;
+        }
+        function isGrassMesh(mesh) {
+            if (!mesh) return false;
+            if (mesh._isGrass !== undefined) return mesh._isGrass;
+            const mat = mesh.material;
+            const mats = mesh.materials;
+            const names = mat ? [mat.name] : (mats && mats.length ? mats.map(m => m && m.name) : []);
+            let lower = names.join(' ').toLowerCase();
+            if (mesh.name) lower += ' ' + mesh.name.toLowerCase();
+            if (mesh.parent && mesh.parent.name) lower += ' ' + mesh.parent.name.toLowerCase();
+            return (mesh._isGrass = lower.includes('grass'));
+        }
+
+        // ----- F1 타이밍: signed distance + cross detection (밀림 방지) -----
+        /** 직선( point + normal )에 대한 signed distance. normal 방향이 양수. */
+        function signedDistance(pos, line) {
+            const dx = pos.x - line.point.x, dz = pos.z - line.point.z;
+            return dx * line.normal.x + dz * line.normal.z;
+        }
+        /** 정방 통과: distPrev*distCurr<0 && distCurr>0, cooldown, + 스플릿 지점 근처일 때만 인정 (무한 직선이 먼저 잡히는 것 방지) */
+        function checkCross(prevPos, currPos, line, nowMs, lastCrossMs) {
+            const dPrev = signedDistance(prevPos, line);
+            const dCurr = signedDistance(currPos, line);
+            if (dPrev * dCurr >= 0 || dCurr <= 0) return false;
+            if ((nowMs - lastCrossMs) / 1000 < SPLIT_COOLDOWN_SEC) return false;
+            const distToPoint = Math.hypot(currPos.x - line.point.x, currPos.z - line.point.z);
+            if (distToPoint > SPLIT_NEAR_RADIUS) return false;
+            return true;
+        }
+        /** 선분(가로선) 교차: prevPos→currPos 경로가 seg.start~seg.end 선분을 넘으면 true. cooldown 적용 */
+        function checkSegmentCross(prevPos, currPos, seg, nowMs, lastCrossMs) {
+            if ((nowMs - lastCrossMs) / 1000 < SPLIT_COOLDOWN_SEC) return false;
+            const v1x = seg.end.x - seg.start.x, v1z = seg.end.z - seg.start.z;
+            const v2x = currPos.x - prevPos.x, v2z = currPos.z - prevPos.z;
+            const denom = v1x * v2z - v1z * v2x;
+            if (Math.abs(denom) < 1e-10) return false;
+            const t = ((prevPos.x - seg.start.x) * v2z - (prevPos.z - seg.start.z) * v2x) / denom;
+            const s = ((prevPos.x - seg.start.x) * v1z - (prevPos.z - seg.start.z) * v1x) / denom;
+            if (t >= 0 && t <= 1 && s > 0 && s < 1) return true;
+            return false;
+        }
+
+        /** mm:ss.ms 형식 (F1 스타일) */
+        function formatTime(sec) {
+            if (sec == null || isNaN(sec) || !isFinite(sec)) return '—';
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return m + ':' + s.toFixed(2).padStart(5, '0');
+        }
+        function formatLapTime(sec) {
+            return formatTime(sec);
+        }
+
+        /** UI: 섹터 표시 (purple=세션 베스트, green=개인 베스트, yellow=일반) */
+        function showSector(id, timeSec, kind) {
+            const el = document.querySelector('.sector-val[data-sector="' + id + '"]');
+            if (!el) return;
+            el.textContent = formatTime(timeSec);
+            el.classList.remove('sector-purple', 'sector-green', 'sector-yellow');
+            if (kind === 'purple') el.classList.add('sector-purple');
+            else if (kind === 'green') el.classList.add('sector-green');
+            else if (kind === 'yellow') el.classList.add('sector-yellow');
+        }
+        function showBestLap(timeSec) {
+            const el = document.getElementById('bestLapTime');
+            if (el) el.textContent = formatTime(timeSec);
+        }
+
+        /**
+         * 매 프레임 호출: currentTime = 세션 누적 초, carPos = {x,z}, prevPos = 이전 프레임 {x,z}.
+         * 스플릿 통과 시 베스트 갱신 + UI 갱신. 피니시 통과 시 S3 + 랩 갱신, S1+S2+S3 ≈ 랩 검증.
+         */
+        function updateTiming(currentTime, prevPos, carPos) {
+            const nowMs = Date.now();
+            const prev = prevPos || carPos;
+
+            // S1 끝 통과 (상태만 갱신, DOM은 updateHUD에서 한 번만)
+            if (checkCross(prev, carPos, splitLines[0], nowMs, lastCrossTimeS1)) {
+                lastCrossTimeS1 = nowMs;
+                const s1Time = currentTime - lastFinishTime;
+                if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
+                if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
+                lastS1Time = currentTime;
+                // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S1 cross at ' + s1Time.toFixed(2) + 's!');
+            }
+
+            // S2 끝 통과 (상태만 갱신, DOM은 updateHUD에서 한 번만)
+            if (checkCross(prev, carPos, splitLines[1], nowMs, lastCrossTimeS2)) {
+                lastCrossTimeS2 = nowMs;
+                const s2Time = currentTime - lastS1Time;
+                if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
+                if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
+                lastS2Time = currentTime;
+                // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S2 cross at ' + s2Time.toFixed(2) + 's!');
+            }
+
+            // 피니시 라인 통과 (가로선 선분: 시작~끝 anywhere 넘으면 S3 + 랩 완주)
+            if (checkSegmentCross(prev, carPos, FINISH_LINE_SEGMENT, nowMs, lastCrossTimeFinish)) {
+                if (!hasLeftFinishLine) {
+                    // 출발 직후 첫 통과: 랩 시작만 리셋, 기록 안 함
+                    lastCrossTimeFinish = nowMs;
+                    lastFinishTime = currentTime;
+                    lastS1Time = currentTime;
+                    lastS2Time = currentTime;
+                    lapStartSessionTime = currentTime;
+                    hasLeftFinishLine = true;
+                    return;
+                }
+
+                lastCrossTimeFinish = nowMs;
+                const s3Time = currentTime - lastS2Time;
+                const lapTime = currentTime - lastFinishTime;
+
+                if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
+                if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
+                if (bestLapTime == null || lapTime < bestLapTime) bestLapTime = lapTime;
+
+                // 검증: S1+S2+S3 ≈ 랩타임 (오차 >0.05s 시 콘솔 에러). last* 갱신 전에 검증
+                const s1ThisLap = lastS1Time - lastFinishTime;
+                const s2ThisLap = lastS2Time - lastS1Time;
+                const sum = s1ThisLap + s2ThisLap + s3Time;
+                const err = Math.abs(sum - lapTime);
+                if (DEBUG_TIMING && err > LAP_TIME_TOLERANCE_SEC && typeof console !== 'undefined' && console.error) {
+                    // console.error('[Timing] S1+S2+S3 != lapTime: ' + sum.toFixed(3) + ' vs ' + lapTime.toFixed(3) + ' (err ' + err.toFixed(3) + 's)');
+                }
+                // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('FINISH cross! Lap ' + (lapCount + 1) + ', lap time ' + lapTime.toFixed(2) + 's, S3 ' + s3Time.toFixed(2) + 's');
+
+                lapCount++;
+                lastFinishTime = currentTime;
+                lastS1Time = currentTime;
+                lastS2Time = currentTime;
+                lapStartSessionTime = currentTime;
+            }
+        }
+
+        function placePlayerOnTrack() {
+            player.position.x = TRACK_START_POSITION.x;
+            player.position.z = TRACK_START_POSITION.z;
+            const y = getTrackSurfaceY(player.position.x, player.position.z);
+            if (y != null) {
+                player.position.y = y + PLAYER_HEIGHT_ABOVE_TRACK;
+                playerVehicle.position.y = player.position.y;
+            }
+            playerPhysics.rotation = TRACK_START_ROTATION_Y;
+            player.rotation.y = TRACK_START_ROTATION_Y;
+            playerVehicle.rotation.fromEuler(0, TRACK_START_ROTATION_Y, 0);
+            playerPhysics.gear = 1;
+            playerPhysics.speed = 0;
+            playerPhysics.steerInput = 0;
+            playerPhysics.launchTime = 0;
+            playerPhysics.reverseHoldTime = 0;
+            playerPhysics.maxSpeed = F1_GEAR_MAX_SPEED[0];
+            if (aiCar && aiPath.length > 0) {
+                aiPathT = 0;
+                aiSpeed = AI_PATH_SPEED;
+                const rightX = Math.cos(TRACK_START_ROTATION_Y) * AI_START_OFFSET_RIGHT;
+                const rightZ = Math.sin(TRACK_START_ROTATION_Y) * AI_START_OFFSET_RIGHT;
+                const startX = TRACK_START_POSITION.x + rightX;
+                const startZ = TRACK_START_POSITION.z + rightZ;
+                const y = getTrackSurfaceY(startX, startZ);
+                const fallbackY = (aiPath[0] && aiPath[0].y != null) ? aiPath[0].y + PLAYER_HEIGHT_ABOVE_TRACK : player.position.y;
+                aiCar.position.set(startX, y != null ? y + PLAYER_HEIGHT_ABOVE_TRACK : fallbackY, startZ);
+                aiCar.rotation.y = TRACK_START_ROTATION_Y;
+            }
+            // console.log('[Track] Start line:', player.position.x.toFixed(1), player.position.y.toFixed(1), player.position.z.toFixed(1), '방향:', (TRACK_START_ROTATION_Y * 180 / Math.PI).toFixed(0) + '°');
+        }
+
+        function isRoadMesh(mesh) {
+            if (!mesh) return false;
+            if (mesh._isRoad !== undefined) return mesh._isRoad;
+            const mat = mesh.material;
+            const mats = mesh.materials;
+            const names = mat ? [mat.name] : (mats && mats.length ? mats.map(m => m && m.name) : []);
+            let lower = names.join(' ').toLowerCase();
+            if (mesh.name) lower += ' ' + mesh.name.toLowerCase();
+            if (mesh.parent && mesh.parent.name) lower += ' ' + mesh.parent.name.toLowerCase();
+            return (mesh._isRoad = lower.includes('road') || lower.includes('pit') || lower.includes('grdx') || lower.includes('rdgrass'));
+        }
+
+        function buildTrackObstacleBoxes() {
+            trackObstacleMeshes = [];
+            for (let i = 0; i < trackMeshes.length; i++) {
+                if (!isRoadMesh(trackMeshes[i])) trackObstacleMeshes.push(trackMeshes[i]);
+            }
+            // console.log('[Track] Obstacles:', trackObstacleMeshes.length, 'meshes (raycast only these)');
+        }
+
+        const _rayObstacle = new THREE.Raycaster();
+        const _moveDir = new THREE.Vector3();
+        const _originObstacle = new THREE.Vector3();
+        const _dirObstacle = new THREE.Vector3();
+        const _axisY = new THREE.Vector3(0, 1, 0);
+        const _camOffset = new THREE.Vector3();
+        const _camIdealPos = new THREE.Vector3();
+        const _camForward = new THREE.Vector3();
+        const _camDesiredLook = new THREE.Vector3();
+        const _playerDirection = new THREE.Vector3();
+        const _playerTargetVel = new THREE.Vector3();
+        const _playerNewPos = new THREE.Vector3();
+        const _timingPrevPos = { x: 0, z: 0 };
+        const _timingCurrPos = { x: 0, z: 0 };
+        function checkTrackObstacleCollision(currentPos, newPosition, radius) {
+            if (trackObstacleMeshes.length === 0) return false;
+            _moveDir.subVectors(newPosition, currentPos);
+            const dist = _moveDir.length();
+            if (dist >= 1e-6) {
+                _moveDir.normalize();
+                _rayObstacle.set(currentPos, _moveDir);
+                _rayObstacle.far = dist + radius;
+                const hits = _rayObstacle.intersectObjects(trackObstacleMeshes, false);
+                if (hits.length > 0 && hits[0].distance < dist + radius) return true;
+            }
+            _originObstacle.copy(newPosition);
+            for (let a = 0; a < 2; a++) {
+                const angle = a * Math.PI;
+                _dirObstacle.set(Math.sin(angle), 0, Math.cos(angle));
+                _rayObstacle.set(_originObstacle, _dirObstacle);
+                _rayObstacle.far = radius;
+                const hits = _rayObstacle.intersectObjects(trackObstacleMeshes, false);
+                if (hits.length > 0 && hits[0].distance < radius) return true;
+            }
+            return false;
+        }
+
+        // 19번 스타트라인: 게임에서 그 위치로 가서 콘솔에 copyStartPosition() 치면 현재 좌표가 복사됨
+        function copyStartPosition() {
+            const x = player.position.x.toFixed(1);
+            const z = player.position.z.toFixed(1);
+            const msg = "TRACK_START_POSITION = { x: " + x + ", z: " + z + " }; // 19번 스타트라인";
+            // console.log(msg);
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText("const TRACK_START_POSITION = { x: " + x + ", z: " + z + " };").then(() => { /* console.log('[클립보드에 복사됨] 코드에 붙여넣고 F5'); */ });
+            }
+            return { x: player.position.x, z: player.position.z };
+        }
+        // 스플릿 좌표 복사: 원하는 위치에 서서 copySectorPosition('S1') → splitLines용 point 출력
+        function copySectorPosition(name) {
+            const x = player.position.x;
+            const z = player.position.z;
+            const nameStr = (name != null && name !== '') ? String(name) : 'S1';
+            const line = "{ point: { x: " + x + ", z: " + z + " }, normal: _norm2(0.707, -0.707) }, // " + nameStr;
+            // console.log('[스플릿] splitLines 항목 point 수정용:', line);
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(JSON.stringify({ x: x, z: z })).then(() => { /* console.log('[클립보드에 복사됨]'); */ });
+            }
+            return { x: x, z: z };
+        }
+        // 현재 위치 좌표 찍기: 콘솔에 출력 + 클립보드 복사 (게임 중 F12 → copyMyPosition() 호출)
+        function copyMyPosition() {
+            const x = player.position.x;
+            const y = player.position.y;
+            const z = player.position.z;
+            const rotY = playerPhysics.rotation;
+            const obj = { x: x, y: y, z: z, rotY: rotY };
+            const msg = "x:" + x.toFixed(4) + " y:" + y.toFixed(4) + " z:" + z.toFixed(4) + " rotY:" + rotY.toFixed(6);
+            console.log("[위치]", msg);
+            console.log("[위치] 객체:", obj);
+            const clip = JSON.stringify(obj);
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(clip).then(function () { console.log("[위치] 클립보드에 복사됨:", clip.slice(0, 60) + "..."); });
+            }
+            return obj;
+        }
+        window.copyStartPosition = copyStartPosition;
+        window.copySectorPosition = copySectorPosition;
+        window.copyMyPosition = copyMyPosition;
+
+        function loadTrackMap() {
+            return new Promise((resolve, reject) => {
+                loader.load(TRACK_MAP_PATH, (gltf) => {
+                    // console.log('[Track] GLTF 로드됨, 맵 구성 중…');
+                    const root = gltf.scene;
+                    root.updateMatrixWorld(true);
+                    const box0 = new THREE.Box3().setFromObject(root);
+                    const size0 = box0.getSize(new THREE.Vector3());
+                    const modelHorizontalSize = Math.max(size0.x, size0.z);
+
+                    if (TRACK_CENTER_AT_ORIGIN) {
+                        const center = box0.getCenter(new THREE.Vector3());
+                        root.position.sub(center);
+                    }
+                    root.rotation.y = TRACK_ROTATION_Y;
+                    if (TRACK_FLIP_X) root.rotation.x = Math.PI;
+                    root.updateMatrixWorld(true);
+
+                    let scale;
+                    if (USE_REAL_WORLD_SCALE && modelHorizontalSize > 0) {
+                        scale = SPA_CIRCUIT_LENGTH_M / modelHorizontalSize;
+                        // console.log('[Track] Real-world scale: circuit', SPA_CIRCUIT_LENGTH_M, 'm, model size', modelHorizontalSize.toFixed(0), '→ scale', scale.toFixed(4));
+                    } else {
+                        scale = TRACK_SCALE_FALLBACK;
+                    }
+                    root.scale.setScalar(scale);
+
+                    root.updateMatrixWorld(true);
+                    if (TRACK_FLOOR_AT_Y_ZERO) {
+                        const box = new THREE.Box3().setFromObject(root);
+                        root.position.y -= TRACK_ROAD_USE_MAX_Y ? box.max.y : box.min.y;
+                    }
+                    root.position.x += TRACK_POSITION.x;
+                    root.position.y += TRACK_POSITION.y;
+                    root.position.z += TRACK_POSITION.z;
+
+                    trackMeshes = [];
+                    root.traverse(c => {
+                        if (c.isMesh) {
+                            c.castShadow = PERF_SHADOW_ENABLED;
+                            c.receiveShadow = PERF_SHADOW_ENABLED;
+                            trackMeshes.push(c);
+                        }
+                    });
+                    // console.log('[Track] 메시 개수:', trackMeshes.length);
+                    trackContainer.add(root);
+                    trackContainer.updateMatrixWorld(true);
+                    window.trackRoot = root;
+                    buildTrackObstacleBoxes();
+                    placePlayerOnTrack();
+                    // console.log('[Track] Loaded. floor at y=0');
+                    // console.log('[Track] 19번 스타트라인 찾기: 원하는 위치로 이동한 뒤 콘솔에 copyStartPosition() 입력 → 나온 x,z를 TRACK_START_POSITION에 넣고 F5');
+                    resolve(root);
+                }, undefined, (err) => {
+                    // console.warn('[Track] 맵 로드 실패:', err);
+                    reject(err);
+                });
+            });
+        }
+
+        // ─── 차량 모델 경로 (id → .glb) ───
+        const CAR_MODEL_PATHS = {
+            default:  "assets/Cars/kysman/MadeByKYSMAN.glb",
+            kysman:   "assets/Cars/kysman/MadeByKYSMAN.glb",
+            tcrWhite: "assets/Cars/kysman/TCR_White.glb",
+            redBlack: "assets/Cars/kysman/red&black.glb",
+            white:    "assets/Cars/kysman/white.glb",
+            green:    "assets/Cars/kysman/green.glb"
+        };
+        const CAR_MODEL_ROTATION_Y = {
+            kysman: Math.PI / 2,
+            redBlack: Math.PI / 2,
+            white: Math.PI / 2,
+            tcrWhite: Math.PI / 2,
+            green: Math.PI / 2
+        };
+        // 차량별 시점. backBase=후방거리, backAtSpeed=고속시 후방, heightOffset=높이
+        const CAMERA_BY_VEHICLE = {
+            kysman: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
+            redBlack: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
+            white: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
+            tcrWhite: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
+            green: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 }
+        };
+        // 차량별 바닥에서 살짝 띄우기 (양수 = 위로, 바퀴가 바닥에 박히면 값 추가)
+        const CAR_EXTRA_LIFT_BY_VEHICLE = {
+            kysman: 2,
+            redBlack: 2,
+            white: 2,
+            tcrWhite: 2,
+            green: 2
+        };
+        // 차량별 크기 (없으면 PLAYER_CAR_SIZE 사용). 숫자 줄이면 작아짐, 키우면 커짐
+        const CAR_SIZE_BY_VEHICLE = {
+            kysman: 8,
+            redBlack: 8,
+            white: 8,
+            tcrWhite: 8,
+            green: 8
+        };
+
+        /**
+         * 차량별 주행 특성
+         * ┌──────────┬─────────────┬──────────────┬─────────────────┐
+         * │ 모델     │ 코너링     │ 직진 최고속도 │ 가속력          │
+         * │ (id)     │ 0~100      │ (km/h)       │ 0→200 배율      │
+         * ├──────────┼─────────────┼──────────────┼─────────────────┤
+         * │ kysman   │ 28 (무료)  │ 265          │ 0.72            │
+         * │ tcrWhite │ 38 (무료)  │ 278          │ 0.88            │
+         * │ redBlack │ 45 (유료)  │ 345          │ 0.95            │
+         * │ white    │ 85 (유료)  │ 312          │ 1.02            │
+         * │ green    │ 50 (유료)  │ 322          │ 1.28            │
+         * └──────────┴─────────────┴──────────────┴─────────────────┘
+         * - 무료: kysman=진짜 기본, tcrWhite=무료 중 올라운더. 유료보다는 약하게.
+         * - 유료: redBlack=직진왕, white=코너왕, green=가속왕. 체감 확실히.
+         */
+        const VEHICLE_STATS = {
+            default: {
+                cornering: 28,
+                topSpeedKmh: 265,
+                accelMultiplier: 0.72
+            },
+            kysman: {
+                cornering: 28,       // 무료 기본차 (전부 약함)
+                topSpeedKmh: 285,
+                accelMultiplier: 0.82
+            },
+            tcrWhite: {
+                cornering: 38,       // 무료 올라운더 (kysman보다 나음, 유료보다는 약함)
+                topSpeedKmh: 278,
+                accelMultiplier: 0.72
+            },
+            redBlack: {
+                cornering: 45,       // 유료: 직진 최고속도 특화
+                topSpeedKmh: 345,
+                accelMultiplier: 0.95
+            },
+            white: {
+                cornering: 85,       // 유료: 코너링 특화 (코너에서 속도 덜 줄어듦)
+                topSpeedKmh: 312,
+                accelMultiplier: 1.02
+            },
+            green: {
+                cornering: 50,       // 유료: 가속력 특화 (0→200 빠름)
+                topSpeedKmh: 322,
+                accelMultiplier: 1.28
+            }
+        };
+        function getVehicleStats(vehicleId) {
+            return VEHICLE_STATS[vehicleId] || VEHICLE_STATS.default;
+        }
+
+        /**
+         * 차량 표시 이름 (UI에 보이는 이름만 여기서 수정)
+         * - 키: data-vehicle-id 와 동일 (kysman, tcrWhite, redBlack, white, green)
+         * - 값: 원하는 모델 이름으로 변경
+         */
+        const VEHICLE_DISPLAY_NAMES = {
+            kysman:   "Basic",
+            tcrWhite: "Standard White",
+            redBlack: "Glossy Red",
+            white:    "Solid White",
+            green:    "Neon Green"
+        };
+        function getVehicleDisplayName(vehicleId) {
+            return VEHICLE_DISPLAY_NAMES[vehicleId] || vehicleId;
+        }
+        /** Vehicle spec lines (compact for card layout, one line each) */
+        function getVehicleSpecLines(vehicleId) {
+            const s = getVehicleStats(vehicleId);
+            return [
+                s.topSpeedKmh + ' km/h',
+                'Corner: ' + s.cornering,
+                s.accelMultiplier + '× accel'
+            ];
+        }
+
+        // 유료 차량 (결제 후 언락 코드로 해제 가능). id → PayPal 결제 링크, 가격 표시용
+        const PAID_VEHICLE_CHECKOUT = {
+            redBlack: 'https://www.paypal.com/ncp/payment/UFRENRQCAD6XS',
+            white: 'https://www.paypal.com/ncp/payment/V72NFBFMURNBE',
+            green: 'https://www.paypal.com/ncp/payment/BD8AMM2FCJQDS'
+        };
+        const PAID_VEHICLE_PRICE = { redBlack: '$29.99', white: '$29.99', green: '$29.99' };
+        const STORAGE_UNLOCKED_PAID = 'seoulDrift_unlockedPaid';
+        function isPaidVehicle(vehicleId) { return PAID_VEHICLE_CHECKOUT[vehicleId] != null; }
+        function goToPayPalCheckout(vehicleId, fallbackUrl) {
+            var apiBase = RACING_API_BASE || '';
+            var url = (apiBase ? apiBase + '/' : '/') + 'api/create-checkout';
+            fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_id: vehicleId })
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data && data.ok && data.approval_url) {
+                        window.location.href = data.approval_url;
+                    } else {
+                        if (fallbackUrl) window.location.href = fallbackUrl;
+                        else alert(data && data.error ? data.error : 'Could not open checkout page.');
+                    }
+                })
+                .catch(function() {
+                    if (fallbackUrl) window.location.href = fallbackUrl;
+                    else alert('Checkout request failed. Please check your network.');
+                });
+        }
+        function getUnlockedPaidVehicles() {
+            try {
+                const raw = localStorage.getItem(STORAGE_UNLOCKED_PAID);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) { return []; }
+        }
+        function isUnlockedPaid(vehicleId) {
+            if (!isPaidVehicle(vehicleId)) return true;
+            return getUnlockedPaidVehicles().indexOf(vehicleId) >= 0;
+        }
+        function addUnlockedPaidVehicle(vehicleId) {
+            var list = getUnlockedPaidVehicles();
+            if (list.indexOf(vehicleId) >= 0) return;
+            list.push(vehicleId);
+            try { localStorage.setItem(STORAGE_UNLOCKED_PAID, JSON.stringify(list)); } catch (e) {}
+        }
+        function tryRedeemActivateToken() {
+            var params = new URLSearchParams(location.search);
+            var token = params.get('activate');
+            if (!token) return;
+            var apiBase = RACING_API_BASE || '';
+            var url = (apiBase ? apiBase + '/' : '/') + 'api/redeem?token=' + encodeURIComponent(token);
+            fetch(url)
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data && data.ok && data.vehicleId) {
+                        addUnlockedPaidVehicle(data.vehicleId);
+                        var clean = location.pathname + (location.hash || '');
+                        if (location.search) {
+                            var p = new URLSearchParams(location.search);
+                            p.delete('activate');
+                            var q = p.toString();
+                            clean += (q ? '?' + q : '');
+                        }
+                        window.history.replaceState('', document.title, clean || '/');
+                        var vs = document.getElementById('vehicleSelectScreen');
+                        if (vs && !vs.classList.contains('hidden')) {
+                            document.querySelectorAll('.vehicle-card').forEach(function(card) {
+                                var id = card.dataset.vehicleId;
+                                card.classList.toggle('paid-locked', isPaidVehicle(id) && !isUnlockedPaid(id));
+                                card.classList.toggle('selected', id === selectedVehicleId);
+                            });
+                        }
+                        if (typeof getVehicleDisplayName === 'function') {
+                            var name = getVehicleDisplayName(data.vehicleId);
+                            setTimeout(function() { alert(name + ' is now unlocked on this device.'); }, 100);
+                        }
+                    } else {
+                        setTimeout(function() { alert(data && data.error ? data.error : 'Activation failed.'); }, 100);
+                    }
+                })
+                .catch(function() { setTimeout(function() { alert('Activation request failed. Please check your network.'); }, 100); });
+        }
+        tryRedeemActivateToken();
+
+        function loadPlayerCar(vehicleId) {
+            const id = vehicleId || selectedVehicleId;
+            const path = CAR_MODEL_PATHS[id] || CAR_MODEL_PATHS.default;
+            const rotY = CAR_MODEL_ROTATION_Y[id] !== undefined ? CAR_MODEL_ROTATION_Y[id] : -Math.PI / 2;
+            const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE[id]) ?? PLAYER_CAR_SIZE;
+            return new Promise((resolve, reject) => {
+                loader.load(path, (gltf) => {
+                    while (player.children.length) player.remove(player.children[0]);
+                    const model = setupCarModel(gltf.scene, size, id);
+                    model.rotation.y = rotY;
+                    let meshCount = 0;
+                    model.traverse(c => { if (c.isMesh) meshCount++; });
+                    if (meshCount === 0) { /* console.warn('[내 차] 메시가 0개입니다. GLTF 구조를 확인하세요.'); */ }
+                    else { /* console.log('[내 차] 로드됨:', id, '메시 수:', meshCount); */ }
+                    player.add(model);
+                    resolve();
+                }, undefined, (e) => {
+                    // console.error('[내 차] 로드 실패:', e);
+                    reject(e);
+                });
+            });
+        }
+
+        function loadAICar() {
+            if (!initAIPath() || aiCar) return Promise.resolve();
+            const path = CAR_MODEL_PATHS.kysman || CAR_MODEL_PATHS.default;
+            const rotY = CAR_MODEL_ROTATION_Y.kysman !== undefined ? CAR_MODEL_ROTATION_Y.kysman : -Math.PI / 2;
+            const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE.kysman) ?? PLAYER_CAR_SIZE;
+            return new Promise((resolve, reject) => {
+                gltfLoader.load(path, (gltf) => {
+                    const model = setupCarModel(gltf.scene, size, 'kysman');
+                    model.rotation.y = rotY;
+                    aiCar = new THREE.Group();
+                    aiCar.add(model);
+                    const rightX = Math.cos(TRACK_START_ROTATION_Y) * AI_START_OFFSET_RIGHT;
+                    const rightZ = Math.sin(TRACK_START_ROTATION_Y) * AI_START_OFFSET_RIGHT;
+                    const startX = TRACK_START_POSITION.x + rightX;
+                    const startZ = TRACK_START_POSITION.z + rightZ;
+                    const y = getTrackSurfaceY(startX, startZ);
+                    const fallbackY = (aiPath[0] && aiPath[0].y != null) ? aiPath[0].y + PLAYER_HEIGHT_ABOVE_TRACK : PLAYER_HEIGHT_ABOVE_TRACK;
+                    aiCar.position.set(startX, y != null ? y + PLAYER_HEIGHT_ABOVE_TRACK : fallbackY, startZ);
+                    aiCar.rotation.y = TRACK_START_ROTATION_Y;
+                    scene.add(aiCar);
+                    aiPathT = 0;
+                    aiSpeed = AI_PATH_SPEED;
+                    resolve();
+                }, undefined, reject);
+            });
+        }
+
+        // ----- 닉네임 유효성 (3~12자, 영문/숫자/한글/언더스코어만) -----
+        function validateNickname(name) {
+            const s = (name || '').trim();
+            if (s.length < 3 || s.length > 12) return { ok: false, msg: 'Nickname must be 3–12 characters.' };
+            if (!/^[a-zA-Z0-9가-힣_]+$/.test(s)) return { ok: false, msg: 'Spaces and special characters are not allowed.' };
+            return { ok: true, value: s };
+        }
+
+        function showNicknameScreen() {
+            const el = document.getElementById('nicknameScreen');
+            const input = document.getElementById('nicknameInput');
+            const err = document.getElementById('nicknameError');
+            try {
+                const saved = localStorage.getItem(STORAGE_NICKNAME);
+                if (saved) input.value = saved;
+            } catch (e) {}
+            err.textContent = '';
+            el.classList.remove('hidden');
+            setTimeout(() => input.focus(), 100);
+        }
+        function hideNicknameScreen() {
+            document.getElementById('nicknameInput').blur();
+            document.getElementById('nicknameScreen').classList.add('hidden');
+        }
+        function showVehicleSelectScreen() {
+            const el = document.getElementById('vehicleSelectScreen');
+            try {
+                const saved = localStorage.getItem(STORAGE_VEHICLE);
+                if (saved && CAR_MODEL_PATHS[saved]) selectedVehicleId = saved;
+            } catch (e) {}
+            // 유료 차량인데 미해제면 선택 불가 → 첫 번째 무료 차량으로
+            if (isPaidVehicle(selectedVehicleId) && !isUnlockedPaid(selectedVehicleId)) {
+                selectedVehicleId = 'kysman';
+                try { localStorage.setItem(STORAGE_VEHICLE, selectedVehicleId); } catch (e) {}
+            }
+            document.querySelectorAll('.vehicle-card').forEach(card => {
+                const id = card.dataset.vehicleId;
+                const name = getVehicleDisplayName(id);
+                const nameEl = card.querySelector('.name');
+                if (nameEl) nameEl.textContent = name;
+                const img = card.querySelector('.vehicle-img');
+                if (img) img.alt = name;
+                const specsEl = card.querySelector('.specs');
+                if (specsEl && specsEl.tagName === 'UL') {
+                    const lines = getVehicleSpecLines(id);
+                    const items = specsEl.querySelectorAll('li');
+                    lines.forEach((line, i) => { if (items[i]) items[i].textContent = line; });
+                }
+                const priceEl = card.querySelector('.vehicle-price');
+                if (priceEl) {
+                    priceEl.textContent = (isPaidVehicle(id) && PAID_VEHICLE_PRICE[id]) ? PAID_VEHICLE_PRICE[id] : 'Free';
+                }
+                card.classList.toggle('paid-locked', isPaidVehicle(id) && !isUnlockedPaid(id));
+                card.classList.toggle('selected', id === selectedVehicleId);
+            });
+            el.classList.remove('hidden');
+            var loadOverlay = document.getElementById('gameLoadOverlay');
+            var startBtn = document.getElementById('vehicleStartBtn');
+            if (loadOverlay) loadOverlay.classList.remove('hidden');
+            if (startBtn) { startBtn.disabled = true; startBtn.textContent = 'Loading…'; }
+            var pathPromise = (window.RECORDED_PATH_EMBED && window.RECORDED_PATH_EMBED.length > 10)
+                ? Promise.resolve()
+                : fetch('recorded-path.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (arr) {
+                    if (arr && arr.length > 0) window.RECORDED_PATH_EMBED = arr;
+                    return arr;
+                }).catch(function () { return []; });
+            Promise.all([
+                loadPlayerCar(selectedVehicleId),
+                trackLoadPromise,
+                pathPromise
+            ]).then(function (results) {
+                loadedVehicleId = selectedVehicleId;
+                if (window.RECORDED_PATH_EMBED && window.RECORDED_PATH_EMBED.length > 0) {
+                    return loadAICar();
+                }
+            }).then(function () {
+                if (loadOverlay) loadOverlay.classList.add('hidden');
+                if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Start'; }
+            }).catch(function (err) {
+                if (loadOverlay) loadOverlay.classList.add('hidden');
+                if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Start'; }
+                // console.error('차량/트랙 로드 실패:', err);
+                alert('Failed to load vehicle or track. Refresh (F5) and try again.');
+            });
+            var params = new URLSearchParams(window.location.search);
+            var paymentReturn = params.get('payment');
+            var paidVehicleId = params.get('vehicle');
+            var banner = document.getElementById('paymentSuccessBanner');
+            if (banner) banner.classList.remove('show');
+            if (paymentReturn === 'success' || paymentReturn === 'return') {
+                var vehicleName = (paidVehicleId && isPaidVehicle(paidVehicleId)) ? getVehicleDisplayName(paidVehicleId) : null;
+                if (banner) {
+                    banner.innerHTML = 'Payment complete. ' +
+                        (vehicleName ? 'Your purchase of <strong>' + vehicleName + '</strong> is confirmed. ' : '') +
+                        'An activation link has been sent to your email. Click it to unlock the vehicle in this browser. ' +
+                        '(The link is <strong>one-time use</strong>; do not share it.)';
+                    banner.classList.add('show');
+                }
+                if (paidVehicleId && isPaidVehicle(paidVehicleId)) {
+                    var cardEl = document.querySelector('.vehicle-card[data-vehicle-id="' + paidVehicleId + '"]');
+                    if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                }
+                var cleanUrl = window.location.pathname + (window.location.hash || '');
+                window.history.replaceState('', document.title, cleanUrl);
+            }
+        }
+        function hideVehicleSelectScreen() {
+            document.getElementById('vehicleSelectScreen').classList.add('hidden');
+        }
+
+        // F1 스타팅 라이트: 5열 x 4행, 왼쪽 열부터 아래 2개씩 점등 후 전부 소등 시 출발
+        const F1_LIGHTS_COLS = 5;
+        const F1_LIGHTS_ROWS = 4;
+        const F1_BOTTOM_TWO_ROWS = [2, 3]; // 0=맨 위, 3=맨 아래 → 아래 2개 = row 2, 3
+
+        function buildF1LightsGrid() {
+            const grid = document.getElementById('f1LightsGrid');
+            if (grid.children.length > 0) return;
+            for (let c = 0; c < F1_LIGHTS_COLS; c++) {
+                const col = document.createElement('div');
+                col.className = 'f1-lights-column';
+                col.dataset.col = String(c);
+                for (let r = 0; r < F1_LIGHTS_ROWS; r++) {
+                    const bulb = document.createElement('div');
+                    bulb.className = 'f1-light';
+                    bulb.dataset.col = String(c);
+                    bulb.dataset.row = String(r);
+                    col.appendChild(bulb);
+                }
+                grid.appendChild(col);
+            }
+        }
+
+        function setF1Light(col, row, on) {
+            const el = document.querySelector(`#f1LightsGrid .f1-lights-column[data-col="${col}"] .f1-light[data-row="${row}"]`);
+            if (el) el.classList.toggle('on', !!on);
+        }
+
+        function setAllF1Lights(on) {
+            document.querySelectorAll('#f1LightsGrid .f1-light').forEach(el => el.classList.toggle('on', !!on));
+        }
+
+        function runF1LightsSequence() {
+            lightsOutHappened = false;
+            snapCameraToStartView();
+            const overlay = document.getElementById('f1LightsOverlay');
+            buildF1LightsGrid();
+            setAllF1Lights(false);
+            overlay.classList.remove('hidden');
+
+            startGame(); // 신호 중에도 조작 가능. 불 다 꺼지기 전에 움직이면 실격 처리
+
+            const delay = (ms) => new Promise(r => setTimeout(r, ms));
+            const stepMs = () => 1000 + Math.random() * 500;
+
+            (async () => {
+                await delay(1400);
+                for (let c = 0; c < F1_LIGHTS_COLS; c++) {
+                    for (const r of F1_BOTTOM_TWO_ROWS) setF1Light(c, r, true);
+                    await delay(stepMs());
+                }
+                setAllF1Lights(false);
+                lightsOutHappened = true; // 이 시점부터 출발 허용
+                await delay(500);
+                overlay.classList.add('hidden');
+            })();
+        }
+
+        const F1_DISQUALIFY_SPEED_KMH = 2; // 표시 속도(km/h) 이 값 넘으면 출발 전 움직인 것으로 간주
+        const F1_DISQUALIFY_SPEED_INTERNAL = F1_DISQUALIFY_SPEED_KMH / 100; // playerPhysics.speed는 km/h/100 단위
+        function triggerDisqualify() {
+            if (gameOver) return;
+            gameOver = true;
+            const el = document.getElementById('disqualifyOverlay');
+            el.classList.remove('hidden');
+            setTimeout(() => {
+                location.reload();
+            }, 2500);
+        }
+
+        function startGame() {
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            document.body.focus();
+            gameStarted = true;
+            gameStartTime = Date.now();
+            raceStartTime = null;  // 출발할 때까지 0으로 두고, 출발 시점에 설정
+            const t0 = 0;
+            lapStartSessionTime = t0;
+            lastFinishTime = t0;
+            lastS1Time = t0;
+            lastS2Time = t0;
+            lapCount = 1;
+            bestLapTime = null;
+            bestS1 = bestS2 = bestS3 = null;
+            sessionBestS1 = sessionBestS2 = sessionBestS3 = null;
+            lastCrossTimeS1 = lastCrossTimeS2 = lastCrossTimeFinish = 0;
+            hasLeftFinishLine = false;
+            document.getElementById('hudNickname').textContent = playerNickname || '—';
+            document.getElementById('trackName').textContent = TRACK_DISPLAY_NAME;
+            var raceEndWrap = document.getElementById('raceEndBtnWrap');
+            if (raceEndWrap) raceEndWrap.classList.add('visible');
+            bgmCrowd.loop = true;
+            bgmCrowd.play().catch(() => {});
+            const raceTrack = BGM_RACE_TRACKS[Math.floor(Math.random() * BGM_RACE_TRACKS.length)];
+            bgmRace.src = raceTrack;
+            bgmRace.loop = true;
+            bgmRace.play().catch(() => {});
+        }
+
+        try {
+            const savedVehicle = localStorage.getItem(STORAGE_VEHICLE);
+            if (savedVehicle && CAR_MODEL_PATHS[savedVehicle]) selectedVehicleId = savedVehicle;
+        } catch (e) {}
+        // 트랙 + 기본 차량 미리 로드. 완료 시 로딩 화면 숨기고 닉네임 창 표시
+        const trackLoadPromise = loadTrackMap().catch((e) => { /* console.warn('트랙 맵 로드 실패 (맵 없으면 무시):', e); */ return null; });
+        const loadingEl = document.getElementById('loading');
+        const loadingTextEl = document.getElementById('loadingText');
+        Promise.all([
+            loadPlayerCar(selectedVehicleId),
+            trackLoadPromise
+        ]).then(function () {
+            loadedVehicleId = selectedVehicleId;
+            if (loadingEl) loadingEl.style.display = 'none';
+            showNicknameScreen();
+        }).catch(function (err) {
+            // console.error('차량/트랙 초기 로드 실패:', err);
+            if (loadingEl) loadingEl.style.display = 'none';
+            if (loadingTextEl) loadingTextEl.textContent = 'Load failed. Refresh (F5) to retry.';
+            showNicknameScreen();
+        });
+
+        // 닉네임 화면: 플레이 버튼 / 엔터
+        (function initNicknameScreen() {
+            const input = document.getElementById('nicknameInput');
+            const err = document.getElementById('nicknameError');
+            const btn = document.getElementById('nicknamePlayBtn');
+            function submit() {
+                const r = validateNickname(input.value);
+                err.textContent = r.msg || '';
+                if (!r.ok) return;
+                playerNickname = r.value;
+                try { localStorage.setItem(STORAGE_NICKNAME, playerNickname); } catch (e) {}
+                hideNicknameScreen();
+                showVehicleSelectScreen();
+            }
+            btn.addEventListener('click', submit);
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+        })();
+
+        // 후기·버그·아이디어 모달 (시작 화면 우측 하단)
+        (function initFeedbackModal() {
+            const API_BASE = RACING_API_BASE || '';
+            const FEEDBACK_EMAIL = 'kysman25800@gmail.com';
+            const trigger = document.getElementById('feedbackTrigger');
+            const modal = document.getElementById('feedbackModal');
+            const closeBtn = document.getElementById('feedbackModalClose');
+            const sendBtn = document.getElementById('feedbackSend');
+            const typeBtns = document.querySelectorAll('.feedback-type-btn');
+            const bodyEl = document.getElementById('feedbackBody');
+            const contactEl = document.getElementById('feedbackContact');
+            const countryEl = document.getElementById('feedbackCountry');
+
+            function openFeedback() {
+                if (trigger) trigger.preventDefault?.();
+                if (modal) modal.classList.remove('hidden');
+                typeBtns.forEach(b => { b.classList.toggle('active', b.dataset.type === '후기'); });
+                if (bodyEl) bodyEl.value = '';
+                if (contactEl) contactEl.value = '';
+                if (countryEl) countryEl.value = '';
+            }
+            function closeFeedback() {
+                if (modal) modal.classList.add('hidden');
+            }
+
+            if (trigger) trigger.addEventListener('click', (e) => { e.preventDefault(); openFeedback(); });
+            if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeFeedback(); });
+            if (closeBtn) closeBtn.addEventListener('click', closeFeedback);
+            typeBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    typeBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                });
+            });
+            if (sendBtn && bodyEl) {
+                sendBtn.addEventListener('click', async () => {
+                    const type = document.querySelector('.feedback-type-btn.active')?.dataset.type || '후기';
+                    const body = (bodyEl.value || '').trim();
+                    if (!body) { alert('Please enter your message.'); return; }
+                    const contact = (contactEl?.value || '').trim();
+                    const country = (countryEl?.value || '').trim();
+                    if (API_BASE) {
+                        sendBtn.disabled = true;
+                        try {
+                            const r = await fetch(API_BASE + '/api/feedback', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    type: type,
+                                    body: body,
+                                    contact: contact || undefined,
+                                    country: country || undefined
+                                })
+                            });
+                            const data = await r.json().catch(() => ({}));
+                            if (r.ok && data.ok) {
+                                alert('Sent. Thank you for your feedback.');
+                                closeFeedback();
+                            } else {
+                                alert(data.error || 'Send failed. Please try again later.');
+                            }
+                        } catch (e) {
+                            alert('Could not connect. Please check your network.');
+                        }
+                        sendBtn.disabled = false;
+                    } else {
+                        const subject = '[racing.kysman.com] ' + type;
+                        const bodyText = body + (contact ? '\n\n— 연락처: ' + contact : '');
+                        window.location.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(bodyText);
+                        closeFeedback();
+                    }
+                });
+            }
+        })();
+
+        // 게임 방법 모달 (닉네임 화면 ? 버튼)
+        (function initGameHelpModal() {
+            var trigger = document.getElementById('nicknameHelpTrigger');
+            var modal = document.getElementById('gameHelpModal');
+            var closeBtn = document.getElementById('gameHelpModalClose');
+            function openHelp() {
+                if (modal) modal.classList.remove('hidden');
+            }
+            function closeHelp() {
+                if (modal) modal.classList.add('hidden');
+            }
+            if (trigger) trigger.addEventListener('click', openHelp);
+            if (closeBtn) closeBtn.addEventListener('click', closeHelp);
+            if (modal) modal.addEventListener('click', function(e) { if (e.target === modal) closeHelp(); });
+        })();
+
+        // 레이스 종료 + 기록 갱신 선택
+        (function initEndRaceModal() {
+            var raceEndBtn = document.getElementById('raceEndBtn');
+            var endRaceModal = document.getElementById('endRaceModal');
+            var endRaceTimes = document.getElementById('endRaceTimes');
+            var endRaceOnlyBtn = document.getElementById('endRaceOnlyBtn');
+            var endRaceSubmitBtn = document.getElementById('endRaceSubmitBtn');
+
+            function msToDisplay(ms) {
+                if (ms == null || ms <= 0) return '—';
+                var sec = ms / 1000;
+                var m = Math.floor(sec / 60);
+                var s = (sec % 60).toFixed(2);
+                return m + ':' + (s.length < 5 ? '0' + s : s);
+            }
+
+            function exitToNickname() {
+                gameStarted = false;
+                var raceEndWrap = document.getElementById('raceEndBtnWrap');
+                if (raceEndWrap) raceEndWrap.classList.remove('visible');
+                hideVehicleSelectScreen();
+                showNicknameScreen();
+            }
+
+            if (raceEndBtn) raceEndBtn.addEventListener('click', function () {
+                if (!endRaceModal || !endRaceTimes) return;
+                endRaceModal.classList.remove('hidden');
+                var hasRecord = bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
+                var lapMs = hasRecord ? Math.round(bestLapTime * 1000) : 0;
+                var s1Ms = (bestS1 != null && bestS1 > 0) ? Math.round(bestS1 * 1000) : 0;
+                var s2Ms = (bestS2 != null && bestS2 > 0) ? Math.round(bestS2 * 1000) : 0;
+                var s3Ms = (bestS3 != null && bestS3 > 0) ? Math.round(bestS3 * 1000) : 0;
+                endRaceTimes.innerHTML =
+                    '<div class="row"><span>Best lap</span><span>' + (hasRecord ? msToDisplay(lapMs) : '—') + '</span></div>' +
+                    '<div class="row"><span>S1</span><span>' + msToDisplay(s1Ms) + '</span></div>' +
+                    '<div class="row"><span>S2</span><span>' + msToDisplay(s2Ms) + '</span></div>' +
+                    '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>';
+                endRaceSubmitBtn.disabled = !hasRecord || !RACING_API_BASE;
+            });
+
+            if (endRaceModal) endRaceModal.addEventListener('click', function (e) { if (e.target === endRaceModal) endRaceModal.classList.add('hidden'); });
+            if (endRaceOnlyBtn) endRaceOnlyBtn.addEventListener('click', function () {
+                endRaceModal.classList.add('hidden');
+                window.location.reload();
+            });
+            if (endRaceSubmitBtn) endRaceSubmitBtn.addEventListener('click', async function () {
+                if (bestLapTime == null || bestS1 == null || bestS2 == null || bestS3 == null || !RACING_API_BASE) {
+                    endRaceModal.classList.add('hidden');
+                    exitToNickname();
+                    return;
+                }
+                endRaceSubmitBtn.disabled = true;
+                try {
+                    var r = await fetch(RACING_API_BASE + '/api/records', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            nickname: playerNickname,
+                            best_lap_ms: Math.round(bestLapTime * 1000),
+                            sector1_ms: Math.round(bestS1 * 1000),
+                            sector2_ms: Math.round(bestS2 * 1000),
+                            sector3_ms: Math.round(bestS3 * 1000),
+                            vehicle_id: selectedVehicleId || null
+                        })
+                    });
+                    var data = await r.json().catch(function () { return {}; });
+                    if (r.ok && data.ok) {
+                        endRaceModal.classList.add('hidden');
+                        window.location.reload();
+                    } else {
+                        alert(data.error || 'Failed to submit record.');
+                    }
+                } catch (e) {
+                    alert('Could not connect to server.');
+                }
+                endRaceSubmitBtn.disabled = false;
+            });
+        })();
+
+        // 리더보드 모달 (닉네임 화면 왼쪽 하단 버튼)
+        (function initRecordsModal() {
+            var trigger = document.getElementById('recordsTrigger');
+            var modal = document.getElementById('recordsModal');
+            var listEl = document.getElementById('recordsList');
+            var tabs = document.querySelectorAll('#recordsModal .records-tabs button');
+            var closeBtn = document.getElementById('recordsModalClose');
+            var recordsData = [];
+            var currentSort = 'lap';
+
+            function msToStr(ms) {
+                if (ms == null || ms <= 0) return '—';
+                var sec = ms / 1000;
+                var m = Math.floor(sec / 60);
+                var s = (sec % 60).toFixed(2);
+                return m + ':' + (s.length < 5 ? '0' + s : s);
+            }
+
+            function render() {
+                if (!listEl) return;
+                var key = currentSort === 'lap' ? 'best_lap_ms' : (currentSort === 's1' ? 'sector1_ms' : currentSort === 's2' ? 'sector2_ms' : 'sector3_ms');
+                var sorted = recordsData.slice().sort(function (a, b) {
+                    var va = a[key] != null ? a[key] : 999999999;
+                    var vb = b[key] != null ? b[key] : 999999999;
+                    return va - vb;
+                });
+                if (sorted.length === 0) {
+                    listEl.innerHTML = '<div class="records-empty">No records yet.<br>Complete a race and submit your time!</div>';
+                    return;
+                }
+                listEl.innerHTML = sorted.map(function (row, i) {
+                    var rank = i + 1;
+                    var timeMs = row[key];
+                    var timeStr = msToStr(timeMs);
+                    var me = (row.nickname || '') === (playerNickname || '');
+                    var vehicleName = (row.vehicle_id && typeof getVehicleDisplayName === 'function') ? getVehicleDisplayName(row.vehicle_id) : (row.vehicle_id || '—');
+                    var vehicleEscaped = (vehicleName || '—').replace(/</g, '&lt;');
+                    return '<div class="record-row' + (me ? ' me' : '') + '"><span class="record-rank">' + rank + '</span><span class="record-nickname">' + (row.nickname || '').replace(/</g, '&lt;') + '</span><span class="record-vehicle" title="' + vehicleEscaped + '">' + vehicleEscaped + '</span><span class="record-time">' + timeStr + '</span></div>';
+                }).join('');
+            }
+
+            function openRecords() {
+                if (trigger) trigger.preventDefault?.();
+                if (modal) modal.classList.remove('hidden');
+                if (RACING_API_BASE) {
+                    listEl.innerHTML = '<div class="records-empty">Loading…</div>';
+                    fetch(RACING_API_BASE + '/api/records').then(function (r) { return r.json(); }).then(function (data) {
+                        recordsData = (data && data.list) ? data.list : [];
+                        render();
+                    }).catch(function () {
+                        listEl.innerHTML = '<div class="records-empty">Connection failed.</div>';
+                    });
+                } else {
+                    listEl.innerHTML = '<div class="records-empty">API is not configured.</div>';
+                }
+            }
+
+            if (trigger) trigger.addEventListener('click', function (e) { e.preventDefault(); openRecords(); });
+            if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.add('hidden'); });
+            if (closeBtn) closeBtn.addEventListener('click', function () { modal.classList.add('hidden'); });
+            if (tabs && tabs.length) {
+                tabs.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        tabs.forEach(function (b) { b.classList.remove('active'); });
+                        btn.classList.add('active');
+                        currentSort = btn.getAttribute('data-sort') || 'lap';
+                        render();
+                    });
+                });
+            }
+        })();
+
+        // 차량 선택 화면: 카드 선택 / 시작 버튼 (유료 차량 클릭 시 결제 페이지 이동)
+        (function initVehicleSelectScreen() {
+            document.querySelectorAll('.vehicle-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const id = card.dataset.vehicleId;
+                    if (isPaidVehicle(id) && !isUnlockedPaid(id)) {
+                        goToPayPalCheckout(id, PAID_VEHICLE_CHECKOUT[id]);
+                        return;
+                    }
+                    selectedVehicleId = id;
+                    document.querySelectorAll('.vehicle-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    try { localStorage.setItem(STORAGE_VEHICLE, selectedVehicleId); } catch (e) {}
+                });
+            });
+
+            document.getElementById('vehicleStartBtn').addEventListener('click', () => {
+                if (isPaidVehicle(selectedVehicleId) && !isUnlockedPaid(selectedVehicleId)) {
+                    goToPayPalCheckout(selectedVehicleId, PAID_VEHICLE_CHECKOUT[selectedVehicleId]);
+                    return;
+                }
+                const btn = document.getElementById('vehicleStartBtn');
+                if (loadedVehicleId === selectedVehicleId) {
+                    hideVehicleSelectScreen();
+                    runF1LightsSequence();
+                    return;
+                }
+                const origText = btn.textContent;
+                btn.disabled = true;
+                btn.textContent = 'Loading…';
+                loadPlayerCar(selectedVehicleId)
+                    .then(() => {
+                        loadedVehicleId = selectedVehicleId;
+                        hideVehicleSelectScreen();
+                        runF1LightsSequence();
+                    })
+                    .catch((err) => {
+                        btn.disabled = false;
+                        btn.textContent = origText;
+                        // console.error('차량 로드 실패:', err);
+                        alert('Failed to load vehicle. Refresh (F5) and try again.');
+                    });
+            });
+
+            (function initUnlockLinkRequest() {
+                var trigger = document.getElementById('unlockLinkTrigger');
+                var form = document.getElementById('unlockLinkForm');
+                var btn = document.getElementById('unlockLinkRequestBtn');
+                var input = document.getElementById('unlockLinkEmail');
+                var result = document.getElementById('unlockLinkResult');
+                if (trigger && form) {
+                    trigger.addEventListener('click', function() {
+                        form.classList.toggle('hidden');
+                        if (!form.classList.contains('hidden')) input.focus();
+                    });
+                }
+                if (!btn || !input || !result) return;
+                btn.addEventListener('click', function() {
+                    var email = (input.value || '').trim().toLowerCase();
+                    if (!email) {
+                        result.textContent = 'Please enter your email.';
+                        return;
+                    }
+                    result.textContent = 'Checking…';
+                    var apiBase = RACING_API_BASE || '';
+                    var url = (apiBase ? apiBase + '/' : '/') + 'api/request-unlock-link';
+                    fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: email })
+                    })
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) {
+                            if (data && data.ok && data.sent) {
+                                result.textContent = data.message || 'An activation link was sent to your email. Check your inbox.';
+                            } else if (data && data.ok && data.token && data.vehicleId) {
+                                var link = location.origin + location.pathname.replace(/\/$/, '') + '?activate=' + encodeURIComponent(data.token);
+                                var msg = (data.message || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+                                result.innerHTML = msg + '<br><br><a href="' + link + '" id="unlockLinkOpen">Click this link to unlock on this device.</a>';
+                                var openEl = document.getElementById('unlockLinkOpen');
+                                if (openEl) openEl.addEventListener('click', function(e) { e.preventDefault(); location.href = link; });
+                            } else {
+                                result.textContent = (data && data.error) ? data.error : 'No purchase found for this email.';
+                            }
+                        })
+                        .catch(function() { result.textContent = 'Request failed. Please check your network.'; });
+                });
+            })();
+        })();
+
+        // 키보드 (방향키 조합 시 브라우저 가로채기 방지: keyCode 폴백 + preventDefault)
+        const keys = {};
+        let spacePressedLastFrame = false;  // 스페이스 한 번 누를 때마다 업시프트 1회
+        const DEBUG_KEYS = false;
+        let lastSteerLog = 0;
+        const GAME_KEYS = ['shift', 'keyw', 'keys', 'keya', 'keyd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'controlright'];
+        const ARROW_KEY_CODES = { 37: 'arrowleft', 38: 'arrowup', 39: 'arrowright', 40: 'arrowdown' };
+        const NUMPAD_TO_ARROW = { 'numpad4': 'arrowleft', 'numpad6': 'arrowright', 'numpad8': 'arrowup', 'numpad2': 'arrowdown' };
+        function isGameKey(e) {
+            if (e.key && e.key.toLowerCase() === 'shift') return true;
+            if (e.code === 'Space' || e.key === ' ') return true; // 예약 (기어 등)
+            const codeStr = (e.code || '').toLowerCase();
+            if (GAME_KEYS.includes(codeStr)) return true;
+            if (NUMPAD_TO_ARROW[codeStr]) return true;
+            const code = e.keyCode || e.which;
+            if (ARROW_KEY_CODES[code]) return true;
+            const k = (e.key || '').toLowerCase();
+            if (k === 'right' || k === 'left' || k === 'up' || k === 'down') return true;
+            return false;
+        }
+        function setKeyFromEvent(keys, e, value) {
+            if (e.key) keys[e.key.toLowerCase()] = value;
+            const codeStr = (e.code || '').toLowerCase();
+            if (e.code) keys[codeStr] = value;
+            if (e.code === 'ControlRight') keys['controlright'] = value;
+            const code = e.keyCode || e.which;
+            const arrow = ARROW_KEY_CODES[code];
+            if (arrow) keys[arrow] = value;
+            const numpadArrow = NUMPAD_TO_ARROW[codeStr];
+            if (numpadArrow) keys[numpadArrow] = value;
+            const keyLower = (e.key || '').toLowerCase();
+            if (keyLower === 'right') keys['arrowright'] = value;
+            if (keyLower === 'left') keys['arrowleft'] = value;
+            if (keyLower === 'up') keys['arrowup'] = value;
+            if (keyLower === 'down') keys['arrowdown'] = value;
+        }
+        function isInputFocused() {
+            const el = document.activeElement;
+            return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+        }
+        function onKeyDown(e) {
+            if (isInputFocused()) return;
+            if (isGameKey(e)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            setKeyFromEvent(keys, e, true);
+            if (DEBUG_KEYS && isGameKey(e)) {
+                // console.log('[keydown]', { key: e.key, code: e.code, keyCode: e.keyCode, which: e.which, shiftKey: e.shiftKey });
+            }
+        }
+        function onKeyUp(e) {
+            if (isInputFocused()) return;
+            if (isGameKey(e)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            setKeyFromEvent(keys, e, false);
+            if (DEBUG_KEYS && isGameKey(e)) {
+                // console.log('[keyup]', { key: e.key, code: e.code, keyCode: e.keyCode });
+            }
+        }
+        window.addEventListener('keydown', onKeyDown, { capture: true });
+        window.addEventListener('keyup', onKeyUp, { capture: true });
+        document.addEventListener('keydown', onKeyDown, { capture: true });
+        document.addEventListener('keyup', onKeyUp, { capture: true });
+
+        // BGM·효과음 비활성화
+        // window.addEventListener('click', () => {
+        //     if (!audioStarted && gameStarted) {
+        //         bgmNormal.play().catch(e => console.log('BGM 시작 실패:', e));
+        //         audioStarted = true;
+        //     }
+        // }, { once: false });
+
+        const CAMERA_HEIGHT_MIN = 2.5; // 카메라 최소 높이 (너무 낮으면 지면에 박힘)
+        const CAMERA_BACK_BASE = 6;    // 기본 후방 거리 (LP-830 SDC·MaG80용)
+        const CAMERA_BACK_AT_SPEED = 10; // 고속 시 후방 거리
+        const CAMERA_HEIGHT_OFFSET = 3.5; // 차량 기준 카메라 높이
+        const CAMERA_FOV_BASE = 65;     // 기본 FOV (저속)
+        const CAMERA_FOV_AT_SPEED = 72; // 고속 시 FOV (몰입감)
+        function getCameraSettings() {
+            const c = CAMERA_BY_VEHICLE[selectedVehicleId];
+            return c ? { backBase: c.backBase, backAtSpeed: c.backAtSpeed ?? c.backBase + 6, heightOffset: c.heightOffset } : { backBase: CAMERA_BACK_BASE, backAtSpeed: CAMERA_BACK_AT_SPEED, heightOffset: CAMERA_HEIGHT_OFFSET };
+        }
+        let _cachedCameraSettings = null, _cachedCameraVehicleId = null;
+        function updateCamera() {
+            if (_cachedCameraVehicleId !== selectedVehicleId) {
+                _cachedCameraSettings = getCameraSettings();
+                _cachedCameraVehicleId = selectedVehicleId;
+            }
+            const cam = _cachedCameraSettings;
+            const topSpeed = F1_GEAR_MAX_SPEED[F1_GEARS - 1];
+            const speedRatio = Math.min(1, Math.abs(playerPhysics.speed) / Math.max(0.1, topSpeed));
+            const backDist = cam.backBase + speedRatio * (cam.backAtSpeed - cam.backBase);
+            _camOffset.set(0, cam.heightOffset, -backDist);
+            _camOffset.applyAxisAngle(_axisY, playerPhysics.rotation);
+            _camIdealPos.set(
+                player.position.x + _camOffset.x,
+                player.position.y + _camOffset.y,
+                player.position.z + _camOffset.z
+            );
+            const minCameraY = player.position.y + CAMERA_HEIGHT_MIN;
+            if (_camIdealPos.y < minCameraY) _camIdealPos.y = minCameraY;
+            const lerpSpeed = 0.08 + speedRatio * 0.12;
+            camera.position.lerp(_camIdealPos, lerpSpeed);
+            if (camera.position.y < minCameraY) camera.position.y = minCameraY;
+            _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
+            const lookAheadDistance = 50 + speedRatio * 45;
+            const la = lookAheadDistance * (1 - speedRatio * 0.5);
+            _camDesiredLook.copy(player.position);
+            _camDesiredLook.x += _camForward.x * la;
+            _camDesiredLook.y += _camForward.y * la;
+            _camDesiredLook.z += _camForward.z * la;
+            _camDesiredLook.y = Math.max(_camDesiredLook.y, player.position.y + 0.8);
+            cameraLookTarget.lerp(_camDesiredLook, 0.08);
+            camera.lookAt(cameraLookTarget);
+            const targetFov = CAMERA_FOV_BASE + speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE);
+            const fovDelta = targetFov - camera.fov;
+            if (Math.abs(fovDelta) > 1e-4) {
+                camera.fov += fovDelta * 0.08;
+                camera.updateProjectionMatrix();
+            }
+        }
+
+        function snapCameraToStartView() {
+            const cam = getCameraSettings();
+            _camOffset.set(0, cam.heightOffset, -cam.backBase);
+            _camOffset.applyAxisAngle(_axisY, playerPhysics.rotation);
+            _camIdealPos.set(player.position.x + _camOffset.x, player.position.y + _camOffset.y, player.position.z + _camOffset.z);
+            const minCameraY = player.position.y + CAMERA_HEIGHT_MIN;
+            if (_camIdealPos.y < minCameraY) _camIdealPos.y = minCameraY;
+            camera.position.copy(_camIdealPos);
+            if (camera.position.y < minCameraY) camera.position.y = minCameraY;
+            _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
+            cameraLookTarget.copy(player.position);
+            cameraLookTarget.x += _camForward.x * 50;
+            cameraLookTarget.y += _camForward.y * 50;
+            cameraLookTarget.z += _camForward.z * 50;
+            cameraLookTarget.y = Math.max(cameraLookTarget.y, player.position.y + 0.8);
+            camera.lookAt(cameraLookTarget);
+        }
+
+        function updatePlayer() {
+            if (gameOver || !gameStarted) return;
+
+            // 불이 다 꺼지기 전에 출발(속도 발생) 시 실격 (speed 단위: 표시 km/h의 1/100)
+            if (!lightsOutHappened && Math.abs(playerPhysics.speed) > F1_DISQUALIFY_SPEED_INTERNAL) {
+                triggerDisqualify();
+                return;
+            }
+
+            const prevX = player.position.x, prevZ = player.position.z;
+            const now = performance.now();
+            const keyAccel = !!(keys['w'] || keys['arrowup']);
+            const keyBrake = !!(keys['s'] || keys['arrowdown']);
+            const keyLeft = !!(keys['a'] || keys['keya'] || keys['arrowleft']);
+            const keyRight = !!(keys['d'] || keys['keyd'] || keys['arrowright'] || keys['numpad6'] || keys['controlright']);
+            const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
+            const isForward = playerPhysics.gear >= 1;
+            const gearMax = isForward ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
+            const effectiveGearMax = onGrass ? gearMax * F1_GRASS_MAX_SPEED_RATIO : gearMax;
+            playerPhysics.maxSpeed = gearMax;
+
+            // —— 스페이스: 업시프트 (속도 조건 충족 시에만, 변속 락 중이면 무시)
+            const spaceNow = !!(keys[' '] || keys['space']);
+            const minSpeedForUpshift = gearMax * F1_UPshift_MIN_RPM;
+            if (spaceNow && !spacePressedLastFrame && isForward && playerPhysics.gear < F1_GEARS && now >= playerPhysics.shiftLockUntil && playerPhysics.speed >= minSpeedForUpshift) {
+                playerPhysics.gear++;
+                playerPhysics.shiftLockUntil = now + F1_SHIFT_DELAY_MS;
+            }
+            spacePressedLastFrame = spaceNow;
+
+            // —— 자동 다운시프트: 프레임당 1단씩만 내림 (8→7→6→...→1 단계적으로)
+            if (isForward && playerPhysics.gear > 1) {
+                const downshiftRatio = 0.68;
+                const prevGearMax = F1_GEAR_MAX_SPEED[playerPhysics.gear - 2];
+                if (playerPhysics.speed < prevGearMax * downshiftRatio) {
+                    playerPhysics.gear--;
+                } else if (playerPhysics.speed < 0.25) {
+                    playerPhysics.gear = 1; // 약 25 km/h 이하면 1단
+                }
+            }
+
+            // —— 차량별 스펙 적용 (직선 최고속도, 가속력)
+            const vStats = getVehicleStats(selectedVehicleId);
+            const vehicleMaxSpeedInternal = vStats.topSpeedKmh / 100;
+            const maxSpeed = Math.min(effectiveGearMax, vehicleMaxSpeedInternal);
+
+            // —— F1 현실형 가속/감속: 점진 가속, ↑ 뗐으면 자연 감속, ↓ 급격 감속
+            const currentSpeed = playerPhysics.speed;
+            if (keyAccel) {
+                if (playerPhysics.speed >= 0) {
+                    playerPhysics.gear = Math.max(1, playerPhysics.gear);
+                    const speedRatio = Math.max(0, 1 - currentSpeed / Math.max(0.01, maxSpeed));
+                    const acceleration = F1_REAL_ACCEL_BASE * vStats.accelMultiplier * Math.pow(speedRatio, F1_REAL_ACCEL_TAPER);
+                    const stallRatio = (Math.abs(playerPhysics.speed) < F1_STALL_SPEED) ? F1_STALL_ACCEL_RATIO : 1;
+                    playerPhysics.speed = Math.min(playerPhysics.speed + acceleration * stallRatio, maxSpeed);
+                } else {
+                    playerPhysics.speed = Math.min(playerPhysics.speed + F1_REAL_BRAKE_FORCE * 0.5, 0);
+                }
+            } else if (keyBrake) {
+                if (playerPhysics.speed > 0) {
+                    // 전진 중 브레이크: 고속일수록 제동력 비슷하게, 점진적으로 멈춤
+                    const brakeDecel = F1_REAL_BRAKE_FORCE * (0.85 + 0.15 * Math.min(1, playerPhysics.speed / vehicleMaxSpeedInternal));
+                    playerPhysics.speed = Math.max(0, playerPhysics.speed - brakeDecel);
+                } else {
+                    // 후진: ↓ 누르면 서서히 후진
+                    playerPhysics.gear = 0;
+                    playerPhysics.speed = Math.max(playerPhysics.speed - F1_REAL_BRAKE_FORCE * 0.5, -F1_REVERSE_MAX);
+                }
+            } else {
+                const friction = onGrass ? F1_GRASS_FRICTION : F1_REAL_COAST_FRICTION;
+                playerPhysics.speed *= friction;
+                if (Math.abs(playerPhysics.speed) < 0.006) playerPhysics.speed = 0;
+            }
+            if (onGrass && isForward && playerPhysics.speed > effectiveGearMax) {
+                playerPhysics.speed = Math.max(effectiveGearMax, playerPhysics.speed * 0.97);
+            }
+
+            const absSpeed = Math.abs(playerPhysics.speed);
+            const speedRatio = Math.min(1, gearMax > 0 ? absSpeed / gearMax : 0);
+            // 조향용 속도비 보간: 변속 시 speedRatio가 갑자기 떨어져서 끊기는 느낌 방지
+            const steerRatioSmooth = 0.12;
+            playerPhysics.steerSpeedRatio += (speedRatio - playerPhysics.steerSpeedRatio) * steerRatioSmooth;
+            const steerSpeedRatio = Math.min(1, playerPhysics.steerSpeedRatio);
+            const reverseSteer = playerPhysics.speed < 0 ? -1 : 1;
+            const rawSteer = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
+            playerPhysics.steerInput += (rawSteer - playerPhysics.steerInput) * F1_STEER_SMOOTH;
+            if (Math.abs(playerPhysics.steerInput) < 0.005) playerPhysics.steerInput = 0;
+
+            const globalSpeedRatio = Math.min(1, absSpeed / Math.max(0.01, vehicleMaxSpeedInternal));
+            // 실제 F1: 고속일수록 핸들 무거움(조향 감소), 저속(커브 감속 후)일수록 잘 꺾임
+            const steerBySpeed = F1_SPEED_STEER_LOW - globalSpeedRatio * (F1_SPEED_STEER_LOW - F1_SPEED_STEER_HIGH);
+            const turn = F1_TURN_BASE * Math.max(F1_SPEED_STEER_HIGH, steerBySpeed);
+            playerPhysics.rotation -= turn * steerSpeedRatio * reverseSteer * playerPhysics.steerInput;
+
+            playerPhysics.steeringAngle = Math.abs(playerPhysics.steerInput) * F1_REAL_MAX_STEER_DEG;
+
+            // —— 코너링 시 속도 "살짝" 감소 (1초 기준 총 손실로 적용, 매 프레임 % 곱하면 과도하게 줄어드는 문제 방지)
+            // 의도: 고속으로 달리다 방향 틀면 1초에 걸쳐 몇 % 정도만 줄어들게 (5~15% 수준)
+            const deg = playerPhysics.steeringAngle;
+            let lossPerSecondPct = 0;  // 1초 동안 쭉 틀었을 때 총 손실 %
+            if (deg <= 5) lossPerSecondPct = 0;
+            else if (deg <= 15) lossPerSecondPct = 1 * (deg - 5) / 10;           // 최대 1%/초
+            else if (deg <= 45) lossPerSecondPct = 1 + 11 * (deg - 15) / 30;     // 1% → 12%/초
+            else lossPerSecondPct = 12;
+            const effectiveLossPerSecond = lossPerSecondPct * (1 - vStats.cornering / 100);
+            const dt = 1 / 60;  // 프레임당 1/60초 가정
+            if (effectiveLossPerSecond > 0 && playerPhysics.speed > 0) {
+                const factor = 1 - (effectiveLossPerSecond / 100) * dt;
+                playerPhysics.speed = Math.max(0, playerPhysics.speed * factor);
+            }
+            if (Math.abs(playerPhysics.speed) < 0.001) playerPhysics.speed = 0;
+
+            // RPM 피치 (엔진 사운드용: playbackRate = 0.5 + (speed/max)*2.5)
+            playerPhysics.enginePlaybackRate = 0.5 + (Math.abs(playerPhysics.speed) / vehicleMaxSpeedInternal) * 2.5;
+
+            _playerDirection.set(Math.sin(playerPhysics.rotation), 0, Math.cos(playerPhysics.rotation));
+            _playerTargetVel.copy(_playerDirection).multiplyScalar(playerPhysics.speed);
+            let grip = Math.min(0.7, F1_GRIP_BASE + F1_DOWNFORCE * absSpeed);
+            if (onGrass) grip *= F1_GRASS_GRIP_RATIO;
+            playerPhysics.velocity.lerp(_playerTargetVel, grip);
+
+            _playerNewPos.copy(player.position).add(playerPhysics.velocity);
+            const hitObstacle = checkTrackObstacleCollision(player.position, _playerNewPos, PLAYER_COLLISION_RADIUS);
+            if (!hitObstacle) {
+                player.position.copy(_playerNewPos);
+            } else {
+                const nearFinish = distToFinishSegment(_playerNewPos.x, _playerNewPos.z) < FINISH_LINE_NEAR_DIST;
+                if (nearFinish) {
+                    player.position.copy(_playerNewPos);
+                } else {
+                    playerPhysics.speed *= 0.3;
+                    playerPhysics.velocity.multiplyScalar(0.5);
+                }
+            }
+            player.rotation.y = playerPhysics.rotation;
+            player.position.x = Math.max(-MAP_BOUNDARY, Math.min(MAP_BOUNDARY, player.position.x));
+            player.position.z = Math.max(-MAP_BOUNDARY, Math.min(MAP_BOUNDARY, player.position.z));
+            const surfaceHit = getTrackSurfaceHit(player.position.x, player.position.z);
+            playerPhysics._lastSurfaceHit = surfaceHit;
+            if (surfaceHit != null) player.position.y = surfaceHit.point.y + PLAYER_HEIGHT_ABOVE_TRACK;
+            // 출발(움직이기 시작)할 때부터 시간 시작
+            if (gameStarted && raceStartTime === null && Math.abs(playerPhysics.speed) >= DEPART_SPEED_THRESHOLD) {
+                raceStartTime = Date.now();
+                lapStartSessionTime = 0;
+                lastFinishTime = 0;
+                lastS1Time = 0;
+                lastS2Time = 0;
+            }
+            const sessionTimeSec = raceStartTime ? (Date.now() - raceStartTime) / 1000 : 0;
+            _timingPrevPos.x = prevX; _timingPrevPos.z = prevZ;
+            _timingCurrPos.x = player.position.x; _timingCurrPos.z = player.position.z;
+            updateTiming(sessionTimeSec, _timingPrevPos, _timingCurrPos);
+
+            playerVehicle.position.set(player.position.x, player.position.y, player.position.z);
+            playerVehicle.rotation.fromEuler(0, playerPhysics.rotation, 0);
+        }
+
+        function updateAICars(delta) {
+            if (!aiCar || aiPath.length === 0 || aiPathLength <= 0) return;
+            const pos = getAIPathPosition(aiPathT);
+            if (pos) {
+                aiCar.position.set(pos.x, pos.y, pos.z);
+                aiCar.rotation.y = pos.rotY;
+            }
+            const dist = Math.hypot(aiCar.position.x - player.position.x, aiCar.position.z - player.position.z);
+            if (dist < AI_COLLISION_RADIUS) {
+                playerPhysics.speed *= AI_COLLISION_DECEL;
+                aiSpeed *= AI_COLLISION_DECEL;
+            } else {
+                aiSpeed = Math.min(AI_PATH_SPEED, aiSpeed * 1.02);
+            }
+            aiPathT += (aiSpeed * delta) / Math.max(1e-6, aiPathLength);
+            if (aiPathT >= 1) aiPathT -= 1;
+            if (aiPathT < 0) aiPathT += 1;
+        }
+
+        function triggerGameOver() {
+            gameOver = true;
+            document.getElementById('gameOver').style.display = 'block';
+            bgmNormal.pause();
+            bgmCrowd.pause();
+            bgmRace.pause();
+        }
+
+        function updateBGM() {
+            return; // BGM·효과음 비활성화
+            // if (!audioStarted || !gameStarted) return;
+            // ...
+        }
+
+        let playerPosition = 1;  // 현재 순위 (추후 AI 차량 추가 시 1/20 등으로 갱신)
+        let _hudTrackName, _hudSpeed, _hudPosition, _hudGear, _gearBox, _rpmSegments, _rpmBarWrap, _hudTotalTime, _hudLapCount, _hudCurrentLapTime, _hudBestLapTime, _sectorTimesContainer;
+        let _hudSectorS1, _hudSectorS2, _hudSectorS3;
+        let _hudLastSpeed = '', _hudLastPosition = '', _hudLastGear = '', _hudLastRpmPct = -1, _hudLastTotalTime = '', _hudLastLapCount = '', _hudLastCurrentLapStr = '', _hudLastBestLapStr = '';
+        let _lastS1Str = '', _lastS2Str = '', _lastS3Str = '', _lastS1Cls = '', _lastS2Cls = '', _lastS3Cls = '';
+        const F1_SHIFT_INDICATOR_RPM = 85;  // 이 RPM% 이상에서 시프트 라이트 깜빡임
+        const F1_RPM_SEGMENTS = 12;         // RPM LED 세그먼트 수 (녹6/황3/적3)
+
+        function updateHUD() {
+            if (!_hudTrackName) {
+                _hudTrackName = document.getElementById('trackName');
+                _hudSpeed = document.getElementById('speed');
+                _hudPosition = document.getElementById('position');
+                _hudGear = document.getElementById('gearDisplay');
+                _gearBox = document.getElementById('gearBox');
+                _rpmBarWrap = document.getElementById('rpmBarWrap');
+                _rpmSegments = _rpmBarWrap ? Array.from(_rpmBarWrap.querySelectorAll('.f1-rpm-segment')) : [];
+                _hudTotalTime = document.getElementById('totalTime');
+                _hudLapCount = document.getElementById('lapCount');
+                _hudCurrentLapTime = document.getElementById('currentLapTime');
+                _hudBestLapTime = document.getElementById('bestLapTime');
+                _sectorTimesContainer = document.getElementById('sectorTimesContainer');
+                if (_sectorTimesContainer) {
+                    _hudSectorS1 = _sectorTimesContainer.querySelector('.sector-val[data-sector="S1"]');
+                    _hudSectorS2 = _sectorTimesContainer.querySelector('.sector-val[data-sector="S2"]');
+                    _hudSectorS3 = _sectorTimesContainer.querySelector('.sector-val[data-sector="S3"]');
+                }
+            }
+            if (_hudTrackName && _hudTrackName.textContent === '—') _hudTrackName.textContent = TRACK_DISPLAY_NAME;
+            if (!gameStarted) return;
+
+            const speed = Math.abs(playerPhysics.speed * 100).toFixed(0);
+            if (_hudSpeed && _hudLastSpeed !== speed) { _hudSpeed.textContent = speed; _hudLastSpeed = speed; }
+            const totalSec = survivalTime;
+            const totalStr = Math.floor(totalSec / 60) + ':' + (Math.floor(totalSec % 60)).toString().padStart(2, '0');
+            if (_hudTotalTime && _hudLastTotalTime !== totalStr) { _hudTotalTime.textContent = totalStr; _hudLastTotalTime = totalStr; }
+            const lapStr = String(lapCount);
+            if (_hudLapCount && _hudLastLapCount !== lapStr) { _hudLapCount.textContent = lapStr; _hudLastLapCount = lapStr; }
+            const currLapSec = survivalTime - lapStartSessionTime;
+            const currLapStr = formatLapTime(currLapSec);
+            if (_hudCurrentLapTime && _hudLastCurrentLapStr !== currLapStr) { _hudCurrentLapTime.textContent = currLapStr; _hudLastCurrentLapStr = currLapStr; }
+            const bestStr = formatLapTime(bestLapTime);
+            if (_hudBestLapTime && _hudLastBestLapStr !== bestStr) { _hudBestLapTime.textContent = bestStr; _hudLastBestLapStr = bestStr; }
+            // 오른쪽: S1, S2, S3 베스트 (캐시된 span, 값/색 바뀔 때만 DOM 갱신)
+            if (_hudSectorS1 && _hudSectorS2 && _hudSectorS3) {
+                const s1Str = formatTime(bestS1), s2Str = formatTime(bestS2), s3Str = formatTime(bestS3);
+                const s1Cls = (bestS1 != null && sessionBestS1 != null && Math.abs(bestS1 - sessionBestS1) < 0.001) ? 'purple' : (bestS1 != null ? 'green' : 'yellow');
+                const s2Cls = (bestS2 != null && sessionBestS2 != null && Math.abs(bestS2 - sessionBestS2) < 0.001) ? 'purple' : (bestS2 != null ? 'green' : 'yellow');
+                const s3Cls = (bestS3 != null && sessionBestS3 != null && Math.abs(bestS3 - sessionBestS3) < 0.001) ? 'purple' : (bestS3 != null ? 'green' : 'yellow');
+                if (s1Str !== _lastS1Str || s1Cls !== _lastS1Cls) {
+                    _lastS1Str = s1Str; _lastS1Cls = s1Cls;
+                    _hudSectorS1.textContent = s1Str;
+                    _hudSectorS1.classList.remove('sector-purple', 'sector-green', 'sector-yellow');
+                    _hudSectorS1.classList.add('sector-' + s1Cls);
+                }
+                if (s2Str !== _lastS2Str || s2Cls !== _lastS2Cls) {
+                    _lastS2Str = s2Str; _lastS2Cls = s2Cls;
+                    _hudSectorS2.textContent = s2Str;
+                    _hudSectorS2.classList.remove('sector-purple', 'sector-green', 'sector-yellow');
+                    _hudSectorS2.classList.add('sector-' + s2Cls);
+                }
+                if (s3Str !== _lastS3Str || s3Cls !== _lastS3Cls) {
+                    _lastS3Str = s3Str; _lastS3Cls = s3Cls;
+                    _hudSectorS3.textContent = s3Str;
+                    _hudSectorS3.classList.remove('sector-purple', 'sector-green', 'sector-yellow');
+                    _hudSectorS3.classList.add('sector-' + s3Cls);
+                }
+            }
+            const posStr = String(playerPosition);
+            if (_hudPosition && _hudLastPosition !== posStr) { _hudPosition.textContent = posStr; _hudLastPosition = posStr; }
+
+            const gearStr = playerPhysics.gear === 0 ? 'R' : String(playerPhysics.gear);
+            const isReverse = playerPhysics.gear === 0;
+            if (_hudGear && _hudLastGear !== gearStr) {
+                _hudGear.textContent = gearStr;
+                _hudGear.classList.toggle('reverse', isReverse);
+                if (_gearBox) _gearBox.classList.toggle('reverse', isReverse);
+                _hudLastGear = gearStr;
+            }
+            const isF = playerPhysics.gear >= 1;
+            const gMax = isF ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
+            const rpmPct = gMax > 0 ? Math.min(100, (Math.abs(playerPhysics.speed) / gMax) * 100) : 0;
+            const showShiftIndicator = rpmPct >= F1_SHIFT_INDICATOR_RPM && isF && playerPhysics.gear < F1_GEARS;
+            if (_rpmBarWrap) {
+                if (showShiftIndicator) _rpmBarWrap.classList.add('shift-indicator');
+                else _rpmBarWrap.classList.remove('shift-indicator');
+            }
+            if (_rpmSegments && _rpmSegments.length > 0 && _hudLastRpmPct !== rpmPct) {
+                _hudLastRpmPct = rpmPct;
+                const litCount = Math.min(F1_RPM_SEGMENTS, Math.ceil((rpmPct / 100) * F1_RPM_SEGMENTS));
+                _rpmSegments.forEach((seg, i) => {
+                    const on = i < litCount;
+                    seg.classList.toggle('on', on);
+                    seg.classList.remove('green', 'yellow', 'red');
+                    if (on) {
+                        if (i < 6) seg.classList.add('green');
+                        else if (i < 9) seg.classList.add('yellow');
+                        else seg.classList.add('red');
+                    }
+                });
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (document.hidden) return;
+            if (!gameOver && gameStarted) {
+                const delta = time.update().getDelta();
+                survivalTime = raceStartTime ? (Date.now() - raceStartTime) / 1000 : 0;
+
+                updatePlayer();
+                updateAICars(delta);
+                entityManager.update(delta);
+                updateCamera();
+                updateBGM();
+                updateHUD();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        let _resizeTimeout = 0;
+        window.addEventListener('resize', () => {
+            if (_resizeTimeout) clearTimeout(_resizeTimeout);
+            _resizeTimeout = setTimeout(() => {
+                _resizeTimeout = 0;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }, 120);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
