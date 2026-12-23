@@ -1220,6 +1220,7 @@
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
+    import { dressCar } from './js/car-look.js';
     import { SUN_DIRECTION, enhanceTrack } from './js/track-look.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
@@ -1336,10 +1337,10 @@
         const cameraLookTarget = new THREE.Vector3(0, 0, 0);
         
         // 성능 옵션 (저사양 시 조정)
-        const PERF_PIXEL_RATIO_MAX = IS_TOUCH ? 1.5 : 1.25;
+        const PERF_PIXEL_RATIO_MAX = IS_TOUCH ? 2 : 1.5; // 느리면 AdaptiveResolution이 낮춘다
         const PERF_SHADOW_MAP_SIZE = IS_TOUCH ? 512 : 1024;
         const PERF_SHADOW_ENABLED = true;
-        const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH, alpha: false, powerPreference: 'high-performance' });
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 2, PERF_PIXEL_RATIO_MAX));
         renderer.shadowMap.enabled = PERF_SHADOW_ENABLED;
@@ -1471,11 +1472,13 @@
         const CAR_GROUND_OFFSET = 0.55;
 
         // GLTF 차량 모델 스케일/중심 맞춤 (게임 크기 ~2x1x4에 맞춤). vehicleId 있으면 CAR_EXTRA_LIFT_BY_VEHICLE 적용
-        function setupCarModel(gltfScene, targetSize = 4, vehicleId) {
+        function setupCarModel(gltfScene, targetSize = 4, vehicleId, rival = false) {
             gltfScene.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(gltfScene);
             const center = box.getCenter(new THREE.Vector3());
             const size = box.getSize(new THREE.Vector3());
+            // clone()이 userData를 통째로 복사하므로 열거되지 않게 둔다.
+            Object.defineProperty(gltfScene.userData, 'look', { value: dressCar(gltfScene, vehicleId, { lite: IS_TOUCH || rival }), configurable: true });
             gltfScene.position.sub(center);
             const maxDim = Math.max(size.x, size.y, size.z);
             if (maxDim <= 0) return gltfScene;
@@ -1501,6 +1504,9 @@
                     }
                 }
             });
+            const { shadow } = gltfScene.userData.look;
+            shadow.scale.set(size.z * scale * 1.25, targetSize * 1.12, 1);
+            shadow.position.y = -PLAYER_HEIGHT_ABOVE_TRACK + 0.06;
             return gltfScene;
         }
 
@@ -1936,7 +1942,7 @@
         // 첫 로딩 진행률 (맵이 대부분을 차지한다)
         const loadProgress = { track: 0, car: 0 };
         function reportProgress(part, e) {
-            const total = part === 'track' ? (IS_TOUCH ? 6e6 : 8.5e6) : (IS_TOUCH ? 0.5e6 : 1.3e6);
+            const total = part === 'track' ? (IS_TOUCH ? 6e6 : 8.5e6) : 1.3e6;
             loadProgress[part] = Math.min(1, e.loaded / (e.lengthComputable && e.total ? e.total : total));
             const all = loadProgress.track * 0.86 + loadProgress.car * 0.14;
             document.getElementById('loadBar').style.transform = 'scaleX(' + all.toFixed(3) + ')';
@@ -2104,11 +2110,11 @@
             if (menuMode === 'garage' && document.getElementById('vehicleStartBtn').textContent !== 'Loading…') updateGarage();
         }
 
+        let playerLook = null;
         let carLoadToken = 0;
         function loadPlayerCar(vehicleId) {
             const id = vehicleId || selectedVehicleId;
-            const file = CAR_MODEL_PATHS[id] || CAR_MODEL_PATHS.default;
-            const path = IS_TOUCH ? file.replace('/opt/', '/opt/m/') : file;
+            const path = CAR_MODEL_PATHS[id] || CAR_MODEL_PATHS.default;
             const rotY = CAR_MODEL_ROTATION_Y[id] !== undefined ? CAR_MODEL_ROTATION_Y[id] : -Math.PI / 2;
             const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE[id]) ?? PLAYER_CAR_SIZE;
             const token = ++carLoadToken;
@@ -2116,14 +2122,15 @@
                 loader.load(path, (gltf) => {
                     // 그 사이 다른 차를 골랐으면 늦게 도착한 모델은 버린다.
                     if (token !== carLoadToken) return resolve(false);
-                    for (const child of [...player.children]) if (child !== brakeLight) player.remove(child);
+                    for (const child of [...player.children]) if (child !== brakeLight && child !== flame) player.remove(child);
                     const model = setupCarModel(gltf.scene, size, id);
                     model.rotation.y = rotY;
                     let meshCount = 0;
                     model.traverse(c => { if (c.isMesh) meshCount++; });
                     if (meshCount === 0) { /* console.warn('[내 차] 메시가 0개입니다. GLTF 구조를 확인하세요.'); */ }
                     else { /* console.log('[내 차] 로드됨:', id, '메시 수:', meshCount); */ }
-                    player.add(model);
+                    player.add(model, model.userData.look.shadow);
+                    playerLook = model.userData.look;
                     loadProgress.car = 1;
                     resolve(true);
                 }, e => reportProgress('car', e), (e) => {
@@ -2137,19 +2144,21 @@
         const RIVAL_MODELS = ['kysman', 'red', 'white', 'green'];
         const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#ffffff', '#a4ff4f', '#4aa3ff'];
         const rivalCars = [];
+        const rivalLooks = []; // 다섯 번째 차는 첫 번째 차와 재질을 함께 쓴다
         let ghostCar = null;
         let rivalsPromise = null;
         function loadRivals() {
             return rivalsPromise ||= Promise.all(RIVAL_MODELS.map(name => new Promise((resolve, reject) => {
                 gltfLoader.load('assets/Cars/opt/ai-' + name + '.glb', gltf => {
-                    const model = setupCarModel(gltf.scene, CAR_SIZE_BY_VEHICLE.kysman, 'kysman');
+                    const model = setupCarModel(gltf.scene, CAR_SIZE_BY_VEHICLE.kysman, name === 'red' ? 'redBlack' : name, true);
                     model.rotation.y = Math.PI / 2;
                     resolve(model);
                 }, undefined, reject);
             }))).then(models => {
-                const wrap = model => {
+                const wrap = (model, look) => {
                     const group = new THREE.Group();
                     group.add(model);
+                    if (look) group.add(look.shadow.clone());
                     group.visible = false;
                     scene.add(group);
                     return group;
@@ -2161,7 +2170,9 @@
                     c.material = new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.28, depthWrite: false });
                 });
                 for (let i = 0; i < RIVAL_COLORS.length; i++) {
-                    rivalCars.push(wrap(i < models.length ? models[i] : models[i % models.length].clone()));
+                    const source = models[i % models.length];
+                    rivalCars.push(wrap(i < models.length ? source : source.clone(), source.userData.look));
+                    if (i < models.length) rivalLooks.push(source.userData.look);
                 }
             }).catch(err => { rivalsPromise = null; throw err; });
         }
@@ -2352,6 +2363,10 @@
         const brakeLight = tyreEffects.createGlow(0xff2020, 1.5);
         brakeLight.position.set(0, 0.55, -4.1);
         player.add(brakeLight);
+        const flame = tyreEffects.createGlow(0x5aa8ff, 1);
+        flame.position.set(0, 0.35, -4.4);
+        flame.visible = false;
+        player.add(flame);
         const resolution = new AdaptiveResolution(renderer, () => { directionalLight.castShadow = false; });
         const minimap = new Minimap(document.getElementById('minimap'), trackLine);
         const ghost = new Ghost();
@@ -2550,6 +2565,8 @@
             engineAudio.update({ rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
             if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
+            flame.visible = ers.active;
+            if (ers.active) flame.scale.set(0.9 + Math.random() * 0.5, 0.7 + Math.random() * 0.4, 1);
             brakeLight.material.opacity = pedals.brake ? 0.95 : 0.25;
             // 가장 가까운 상대 차의 엔진음
             let near = null;
@@ -3724,15 +3741,20 @@
             if (!menuMode) return;
             const start = menuMode === 'start';
             player.visible = !start;
-            brakeLight.visible = false;
+            brakeLight.visible = flame.visible = false;
             rivalCars.forEach(car => { car.visible = start; });
             if (start) {
                 const target = menuScene.drive(dt);
                 placeCars(menuScene.racers.cars);
+                rivalLooks.forEach((look, i) => look.update(dt, { speed: menuScene.racers.cars[i].speed }));
                 followShadow(target);
             } else {
                 menuScene.showroom(dt, player.position, Math.min(388, window.innerWidth * 0.33) / window.innerWidth);
                 followShadow(player.position);
+                if (playerLook) {
+                    playerLook.studio = 1;
+                    playerLook.update(dt, { speed: 0, steer: 0.55 });
+                }
             }
             camera.updateProjectionMatrix();
         }
@@ -3821,6 +3843,11 @@
             if (document.hidden) return;
             if (!gameOver && gameStarted && !paused) {
                 runSimulation(dt);
+                if (playerLook) {
+                    playerLook.studio = 0;
+                    playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0 });
+                }
+                if (racers) rivalLooks.forEach((look, i) => look.update(dt, { speed: racers.cars[i].speed }));
                 tyreEffects.render(dt);
                 resolution.frame(dt);
                 updateHUD();
@@ -3855,7 +3882,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = {
-                keys, touch, playerPhysics, player, trackLine, ers, guide, resolution, get slipstream() { return slipstream; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }
