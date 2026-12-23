@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!-- Google Analytics (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-VT85Z7DT4X"></script>
     <script>
@@ -41,7 +41,12 @@
     <meta name="theme-color" content="#000000">
     <meta name="format-detection" content="telephone=no">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+    <link rel="apple-touch-icon" href="assets/icon-180.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Race">
     <!-- JSON-LD: Search & AI (GEO) friendly structured data -->
     <script type="application/ld+json">
     {
@@ -89,24 +94,6 @@
             background: #000;
         }
 
-        /* 모바일 접속 시 PC 이용 안내 */
-        #mobileBlockOverlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 9999;
-            background: #0a0c10;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-        }
-        #mobileBlockOverlay.show { display: flex; }
-        #mobileBlockOverlay .mobile-block-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.8; }
-        #mobileBlockOverlay .mobile-block-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 12px; }
-        #mobileBlockOverlay .mobile-block-desc { font-size: 15px; color: rgba(255,255,255,0.65); line-height: 1.5; }
-        
         #loading {
             position: fixed;
             top: 0;
@@ -848,6 +835,7 @@
         .result-table tr.me td { background: rgba(0,212,170,0.16); color: #6ff5d6; font-weight: 700; }
     </style>
     <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/touch.css">
 </head>
 <body>
     <!-- SEO/GEO: Crawlable & AI-friendly page summary (visually hidden, not displayed in game) -->
@@ -855,18 +843,14 @@
         <h1>F1 Style 3D Racing Game</h1>
         <p>Play a real-time 3D F1-style racing game in your browser. Features lap times, sector splits, and an F1-style dashboard. Best on desktop. Free to play at race.kysman.com.</p>
     </div>
-    <!-- 모바일 접속 시 표시 (PC에서만 이용 가능 안내) -->
-    <div id="mobileBlockOverlay" aria-live="polite">
-        <div class="mobile-block-icon">🖥️</div>
-        <div class="mobile-block-title">Please use on PC</div>
-        <div class="mobile-block-desc">This service is not available on mobile.<br>Please use a desktop (PC) browser.</div>
+    <!-- 휴대폰을 세로로 들었을 때 -->
+    <div id="rotateNotice" role="status">
+        <div class="wordmark">RACE<span>.</span>KYSMAN</div>
+        <i aria-hidden="true"></i>
+        <p>Turn your phone sideways to race.</p>
     </div>
     <script>
-        (function() {
-            var ua = navigator.userAgent || '';
-            var mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (window.innerWidth > 0 && window.innerWidth <= 768);
-            if (mobile) document.getElementById('mobileBlockOverlay').classList.add('show');
-        })();
+        if (matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0) document.body.classList.add('touch');
     </script>
 
     <!-- 진입 시 먼저 표시: 차량·트랙 로드 후 닉네임 창으로 전환 -->
@@ -895,6 +879,7 @@
             </div>
             <div id="nicknameError" class="modal-error" role="alert"></div>
             <div id="startBest"></div>
+            <button type="button" id="installHint" hidden>Hide the address bar</button>
         </div>
         <aside class="start-board" aria-label="Fastest laps">
             <h3>Fastest laps</h3>
@@ -906,6 +891,20 @@
             <a href="privacy.html" target="_blank" id="linkPrivacy">Privacy Policy</a>
             <span class="map-credit">Track: 1992 Spa Francorchamps by Dave Love SketchFab (CC-BY-4.0) · <a href="terms.html#credits" target="_blank">Credits</a></span>
         </footer>
+    </div>
+
+    <!-- 아이폰: 홈 화면에 추가하면 주소창 없이 열린다 -->
+    <div id="installModal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-title">Play in full screen</div>
+            <ol class="install-steps">
+                <li>Tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span> in Safari.</li>
+                <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+                <li>Open <b>Race</b> from your home screen.</li>
+            </ol>
+            <p class="modal-desc">Your nickname and best laps start fresh there, because the iPhone keeps them separate from Safari.</p>
+            <div class="menu-actions"><button type="button" class="main" id="installClose">Got it</button></div>
+        </div>
     </div>
 
     <!-- 게임 방법 모달 -->
@@ -921,6 +920,7 @@
                     <p><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
                     <p>Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.</p>
                     <p><kbd>C</kbd> Camera · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
+                    <p><b>Phone</b>: slide your left thumb to steer. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
                     <p>Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
                 <div class="help-section">
@@ -991,27 +991,27 @@
         <div id="paymentSuccessBanner" aria-live="polite"></div>
         <div id="vehicleList">
             <button type="button" class="vehicle-card" data-vehicle-id="kysman">
-                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/kysman.png" alt=""></span>
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/kysman.webp" alt=""></span>
                 <span class="name">—</span>
                 <span class="vehicle-price">—</span>
             </button>
             <button type="button" class="vehicle-card" data-vehicle-id="tcrWhite">
-                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/TCR_White.png" alt=""></span>
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/TCR_White.webp" alt=""></span>
                 <span class="name">—</span>
                 <span class="vehicle-price">—</span>
             </button>
             <button type="button" class="vehicle-card" data-vehicle-id="redBlack">
-                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/red-black.png" alt=""></span>
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/red-black.webp" alt=""></span>
                 <span class="name">—</span>
                 <span class="vehicle-price">—</span>
             </button>
             <button type="button" class="vehicle-card" data-vehicle-id="white">
-                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/white.png" alt=""></span>
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/white.webp" alt=""></span>
                 <span class="name">—</span>
                 <span class="vehicle-price">—</span>
             </button>
             <button type="button" class="vehicle-card" data-vehicle-id="green">
-                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/green.png" alt=""></span>
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/green.webp" alt=""></span>
                 <span class="name">—</span>
                 <span class="vehicle-price">—</span>
             </button>
@@ -1024,6 +1024,8 @@
                     <button type="button" data-value="easy">Easy</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="hard">Hard</button></fieldset>
                 <fieldset data-option="laps"><legend>Laps</legend>
                     <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></fieldset>
+                <fieldset data-option="gas" class="touch-only"><legend>Throttle</legend>
+                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></fieldset>
                 <fieldset data-option="gear"><legend>Gears</legend>
                     <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Manual</button></fieldset>
                 <fieldset data-option="guide"><legend>Racing line</legend>
@@ -1121,6 +1123,8 @@
             <div class="menu-actions">
                 <button type="button" class="main" id="pauseResumeBtn">Resume</button>
                 <button type="button" id="pauseRestartBtn">Restart</button>
+                <button type="button" id="pauseViewBtn" class="touch-only">Change view</button>
+                <button type="button" id="pauseSubmitBtn" class="touch-only">Submit best lap</button>
                 <button type="button" id="pauseExitBtn">Change vehicle / mode</button>
             </div>
         </div>
@@ -1215,6 +1219,7 @@
     import { TyreEffects } from './js/effects.js';
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
+    import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
     import { RacingLineGuide, ERS, AdaptiveResolution } from './js/driver-aids.js';
@@ -1329,10 +1334,10 @@
         const cameraLookTarget = new THREE.Vector3(0, 0, 0);
         
         // 성능 옵션 (저사양 시 조정)
-        const PERF_PIXEL_RATIO_MAX = 1.25;
-        const PERF_SHADOW_MAP_SIZE = 1024;
+        const PERF_PIXEL_RATIO_MAX = IS_TOUCH ? 1.5 : 1.25;
+        const PERF_SHADOW_MAP_SIZE = IS_TOUCH ? 512 : 1024;
         const PERF_SHADOW_ENABLED = true;
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+        const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH, alpha: false, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 2, PERF_PIXEL_RATIO_MAX));
         renderer.shadowMap.enabled = PERF_SHADOW_ENABLED;
@@ -1520,7 +1525,7 @@
 
         // ========== Spa-Francorchamps 실사 스케일·GPS 앵커·지면 고정 ==========
         const TRACK_DISPLAY_NAME = 'Spa-Francorchamps';  // HUD에 표시할 트랙 이름 (F1 스타일)
-        const TRACK_MAP_PATH = 'assets/map/scene.glb'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
+        const TRACK_MAP_PATH = IS_TOUCH ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
         const SPA_CIRCUIT_LENGTH_M = 6940;      // 실주로 길이 6.94 km
         const USE_REAL_WORLD_SCALE = true;       // true면 트랙을 6.94km 기준으로 스케일
         const TRACK_POSITION = { x: 0, y: 0, z: 0 };
@@ -1901,7 +1906,7 @@
                             c.castShadow = PERF_SHADOW_ENABLED;
                             c.receiveShadow = PERF_SHADOW_ENABLED;
                             // 비스듬히 보이는 노면이 뭉개지지 않게 한다.
-                            if (c.material.map) c.material.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+                            if (c.material.map) c.material.map.anisotropy = Math.min(IS_TOUCH ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
                             trackMeshes.push(c);
                         }
                     });
@@ -1924,7 +1929,7 @@
         // 첫 로딩 진행률 (맵이 대부분을 차지한다)
         const loadProgress = { track: 0, car: 0 };
         function reportProgress(part, e) {
-            const total = part === 'track' ? 8.5e6 : 1.3e6;
+            const total = part === 'track' ? (IS_TOUCH ? 6e6 : 8.5e6) : (IS_TOUCH ? 0.5e6 : 1.3e6);
             loadProgress[part] = Math.min(1, e.loaded / (e.lengthComputable && e.total ? e.total : total));
             const all = loadProgress.track * 0.86 + loadProgress.car * 0.14;
             document.getElementById('loadBar').style.transform = 'scaleX(' + all.toFixed(3) + ')';
@@ -2095,7 +2100,8 @@
         let carLoadToken = 0;
         function loadPlayerCar(vehicleId) {
             const id = vehicleId || selectedVehicleId;
-            const path = CAR_MODEL_PATHS[id] || CAR_MODEL_PATHS.default;
+            const file = CAR_MODEL_PATHS[id] || CAR_MODEL_PATHS.default;
+            const path = IS_TOUCH ? file.replace('/opt/', '/opt/m/') : file;
             const rotY = CAR_MODEL_ROTATION_Y[id] !== undefined ? CAR_MODEL_ROTATION_Y[id] : -Math.PI / 2;
             const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE[id]) ?? PLAYER_CAR_SIZE;
             const token = ++carLoadToken;
@@ -2173,7 +2179,7 @@
             el.classList.remove('hidden');
             enterMenu('start');
             renderStartInfo();
-            setTimeout(() => input.focus(), 100);
+            if (!IS_TOUCH) setTimeout(() => input.focus(), 100);
         }
         function hideNicknameScreen() {
             document.getElementById('nicknameInput').blur();
@@ -2296,6 +2302,10 @@
             snapPoses();
             buildF1LightsGrid();
             setAllF1Lights(false);
+            touch.release();
+            keepAwake(true);
+            document.body.classList.toggle('auto-gas', raceOptions.gas === 'auto');
+            document.body.classList.toggle('auto-gear', raceOptions.gear === 'auto');
             document.getElementById('disqualifyOverlay').classList.add('hidden');
             document.getElementById('f1LightsOverlay').classList.remove('hidden');
             const at = [1.4];
@@ -2323,8 +2333,8 @@
 
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
-        const raceOptions = { mode: 'race', level: 'normal', laps: '3', gear: 'auto', guide: 'on', steer: 'normal' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'] };
+        const raceOptions = { mode: 'race', level: 'normal', laps: '3', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -2380,6 +2390,7 @@
             } else {
                 if (document.activeElement) document.activeElement.blur();
                 engineAudio.start();
+                if (IS_TOUCH) return;
                 bgmCrowd.play().catch(() => {});
                 bgmRace.play().catch(() => {});
             }
@@ -2432,6 +2443,7 @@
             setPaused(true);
             paused = false;
             document.body.classList.remove('racing');
+            keepAwake(false);
             for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
             document.getElementById('raceEndBtnWrap').classList.remove('visible');
             showVehicleSelectScreen();
@@ -2508,9 +2520,10 @@
             wrongWayTime = wrong ? wrongWayTime + dt : 0;
             if (wrongWayTime > 1) { showToast('WRONG WAY', 'bad', 700); wrongWayTime = 0.5; }
 
+            document.body.classList.toggle('offtrack', Math.abs(playerLoc.lateral) > 20);
             const offTrack = Math.abs(playerLoc.lateral) > 28 && Math.abs(playerPhysics.speed) < 0.6;
             stuckTime = offTrack ? stuckTime + dt : 0;
-            if (stuckTime > 2) { showToast('Press T to return to the track'); stuckTime = 0; }
+            if (stuckTime > 2) { showToast(IS_TOUCH ? 'Tap “Back to track”' : 'Press T to return to the track'); stuckTime = 0; }
 
             updateFeedback();
         }
@@ -2521,16 +2534,16 @@
             const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
             _side.set(Math.cos(playerPhysics.rotation), 0, -Math.sin(playerPhysics.rotation));
             const slip = Math.min(1, Math.abs(playerPhysics.velocity.dot(_side)) * 4);
-            const throttle = !!(keys['w'] || keys['keyw'] || keys['arrowup']) && !raceFinished;
-            const braking = !!(keys['s'] || keys['keys'] || keys['arrowdown']) && playerPhysics.speed > 1;
+            const throttle = pedals.accel;
+            const braking = pedals.brake && playerPhysics.speed > 1;
             const sliding = !onGrass && speed > 0.6 && (slip > 0.6 || driftAmount > 0.35 || braking);
             const ground = player.position.y - PLAYER_HEIGHT_ABOVE_TRACK;
             tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: sliding, dust: onGrass && speed > 0.3 });
             const gearMax = playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
             engineAudio.update({ rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
-            if (hitStrength > 0.06) engineAudio.hit(hitStrength);
+            if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
             if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
-            brakeLight.material.opacity = keys['s'] || keys['keys'] || keys['arrowdown'] ? 0.95 : 0.25;
+            brakeLight.material.opacity = pedals.brake ? 0.95 : 0.25;
             // 가장 가까운 상대 차의 엔진음
             let near = null;
             if (racers) for (const c of racers.cars) {
@@ -2655,6 +2668,8 @@
             bgmCrowd.loop = true;
             bgmCrowd.volume = 0.3;
             bgmRace.volume = 0.3;
+            // 휴대폰에서는 데이터를 아끼려고 엔진음만 쓴다.
+            if (IS_TOUCH) return;
             bgmCrowd.play().catch(() => {});
             const raceTrack = BGM_RACE_TRACKS[Math.floor(Math.random() * BGM_RACE_TRACKS.length)];
             bgmRace.src = raceTrack;
@@ -2835,6 +2850,8 @@
             if (endRaceOnlyBtn) endRaceOnlyBtn.addEventListener('click', exitToGarage);
             document.getElementById('pauseResumeBtn').addEventListener('click', closePause);
             document.getElementById('pauseRestartBtn').addEventListener('click', runF1LightsSequence);
+            document.getElementById('pauseViewBtn').addEventListener('click', function () { closePause(); cycleCamera(); });
+            document.getElementById('pauseSubmitBtn').addEventListener('click', function () { closePause(); raceEndBtn.click(); });
             document.getElementById('pauseExitBtn').addEventListener('click', exitToGarage);
             document.getElementById('resultAgainBtn').addEventListener('click', runF1LightsSequence);
             document.getElementById('resultSubmitBtn').addEventListener('click', function () { raceEndBtn.click(); });
@@ -3017,6 +3034,9 @@
                     goToPayPalCheckout(selectedVehicleId);
                     return;
                 }
+                // 전체 화면과 소리는 버튼을 누른 순간에만 켤 수 있다.
+                enterFullscreen();
+                engineAudio.start();
                 const btn = document.getElementById('vehicleStartBtn');
                 const wanted = selectedVehicleId;
                 if (loadedVehicleId === selectedVehicleId) {
@@ -3171,6 +3191,25 @@
             else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast('Racing line ' + (guide.enabled ? 'on' : 'off')); }
             else if (e.code === 'KeyT') returnToTrack();
         });
+        const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack() });
+        /** 터치 입력을 게임패드와 같은 모양으로 합친다. 자동 가속은 소등 후 브레이크를 밟지 않는 동안 켜진다. */
+        function withTouch(pad) {
+            if (!IS_TOUCH) return pad;
+            if (touch.steer) document.body.classList.add('steered');
+            return {
+                accel: pad.accel || touch.gas || (raceOptions.gas === 'auto' && lightsOutHappened && !touch.brake),
+                brake: pad.brake || touch.brake,
+                shift: pad.shift || touch.shift,
+                ers: pad.ers || touch.ers,
+                steer: pad.steer || touch.steer
+            };
+        }
+        // 전화가 오거나 다른 앱으로 넘어가면 멈춘다.
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden || !IS_TOUCH) return;
+            touch.release();
+            openPause();
+        });
         let padStartHeld = false;
         function readGamepad() {
             const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -3304,6 +3343,7 @@
         }
         const _roadUp = new THREE.Vector3(0, 1, 0);
         const _yaw = new THREE.Quaternion();
+        const pedals = { accel: false, brake: false }; // 이번 스텝의 실제 입력 (소리, 브레이크등용)
         let driftAmount = 0;        // 0~1, 브레이크와 조향을 함께 쓸 때 커진다
         /** Corner 수치에 따른 회전력. 기본차(28)를 1로 두고 높을수록 잘 돈다. */
         function corneringTurn(stats) { return 1 + (stats.cornering - 28) / 57 * 0.22; }
@@ -3340,7 +3380,7 @@
 
             const prevX = player.position.x, prevZ = player.position.z;
             const now = simMs;
-            const pad = readGamepad();
+            const pad = withTouch(readGamepad());
             // 완주 후에는 조작을 끊고 차를 세운다.
             const accelHeld = !!(keys['w'] || keys['keyw'] || keys['arrowup'] || pad.accel);
             // 재시작 전부터 누르고 있던 가속은 키를 떼거나 소등될 때까지 무시한다 (의도치 않은 실격 방지).
@@ -3354,6 +3394,8 @@
             const gearMax = isForward ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
             const effectiveGearMax = onGrass ? gearMax * F1_GRASS_MAX_SPEED_RATIO : gearMax;
             playerPhysics.maxSpeed = gearMax;
+            pedals.accel = keyAccel;
+            pedals.brake = keyBrake;
 
             // —— 스페이스: 업시프트 (속도 조건 충족 시에만, 변속 락 중이면 무시)
             const autoGear = raceOptions.gear === 'auto';
@@ -3694,6 +3736,13 @@
             directionalLight.position.x += 50; directionalLight.position.y += 100; directionalLight.position.z += 50;
         }
 
+        if (NEEDS_INSTALL) {
+            const modal = document.getElementById('installModal'), hint = document.getElementById('installHint');
+            hint.hidden = false;
+            hint.addEventListener('click', () => modal.classList.remove('hidden'));
+            document.getElementById('installClose').addEventListener('click', () => modal.classList.add('hidden'));
+        }
+
         let boardLoaded = false;
         /** 첫 화면의 내 기록과 상위 랭킹 */
         function renderStartInfo() {
@@ -3743,6 +3792,8 @@
             el.replaceChildren(...standings.map((r, i) => {
                 const li = document.createElement('li');
                 if (r.me) li.className = 'me';
+                // 휴대폰에서는 내 앞뒤 차만 보인다.
+                else if (Math.abs(i - Math.max(1, Math.min(standings.length - 2, playerPosition - 1))) > 1) li.className = 'far';
                 const color = r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)];
                 for (const [tag, cls, text] of [['span', '', i + 1], ['i', '', ''], ['span', 'n', r.name], ['span', 'g', i === 0 ? 'Leader' : '+' + ((standings[0].progress - r.progress) / pace).toFixed(1)]]) {
                     const cell = document.createElement(tag);
@@ -3798,7 +3849,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = {
-                keys, playerPhysics, player, trackLine, ers, guide, resolution, get slipstream() { return slipstream; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, ers, guide, resolution, get slipstream() { return slipstream; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }
