@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+
+const CELL = 200;
+
+/**
+ * 맵 메시를 격자 칸으로 나눠 두고, 레이캐스트할 때 해당 칸의 삼각형만 검사한다.
+ * 맵 전체(삼각형 약 6만 개)를 매번 검사하던 것과 결과는 같고 훨씬 빠르다.
+ */
+export class CollisionGrid {
+    constructor(meshes) {
+        this.cells = new Map();
+        const v = new THREE.Vector3();
+        for (const mesh of meshes) {
+            const { position } = mesh.geometry.attributes;
+            const { index } = mesh.geometry;
+            const count = index ? index.count : position.count;
+            const buckets = new Map();
+            for (let i = 0; i < count; i += 3) {
+                let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+                const tri = [0, 1, 2].map(k => (index ? index.getX(i + k) : i + k));
+                for (const vi of tri) {
+                    v.fromBufferAttribute(position, vi).applyMatrix4(mesh.matrixWorld);
+                    x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x);
+                    z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z);
+                }
+                this.eachCell(x0, z0, x1, z1, key => {
+                    if (!buckets.has(key)) buckets.set(key, []);
+                    buckets.get(key).push(...tri);
+                });
+            }
+            for (const [key, tris] of buckets) {
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', position);
+                geometry.setIndex(tris);
+                geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
+                const part = new THREE.Mesh(geometry, mesh.material);
+                part.matrixAutoUpdate = false;
+                part.matrixWorld.copy(mesh.matrixWorld);
+                part.userData.source = mesh;
+                if (!this.cells.has(key)) this.cells.set(key, []);
+                this.cells.get(key).push(part);
+            }
+        }
+    }
+
+    eachCell(x0, z0, x1, z1, fn) {
+        for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+            for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) fn(cx * 10000 + cz);
+        }
+    }
+
+    /** 가장 가까운 충돌 하나. hit.object는 원래 맵 메시다. */
+    cast(raycaster) {
+        const { origin, direction } = raycaster.ray;
+        const reach = Math.min(raycaster.far, 1e5);
+        const ex = origin.x + direction.x * reach, ez = origin.z + direction.z * reach;
+        let best = null;
+        this.eachCell(Math.min(origin.x, ex), Math.min(origin.z, ez), Math.max(origin.x, ex), Math.max(origin.z, ez), key => {
+            const parts = this.cells.get(key);
+            if (!parts) return;
+            const hit = raycaster.intersectObjects(parts, false)[0];
+            if (hit && (!best || hit.distance < best.distance)) best = hit;
+        });
+        if (best) {
+            best.normal = best.face.normal.clone().transformDirection(best.object.matrixWorld);
+            best.object = best.object.userData.source;
+        }
+        return best;
+    }
+}

@@ -128,7 +128,7 @@ Disallow: /
 
 # END Cloudflare Managed Content
 
-# robots.txt for racing.kysman.com
+# robots.txt for race.kysman.com
 # Google, Naver(Yeti), and other crawlers
 
 User-agent: *
@@ -137,4 +137,4 @@ Allow: /
 User-agent: Yeti
 Allow: /
 
-Sitemap: https://racing.kysman.com/sitemap.xml
+Sitemap: https://race.kysman.com/sitemap.xml
