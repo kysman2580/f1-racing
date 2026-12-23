@@ -1,0 +1,215 @@
+import * as THREE from 'three';
+
+/** 하늘 사진(skybox.glb) 속 해의 방향. 햇빛과 그림자를 여기에 맞춘다. */
+export const SUN_DIRECTION = new THREE.Vector3(-0.387, 0.47, 0.794).normalize();
+
+const SIZE = 512;
+
+/** 잎과 풀은 비스듬히 봐도 번들거리지 않는다. */
+const MATTE = '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);';
+
+/** 이어 붙여도 경계가 보이지 않는 노이즈 한 장. cells는 SIZE의 약수여야 한다. */
+function tileNoise(cells, random) {
+    const grid = Float32Array.from({ length: cells * cells }, random);
+    const out = new Float32Array(SIZE * SIZE), step = SIZE / cells;
+    const ease = Float32Array.from({ length: step }, (_, i) => { const t = i / step; return t * t * (3 - 2 * t); });
+    for (let y = 0, k = 0; y < SIZE; y++) {
+        const y0 = (y / step | 0) * cells, y1 = (y0 + cells) % (cells * cells), fy = ease[y % step];
+        for (let x = 0; x < SIZE; x++, k++) {
+            const x0 = x / step | 0, x1 = (x0 + 1) % cells, fx = ease[x % step];
+            const a = grid[y0 + x0] + (grid[y0 + x1] - grid[y0 + x0]) * fx;
+            const b = grid[y1 + x0] + (grid[y1 + x1] - grid[y1 + x0]) * fx;
+            out[k] = a + (b - a) * fy;
+        }
+    }
+    return out;
+}
+
+/** R: 고운 알갱이, G: 넓은 얼룩, B: 굵은 자갈. 내려받지 않고 실행할 때 만든다. */
+function createDetailTexture(anisotropy) {
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const [grain, stone, broad, patch, pebble] = [256, 128, 8, 32, 64].map(cells => tileNoise(cells, random));
+    const data = new Uint8Array(SIZE * SIZE * 4);
+    for (let k = 0, i = 0; k < grain.length; k++, i += 4) {
+        data[i] = 255 * (random() * 0.45 + grain[k] * 0.55);
+        data[i + 1] = 255 * (broad[k] * 0.6 + patch[k] * 0.4);
+        data[i + 2] = 255 * Math.min(1, Math.max(0, (stone[k] * 0.6 + pebble[k] * 0.4 - 0.3) * 1.8));
+        data[i + 3] = 255;
+    }
+    const texture = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = anisotropy;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+const SURFACES = {
+    // 아스팔트: 자갈 알갱이와 넓은 얼룩. 매끈한 곳은 햇빛을 조금 반사한다.
+    asphalt: `
+        vec3 fine = texture2D(uDetail, vLook.xz * 0.33).rgb;
+        vec3 wide = texture2D(uDetail, vLook.zx * 0.012).rgb;
+        lookHeight = fine.r * 0.6 + fine.b * 0.4;
+        diffuseColor.rgb *= 0.9 + (lookHeight - 0.5) * 0.5 + (wide.g - 0.5) * 0.38;
+        lookRough = 0.98 - fine.b * 0.08 - wide.g * 0.12;`,
+    // 잔디: 풀결, 밝고 어두운 무리, 군데군데 마른 색
+    grass: `
+        vec3 fine = texture2D(uDetail, vLook.xz * vec2(0.42, 0.23)).rgb;
+        vec3 mid = texture2D(uDetail, vLook.xz * 0.05).rgb;
+        vec3 wide = texture2D(uDetail, vLook.zx * 0.006).rgb;
+        lookHeight = fine.r * 0.7 + mid.b * 0.3;
+        diffuseColor.rgb *= 0.92 + (fine.r - 0.5) * 0.9 + (mid.g - 0.5) * 0.45;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.32, 1.14, 0.72), smoothstep(0.45, 0.8, wide.g) * 0.55);
+        lookRough = 1.0;`,
+    // 자갈밭, 흙 언덕, 콘크리트
+    rough: `
+        vec3 fine = texture2D(uDetail, vLook.xz * 0.21 + vLook.y * 0.17).rgb;
+        vec3 wide = texture2D(uDetail, vLook.zx * 0.011).rgb;
+        lookHeight = fine.b;
+        diffuseColor.rgb *= 0.95 + (fine.r - 0.5) * 0.45 + (fine.b - 0.5) * 0.35 + (wide.g - 0.5) * 0.35;`,
+    // 연석: 페인트라 색이 진하고 약간 번들거린다.
+    kerb: `
+        vec3 fine = texture2D(uDetail, vLook.xz * 0.3).rgb;
+        vec3 wide = texture2D(uDetail, vLook.zx * 0.03).rgb;
+        lookHeight = fine.r;
+        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.15)) * (1.12 - smoothstep(0.5, 0.95, wide.g) * 0.4 - (1.0 - fine.b) * 0.12);
+        lookRough = 0.62;`,
+};
+
+function surfaceOf(name) {
+    if (/rmbl/.test(name)) return 'kerb';
+    if (/roadroad|roadpit|grassxroad/.test(name)) return 'asphalt';
+    if (/grass/.test(name)) return 'grass';
+    if (/grvl|hill|gbrm|concrt|concrete/.test(name)) return 'rough';
+    return null;
+}
+
+/** 월드 좌표 기준으로 세밀한 질감을 덧입힌다. 원본 텍스처의 색과 차선은 그대로 남는다. */
+function addDetail(material, kind, detail, bumps) {
+    material.onBeforeCompile = shader => {
+        shader.uniforms.uDetail = { value: detail };
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;')
+            .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + '}')
+            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = lookRough;');
+        if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
+        if (bumps) {
+            // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.
+            shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                {
+                    float fade = 1.0 - smoothstep(12.0, 55.0, length(vViewPosition));
+                    if (fade > 0.0) {
+                        vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+                        vec3 lookA = cross(py, normal), lookB = cross(normal, px);
+                        float det = dot(px, lookA);
+                        vec3 slope = sign(det) * (dFdx(lookHeight) * lookA + dFdy(lookHeight) * lookB);
+                        normal = normalize(abs(det) * normal - slope * fade * ${kind === 'grass' ? '0.16' : '0.07'});
+                    }
+                }`);
+        }
+    };
+    material.customProgramCacheKey = () => 'look-' + kind + bumps;
+}
+
+/**
+ * 나무는 사진을 붙인 평면이라 면마다 밝기가 달라 삼각형 얼룩이 보인다.
+ * 모든 면이 위를 향한 것처럼 빛을 받게 해 고르게 만든다.
+ */
+function shadeEvenly(material) {
+    material.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);')
+            .replace('#include <lights_fragment_end>', MATTE);
+    };
+    material.customProgramCacheKey = () => 'look-tree';
+}
+
+/** 레이싱 라인의 타이어 자국. 제동하는 곳일수록 진하다. */
+function createRubber(line) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 256;
+    const g = canvas.getContext('2d');
+    let seed = 3;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 90; i++) {
+        // 좌우 바퀴가 지나는 두 곳에 몰리게 한다.
+        const x = 64 + (random() < 0.5 ? -1 : 1) * (22 + (random() + random() - 1) * 26);
+        g.fillStyle = `rgba(0,0,0,${0.03 + random() * 0.09})`;
+        g.fillRect(x, 0, 1 + random() * 5, 256);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 8;
+
+    const profile = line.speedProfile({ top: 185, corner: 0.7, brake: 62 });
+    const n = line.count, position = [], uv = [], color = [], index = [], p = {};
+    for (let i = 0; i <= n; i++) {
+        const s = line.dist[i % n] + (i === n ? 0.01 : 0);
+        line.sample(s, 0, p);
+        const rx = -Math.cos(p.heading) * 3.4, rz = Math.sin(p.heading) * 3.4;
+        position.push(p.x - rx, p.y + 0.05, p.z - rz, p.x + rx, p.y + 0.05, p.z + rz);
+        const v = line.dist[i] / 40;
+        uv.push(0, v, 1, v);
+        const slowing = Math.max(0, profile[i % n] - profile[(i + 4) % n]) / 14;
+        const cornering = 1 - profile[i % n] / 185;
+        const a = Math.min(1, 0.4 + slowing * 0.6 + cornering * 0.5);
+        color.push(1, 1, 1, a, 1, 1, 1, a);
+        if (i < n) { const k = i * 2; index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
+    geometry.setIndex(index);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+        map, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }));
+    mesh.renderOrder = 1;
+    return mesh;
+}
+
+/**
+ * 서킷 모델의 재질을 다듬는다. 물리와 충돌에는 영향이 없다.
+ * lite(휴대폰)에서는 요철 계산을 뺀다.
+ */
+export function enhanceTrack(root, line, { anisotropy, lite }) {
+    const detail = createDetailTexture(anisotropy);
+    const reflective = [];
+    root.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        const m = mesh.material, name = m.name.toLowerCase();
+        const kind = surfaceOf(name);
+        if (kind) addDetail(m, kind, detail, !lite);
+        if (/grdrl/.test(name)) { m.metalness = 0.55; m.roughness = 0.42; reflective.push([m, 1]); }
+        else if (/mtla|segwide/.test(name)) { m.metalness = 0.4; m.roughness = 0.5; reflective.push([m, 0.8]); }
+        else if (/bld|wall/.test(name) && !/pine|twall/.test(name)) { m.roughness = 0.8; reflective.push([m, 0.35]); }
+        else if (!kind) m.roughness = 1;
+        if (/pine/.test(name)) {
+            // 반투명 대신 잘라내기로 그려, 겹칠 때 생기는 얼룩을 없앤다.
+            m.transparent = false;
+            m.depthWrite = true;
+            m.alphaTest = 0.45;
+            m.roughness = 1;
+            m.color.setRGB(1.25, 1.22, 1.05);
+            shadeEvenly(m);
+            mesh.receiveShadow = false;
+            mesh.castShadow = !lite;
+        }
+        m.needsUpdate = true;
+    });
+    const rubber = createRubber(line);
+    return {
+        rubber,
+        /** 하늘 환경맵이 준비되면 금속과 건물에 비친다. */
+        setEnvironment(envMap) {
+            for (const [m, intensity] of reflective) { m.envMap = envMap; m.envMapIntensity = intensity; m.needsUpdate = true; }
+        },
+    };
+}

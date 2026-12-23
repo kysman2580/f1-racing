@@ -1220,6 +1220,7 @@
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
+    import { SUN_DIRECTION, enhanceTrack } from './js/track-look.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
     import { RacingLineGuide, ERS, AdaptiveResolution } from './js/driver-aids.js';
@@ -1297,7 +1298,7 @@
         const scene = new THREE.Scene();
         const SCENE_FOG_NEAR = 500;
         const SCENE_FOG_FAR = 4000;
-        scene.fog = new THREE.Fog(0x9dd4eb, SCENE_FOG_NEAR, SCENE_FOG_FAR);
+        scene.fog = new THREE.Fog(0xa8c4d6, SCENE_FOG_NEAR, SCENE_FOG_FAR);
         scene.background = new THREE.Color(0x87ceeb); // 스카이박스 안 나올 때 기본 하늘색
 
         // 하늘: skybox.glb (안 보이면 SKYBOX_SIDE 바꿔보기)
@@ -1325,6 +1326,7 @@
             carEnvMap = pmrem.fromScene(skyScene, 0, 0.1, 1000).texture;
             pmrem.dispose();
             carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
+            if (trackLook) trackLook.setEnvironment(carEnvMap);
             // console.log('[Sky] skybox.glb 적용됨 (side:', SKYBOX_SIDE === THREE.DoubleSide ? 'DoubleSide' : SKYBOX_SIDE === THREE.BackSide ? 'BackSide' : 'FrontSide', ')');
         }, undefined, function(err) { /* console.warn('[Sky] skybox.glb 로드 실패:', err); */ });
 
@@ -1344,12 +1346,13 @@
         renderer.shadowMap.type = THREE.PCFShadowMap;
         if (renderer.outputEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.25;
+        renderer.toneMappingExposure = 1.1;
         document.body.appendChild(renderer.domElement);
 
         // PBR 환경맵 (차량에만 적용). scene.environment 쓰면 스카이박스/배경까지 바뀌므로 차량 머티리얼에만 envMap 지정
         let carEnvMap = null;
         const carMaterials = new Set();
+        let trackLook = null;
         try {
             const size = 4;
             const canvas = document.createElement('canvas');
@@ -1370,11 +1373,12 @@
         const trackContainer = new THREE.Group();
         scene.add(trackContainer);
 
-        const ambientLight = new THREE.AmbientLight(0x6688aa, 0.55);
+        // 위에서는 하늘빛, 아래에서는 땅에서 반사된 빛
+        const ambientLight = new THREE.HemisphereLight(0xa9c8ea, 0x5c5a45, 0.85);
         scene.add(ambientLight);
 
-        const directionalLight = new THREE.DirectionalLight(0xaaccff, 0.7);
-        directionalLight.position.set(50, 100, 50);
+        const directionalLight = new THREE.DirectionalLight(0xfff0d6, 1.35);
+        directionalLight.position.copy(SUN_DIRECTION).multiplyScalar(130);
         directionalLight.castShadow = PERF_SHADOW_ENABLED;
         directionalLight.shadow.mapSize.width = PERF_SHADOW_MAP_SIZE;
         directionalLight.shadow.mapSize.height = PERF_SHADOW_MAP_SIZE;
@@ -1911,6 +1915,9 @@
                         }
                     });
                     // console.log('[Track] 메시 개수:', trackMeshes.length);
+                    trackLook = enhanceTrack(root, trackLine, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
+                    scene.add(trackLook.rubber);
+                    if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
                     trackContainer.add(root);
                     trackContainer.updateMatrixWorld(true);
                     window.trackRoot = root;
@@ -3732,8 +3739,7 @@
         // 그림자는 보고 있는 차 주변만 선명하게 만든다.
         function followShadow(at) {
             directionalLight.target.position.copy(at).round();
-            directionalLight.position.copy(directionalLight.target.position);
-            directionalLight.position.x += 50; directionalLight.position.y += 100; directionalLight.position.z += 50;
+            directionalLight.position.copy(directionalLight.target.position).addScaledVector(SUN_DIRECTION, 130);
         }
 
         if (NEEDS_INSTALL) {

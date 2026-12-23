@@ -18,6 +18,7 @@ python -m http.server 5401
 - `js/track-line.js`, `js/ai-racers.js`: 경로 계산과 AI 상대 (난이도 수치는 `ai-racers.js`의 `LEVELS`)
 - `css/ui.css`, `js/menu-scene.js`: 메뉴와 주행 화면 디자인, 첫 화면 배경과 차량 쇼룸 카메라
 - `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 `assets/Cars/opt/m/`과 `scene-m.glb`를 불러온다
+- `js/track-look.js`: 서킷의 노면·잔디 질감, 타이어 자국, 재질 반사, 햇빛 방향
 - `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
 - `js/collision-grid.js`: 바닥·벽 충돌 검사
 - `js/ghost.js`, `js/minimap.js`, `js/effects.js`, `js/engine-audio.js`: 고스트, 미니맵, 연기·스키드 마크, 엔진음
