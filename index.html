@@ -939,7 +939,7 @@
                 </div>
                 <div class="help-section">
                     <h3>Vehicles</h3>
-                    <p>Default vehicles are free. Some vehicles are paid; after purchase they unlock on this device. You can buy them on the vehicle selection screen.</p>
+                    <p>All five vehicles are free. Each one trades top speed, cornering, and acceleration differently, so pick the one that suits your driving.</p>
                 </div>
             </div>
             <div class="game-help-footer">
@@ -1031,8 +1031,11 @@
                 <fieldset data-option="steer"><legend>Steering</legend>
                     <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></fieldset>
             </div>
+            <div id="buyTerms" class="buy-terms" hidden>
+                <p>You get this one vehicle, usable in your browser after payment. One-time price in USD, no subscription. Full refund within 7 days of purchase.</p>
+                <label><input type="checkbox" id="agreeTerms"> <span>I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="terms.html#refunds" target="_blank">refund policy</a>.</span></label>
+            </div>
             <button type="button" id="vehicleStartBtn" class="btn-primary">Start</button>
-            <p class="vehicle-select-notice">Paid vehicles are digital goods; <span class="emph">no refunds or cancellations</span> after purchase.</p>
             <div id="unlockLinkRequest" class="unlock-link-request">
                 <button type="button" id="unlockLinkTrigger" class="unlock-link-trigger">Already purchased?</button>
                 <div id="unlockLinkForm" class="unlock-link-form hidden">
@@ -1212,6 +1215,7 @@
     import { TyreEffects } from './js/effects.js';
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
+    import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
     import { RacingLineGuide, ERS, AdaptiveResolution } from './js/driver-aids.js';
 
@@ -2046,80 +2050,47 @@
 
         // 유료 차량 가격. 실제 결제 금액은 API 서버(racing-api)에서 정한다
         const PAID_VEHICLE_PRICE = { redBlack: '$29.99', white: '$29.99', green: '$29.99' };
-        const STORAGE_UNLOCKED_PAID = 'seoulDrift_unlockedPaid';
         function isPaidVehicle(vehicleId) { return PAID_VEHICLE_PRICE[vehicleId] != null; }
+        const store = new Store(RACING_API_BASE);
+        const isUnlockedPaid = id => !isPaidVehicle(id) || store.canDrive(id);
+        const storeReady = store.refresh().then(redeemFromUrl).then(refreshGarageCards);
+
         /** 주문이 서버에 기록된 결제창으로만 보낸다. 기록 없이 결제되면 차량을 열어줄 수 없기 때문이다. */
         function goToPayPalCheckout(vehicleId) {
             const btn = document.getElementById('vehicleStartBtn');
             btn.disabled = true;
             btn.textContent = 'Opening PayPal…';
-            fetch(RACING_API_BASE + '/api/create-checkout', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ product_id: vehicleId })
-            }).then(r => r.json()).then(data => {
-                if (!data.ok || !data.approval_url) throw new Error(data.error);
+            store.checkout(vehicleId).then(data => {
                 window.location.href = data.approval_url;
             }).catch(err => {
                 alert((err && err.message) || 'Could not open the checkout. You have not been charged.');
                 updateGarage();
             });
         }
-        function getUnlockedPaidVehicles() {
-            try {
-                const raw = localStorage.getItem(STORAGE_UNLOCKED_PAID);
-                return raw ? JSON.parse(raw) : [];
-            } catch (e) { return []; }
-        }
-        function isUnlockedPaid(vehicleId) {
-            if (!isPaidVehicle(vehicleId)) return true;
-            return getUnlockedPaidVehicles().indexOf(vehicleId) >= 0;
-        }
-        function addUnlockedPaidVehicle(vehicleId) {
-            var list = getUnlockedPaidVehicles();
-            if (list.indexOf(vehicleId) >= 0) return;
-            list.push(vehicleId);
-            try { localStorage.setItem(STORAGE_UNLOCKED_PAID, JSON.stringify(list)); } catch (e) {}
-        }
-        function tryRedeemActivateToken() {
-            var params = new URLSearchParams(location.search);
-            var token = params.get('activate');
+        /** 구매 직후나 이메일 링크로 들어왔을 때 (?activate=) */
+        async function redeemFromUrl() {
+            const params = new URLSearchParams(location.search);
+            const token = params.get('activate');
             if (!token) return;
-            var apiBase = RACING_API_BASE || '';
-            var url = (apiBase ? apiBase + '/' : '/') + 'api/redeem?token=' + encodeURIComponent(token);
-            fetch(url)
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data && data.ok && data.vehicleId) {
-                        addUnlockedPaidVehicle(data.vehicleId);
-                        var clean = location.pathname + (location.hash || '');
-                        if (location.search) {
-                            var p = new URLSearchParams(location.search);
-                            p.delete('activate');
-                            var q = p.toString();
-                            clean += (q ? '?' + q : '');
-                        }
-                        window.history.replaceState('', document.title, clean || '/');
-                        var vs = document.getElementById('vehicleSelectScreen');
-                        if (vs && !vs.classList.contains('hidden')) {
-                            updateGarage();
-                            document.querySelectorAll('.vehicle-card').forEach(function(card) {
-                                var id = card.dataset.vehicleId;
-                                card.classList.toggle('paid-locked', isPaidVehicle(id) && !isUnlockedPaid(id));
-                                card.classList.toggle('selected', id === selectedVehicleId);
-                            });
-                        }
-                        if (typeof getVehicleDisplayName === 'function') {
-                            var name = getVehicleDisplayName(data.vehicleId);
-                            setTimeout(function() { alert(name + ' is now unlocked on this device.'); }, 100);
-                        }
-                    } else {
-                        setTimeout(function() { alert(data && data.error ? data.error : 'Activation failed.'); }, 100);
-                    }
-                })
-                .catch(function() { setTimeout(function() { alert('Activation request failed. Please check your network.'); }, 100); });
+            params.delete('activate');
+            const rest = params.toString();
+            window.history.replaceState('', document.title, location.pathname + (rest ? '?' + rest : ''));
+            try {
+                const id = await store.redeem(token);
+                setTimeout(() => alert(getVehicleDisplayName(id) + ' is now unlocked in this browser.'), 100);
+            } catch (err) {
+                setTimeout(() => alert(err.message || 'Activation failed. Please check your network.'), 100);
+            }
         }
-        tryRedeemActivateToken();
+        function refreshGarageCards() {
+            document.querySelectorAll('.vehicle-card').forEach(card => {
+                const id = card.dataset.vehicleId;
+                card.querySelector('.vehicle-price').textContent = store.mode === 'free' || !isPaidVehicle(id) ? 'Free' : isUnlockedPaid(id) ? 'Unlocked' : store.sales ? PAID_VEHICLE_PRICE[id] : 'Not on sale';
+                card.classList.toggle('paid-locked', !isUnlockedPaid(id));
+            });
+            document.getElementById('unlockLinkRequest').hidden = store.mode === 'free';
+            if (menuMode === 'garage' && document.getElementById('vehicleStartBtn').textContent !== 'Loading…') updateGarage();
+        }
 
         let carLoadToken = 0;
         function loadPlayerCar(vehicleId) {
@@ -2232,13 +2203,9 @@
                     const items = specsEl.querySelectorAll('li');
                     lines.forEach((line, i) => { if (items[i]) items[i].textContent = line; });
                 }
-                const priceEl = card.querySelector('.vehicle-price');
-                if (priceEl) {
-                    priceEl.textContent = (isPaidVehicle(id) && PAID_VEHICLE_PRICE[id]) ? PAID_VEHICLE_PRICE[id] : 'Free';
-                }
-                card.classList.toggle('paid-locked', isPaidVehicle(id) && !isUnlockedPaid(id));
                 card.classList.toggle('selected', id === selectedVehicleId);
             });
+            refreshGarageCards();
             el.classList.remove('hidden');
             var loadOverlay = document.getElementById('gameLoadOverlay');
             var startBtn = document.getElementById('vehicleStartBtn');
@@ -2889,7 +2856,8 @@
                             sector2_ms: Math.round(bestS2 * 1000),
                             sector3_ms: Math.round(bestS3 * 1000),
                             vehicle_id: selectedVehicleId || null,
-                            owner_token: ownerToken() || undefined
+                            owner_token: ownerToken() || undefined,
+                            licenses: isPaidVehicle(selectedVehicleId) ? store.licenses : undefined
                         })
                     });
                     var data = await r.json().catch(function () { return {}; });
@@ -2989,15 +2957,20 @@
                 c.setAttribute('aria-pressed', String(on));
             });
             document.getElementById('garageName').textContent = getVehicleDisplayName(id);
-            document.getElementById('garagePrice').textContent = locked ? PAID_VEHICLE_PRICE[id] + ', one-time purchase' : isPaidVehicle(id) ? 'Unlocked' : 'Free';
+            document.getElementById('garagePrice').textContent = locked ? (store.sales ? PAID_VEHICLE_PRICE[id] + ', one-time purchase' : 'Not on sale right now') : isPaidVehicle(id) && store.mode !== 'free' ? 'Unlocked' : 'Free';
             const bars = [['Speed', (stats.topSpeedKmh - 220) / 130, stats.topSpeedKmh + ' km/h'], ['Corner', stats.cornering / 100, stats.cornering], ['Accel', stats.accelMultiplier / 1.3, stats.accelMultiplier + '×']];
             for (const [name, value, text] of bars) {
                 document.getElementById('stat' + name).style.transform = 'scaleX(' + Math.min(1, value) + ')';
                 document.getElementById('stat' + name + 'Text').textContent = text;
             }
             const btn = document.getElementById('vehicleStartBtn');
-            btn.disabled = false;
-            btn.textContent = locked ? 'Buy for ' + PAID_VEHICLE_PRICE[id] + ' with PayPal' : 'Start race';
+            // 구매 동의는 차를 바꿀 때마다 다시 받는다.
+            const buying = locked && store.sales;
+            const agree = document.getElementById('agreeTerms');
+            if (agree.dataset.vehicle !== id) { agree.checked = false; agree.dataset.vehicle = id; }
+            document.getElementById('buyTerms').hidden = !buying;
+            btn.disabled = locked && !(buying && agree.checked);
+            btn.textContent = !locked ? 'Start race' : buying ? 'Buy for ' + PAID_VEHICLE_PRICE[id] + ' with PayPal' : 'Not on sale';
         }
         /** 잠긴 유료 차량도 3D로 미리 볼 수 있다. 결제는 구매 버튼을 눌러야 진행된다. */
         function selectVehicle(id) {
@@ -3011,6 +2984,7 @@
             const area = document.getElementById('showroomDrag');
             area.addEventListener('pointerdown', e => { area.setPointerCapture(e.pointerId); menuScene.spin = false; });
             area.addEventListener('pointermove', e => { if (area.hasPointerCapture(e.pointerId)) menuScene.angle -= e.movementX * 0.008; });
+            document.getElementById('agreeTerms').addEventListener('change', updateGarage);
             document.getElementById('garageBackBtn').addEventListener('click', () => { hideVehicleSelectScreen(); showNicknameScreen(); });
         })();
 

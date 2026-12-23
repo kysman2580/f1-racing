@@ -99,7 +99,11 @@ button { font-weight: 600; }
 .garage-side .race-options legend { float: left; width: 84px; flex: none; font-size: 14px; color: var(--muted); margin: 0; padding: 0; }
 .garage-side .race-options button { flex: 1; padding: 9px 2px; font-size: 14px; }
 .garage-side .btn-primary { width: 100%; margin: 0; padding: 15px; font-size: 19px; }
-.vehicle-select-notice { font-size: 13px; line-height: 1.4; color: var(--muted); text-align: left; margin: 10px 0 0; }
+.buy-terms { font-size: 14px; line-height: 1.45; color: #d5d9df; margin-bottom: 12px; }
+.buy-terms label { display: flex; gap: 8px; margin-top: 8px; cursor: pointer; }
+.buy-terms input { width: 17px; height: 17px; flex: none; margin-top: 2px; accent-color: var(--accent); }
+.buy-terms a { color: #fff; }
+.garage-side .btn-primary:disabled { background: #3a3f49; color: #c3c8d0; }
 .garage-side .unlock-link-request { margin-top: 8px; padding-top: 0; border: 0; }
 #vehicleList { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; overflow: visible; padding: 0; }
 .vehicle-card, .vehicle-card.selected { all: unset; box-sizing: border-box; cursor: pointer; background: var(--panel); border-bottom: 3px solid transparent; padding: 10px 12px; border-radius: 4px; display: grid; gap: 4px; color: var(--text); }
@@ -113,6 +117,7 @@ button { font-weight: 600; }
 #garageBackBtn { justify-self: start; pointer-events: auto; background: rgba(8, 9, 12, 0.6); color: #fff; border: 0; border-radius: 4px; padding: 9px 14px; font-size: 15px; cursor: pointer; margin-bottom: 14px; }
 #garageBackBtn:hover { background: rgba(255, 255, 255, 0.2); }
 #paymentSuccessBanner { grid-column: 1; }
+#unlockLinkRequest[hidden], .buy-terms[hidden] { display: none; }
 
 /* ----- 주행 화면 ----- */
 .race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint { visibility: hidden; }
