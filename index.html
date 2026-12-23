@@ -1111,6 +1111,10 @@
     
     <div id="minimapWrap"><canvas id="minimap" width="420" height="340" aria-label="Track map"></canvas></div>
     <div id="raceToast" role="status"></div>
+    <div id="raceFeed">
+        <div id="split"><b></b><span></span><em></em></div>
+        <div id="radio" role="status"><b>Radio</b><span></span></div>
+    </div>
     <div id="keyHint">Shift/E ERS · Space Upshift · C Camera · L Line · T Back to track · R Restart · M Mute · Esc Pause</div>
 
     <div id="pauseModal" class="modal-overlay hidden">
@@ -1214,6 +1218,7 @@
     import { TRACK_PATH } from './js/track-path.js';
     import { TrackLine } from './js/track-line.js';
     import { AIRacers, rankRacers } from './js/ai-racers.js';
+    import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
     import { CollisionGrid } from './js/collision-grid.js';
     import { EngineAudio } from './js/engine-audio.js';
     import { TyreEffects } from './js/effects.js';
@@ -1684,8 +1689,12 @@
                 nextSplit = 2;
                 lastCrossTimeS1 = nowMs;
                 const s1Time = currentTime - lastFinishTime;
-                if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
-                if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
+                showSplit(0, s1Time, bestS1);
+                if (!sectorBoosted) {
+                    if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
+                    if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
+                }
+                sectorBoosted = false;
                 lastS1Time = currentTime;
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S1 cross at ' + s1Time.toFixed(2) + 's!');
             }
@@ -1695,8 +1704,12 @@
                 nextSplit = 3;
                 lastCrossTimeS2 = nowMs;
                 const s2Time = currentTime - lastS1Time;
-                if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
-                if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
+                showSplit(1, s2Time, bestS2);
+                if (!sectorBoosted) {
+                    if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
+                    if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
+                }
+                sectorBoosted = false;
                 lastS2Time = currentTime;
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S2 cross at ' + s2Time.toFixed(2) + 's!');
             }
@@ -1722,9 +1735,15 @@
                 const s3Time = currentTime - lastS2Time;
                 const lapTime = currentTime - lastFinishTime;
 
-                if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
-                if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
-                if (bestLapTime == null || lapTime < bestLapTime) bestLapTime = lapTime;
+                showSplit(2, s3Time, bestS3);
+                if (!sectorBoosted) {
+                    if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
+                    if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
+                }
+                sectorBoosted = false;
+                // 추월 모드를 쓴 랩은 리더보드 기록으로 치지 않는다.
+                if (!lapBoosted && (bestLapTime == null || lapTime < bestLapTime)) bestLapTime = lapTime;
+                lapBoosted = false;
 
                 // 검증: S1+S2+S3 ≈ 랩타임 (오차 >0.05s 시 콘솔 에러). last* 갱신 전에 검증
                 const s1ThisLap = lastS1Time - lastFinishTime;
@@ -2373,6 +2392,13 @@
         const guide = new RacingLineGuide(scene, trackLine);
         const ers = new ERS();
         let slipstream = false;
+        let control = null;         // RaceControl (타임어택이면 null)
+        let sectorBoosted = false, lapBoosted = false;
+        const radio = new TeamRadio(document.getElementById('radio'), () => engineAudio.radio());
+        const splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
+        let towerTime = 0;
+        const towerOrder = new Map(); // 차 → { place, moved, left }
+        let calledPosition = 0, positionHeld = 0;
         let bestsVehicleId = null;
         let racers = null;          // AIRacers (타임어택이면 null)
         let raceClock = 0;          // 소등 후 경과 시간(초)
@@ -2401,6 +2427,50 @@
             el.className = 'show ' + kind;
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => { el.className = ''; }, ms);
+        }
+
+        let splitTimer = 0;
+        /** 방금 끝난 섹터 시간. 보라=전체 1위, 초록=내 최고, 노랑=내 최고보다 느림 */
+        function showSplit(sector, time, best) {
+            const rival = control ? control.bestSectors[sector] : null;
+            const reference = control ? rival ?? best : best;
+            const improved = best == null || time < best;
+            const el = document.getElementById('split');
+            el.children[0].textContent = 'S' + (sector + 1);
+            el.children[1].textContent = formatTime(time);
+            el.children[2].textContent = reference == null ? '' : (time < reference ? '−' : '+') + Math.abs(time - reference).toFixed(2);
+            el.className = 'show ' + (improved && (rival == null || time < rival) ? 'purple' : improved ? 'green' : 'yellow');
+            clearTimeout(splitTimer);
+            splitTimer = setTimeout(() => { el.className = ''; }, 4000);
+        }
+
+        /** 레이스 이벤트를 추월 모드와 팀 라디오로 옮긴다. */
+        function directRace(dt) {
+            const laps = Number(raceOptions.laps);
+            for (const e of control.step(raceClock, standings)) {
+                const { racer } = e;
+                if (e.type === 'fastest') {
+                    if (laps > 1 && raceClock > 30) radio.say('fastest', racer.me ? 'Fastest lap! ' + formatTime(e.time) : racer.name + ' has the fastest lap, ' + formatTime(e.time) + '.');
+                } else if (racer.me) {
+                    ers.overtake = e.granted ? OVERTAKE_SECONDS : 0;
+                    if (e.granted) radio.say('overtake', 'Overtake mode on. Use ERS to pass ' + e.ahead.name + '.', { urgent: true });
+                } else {
+                    racer.overtake = e.granted ? OVERTAKE_SECONDS : 0;
+                    if (e.granted && e.behindMe) radio.say('defend', racer.name + ' behind has overtake mode. Defend!', { urgent: true });
+                }
+            }
+            positionHeld = playerPosition === calledPosition ? 0 : positionHeld + dt;
+            if (raceClock > 4 && positionHeld > 1.5) {
+                const gained = calledPosition && playerPosition < calledPosition;
+                const next = standings[playerPosition - 2];
+                const gap = next && control.gap(next, standings[playerPosition - 1]);
+                radio.say('position', playerPosition === 1 ? 'We are leading the race!' : !calledPosition ? 'We are P' + playerPosition + '. ' + next.name + ' is ahead.'
+                    : gained ? 'Good move, P' + playerPosition + '.' + (gap ? ' ' + next.name + ' is ' + gap.toFixed(1) + 's ahead.' : '') : 'We lost a place. P' + playerPosition + '.', { every: 6 });
+                calledPosition = playerPosition;
+            }
+            if (laps > 1 && lapCount === laps && hasLeftFinishLine) radio.say('final', 'Final lap. Push!', { every: 1e6, urgent: true });
+            if (ers.locked && !ers.overtake) radio.say('battery', 'Battery is empty. Braking recharges it.', { every: 1e6 });
+            radio.step(dt);
         }
 
         function setPaused(value) {
@@ -2452,6 +2522,12 @@
             bodyPitch = bodyRoll = 0;
             _roadUp.set(0, 1, 0);
             racers = raceOptions.mode === 'race' ? new AIRacers(trackLine, raceOptions.level) : null;
+            control = racers ? new RaceControl(trackLine, splitPositions) : null;
+            sectorBoosted = lapBoosted = false;
+            calledPosition = positionHeld = 0;
+            towerOrder.clear();
+            radio.reset();
+            document.getElementById('split').className = '';
             rivalCars.forEach(car => { car.visible = !!racers; });
             if (ghostCar) ghostCar.visible = false;
             placeRivals();
@@ -2523,6 +2599,7 @@
                 if (!raceFinished) {
                     standings = rankRacers([...racers.cars, { me: true, name: playerNickname || 'YOU', progress: playerProgress, finishTime: null }]);
                     playerPosition = standings.findIndex(r => r.me) + 1;
+                    if (lightsOutHappened) directRace(dt);
                 }
             } else {
                 const lapTime = survivalTime - lapStartSessionTime;
@@ -2595,8 +2672,10 @@
             // 아직 달리는 차는 지금까지의 평균 속도로 도착 시간을 추정한다.
             const timeOf = r => r.finishTime !== null ? r.finishTime : raceClock + (total - r.progress) / Math.max(1, r.progress / raceClock);
             const winner = timeOf(standings[0]);
+            document.getElementById('split').className = '';
+            radio.reset();
             document.getElementById('resultTitle').textContent = playerPosition === 1 ? '🏆 You win!' : 'Finished P' + playerPosition;
-            document.getElementById('resultDesc').textContent = 'Best lap ' + formatTime(bestLapTime);
+            document.getElementById('resultDesc').textContent = 'Your best lap ' + formatTime(control.myBestLap) + (control.fastest ? ' · Fastest ' + control.fastest.name + ' ' + formatTime(control.fastest.time) : '');
             const rows = document.getElementById('resultRows');
             rows.textContent = '';
             standings.forEach((r, i) => {
@@ -2866,7 +2945,8 @@
                     '<div class="row"><span>Best lap</span><span>' + (hasRecord ? msToDisplay(lapMs) : '—') + '</span></div>' +
                     '<div class="row"><span>S1</span><span>' + msToDisplay(s1Ms) + '</span></div>' +
                     '<div class="row"><span>S2</span><span>' + msToDisplay(s2Ms) + '</span></div>' +
-                    '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>';
+                    '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>' +
+                    (control ? '<p class="modal-desc">Laps driven with overtake mode do not count for the leaderboard.</p>' : '');
                 endRaceSubmitBtn.disabled = !hasRecord || !RACING_API_BASE;
             });
 
@@ -3446,8 +3526,9 @@
             const vStats = getVehicleStats(selectedVehicleId);
             const vehicleMaxSpeedInternal = vStats.topSpeedKmh / 100;
             ers.step(SIM_STEP, { wanted: keyAccel && !onGrass && !!(keys['shift'] || keys['keye'] || pad.ers), braking: keyBrake && !raceFinished, speed: playerPhysics.speed });
-            const boostTop = 1 + (ers.active ? 0.06 : 0) + (slipstream ? 0.04 : 0);
-            const boostAccel = 1 + (ers.active ? 0.6 : 0) + (slipstream ? 0.25 : 0);
+            if (ers.boosting) sectorBoosted = lapBoosted = true;
+            const boostTop = 1 + (ers.boosting ? 0.1 : ers.active ? 0.06 : 0) + (slipstream ? 0.04 : 0);
+            const boostAccel = 1 + (ers.boosting ? 0.9 : ers.active ? 0.6 : 0) + (slipstream ? 0.25 : 0);
             const maxSpeed = Math.min(effectiveGearMax, vehicleMaxSpeedInternal * boostTop);
 
             // —— F1 현실형 가속/감속: 점진 가속, ↑ 뗐으면 자연 감속, ↓ 급격 감속
@@ -3633,7 +3714,7 @@
             const currLapSec = survivalTime - lapStartSessionTime;
             const currLapStr = formatLapTime(currLapSec);
             if (_hudCurrentLapTime && _hudLastCurrentLapStr !== currLapStr) { _hudCurrentLapTime.textContent = currLapStr; _hudLastCurrentLapStr = currLapStr; }
-            const bestStr = formatLapTime(bestLapTime);
+            const bestStr = formatLapTime(control ? control.myBestLap : bestLapTime);
             if (_hudBestLapTime && _hudLastBestLapStr !== bestStr) { _hudBestLapTime.textContent = bestStr; _hudLastBestLapStr = bestStr; }
             // 오른쪽: S1, S2, S3 베스트 (캐시된 span, 값/색 바뀔 때만 DOM 갱신)
             if (_hudSectorS1 && _hudSectorS2 && _hudSectorS3) {
@@ -3665,8 +3746,9 @@
             let gapStr = '', delta = null;
             if (racers && !raceFinished && standings.length) {
                 const other = standings[playerPosition === 1 ? 1 : playerPosition - 2];
-                const seconds = Math.abs(other.progress - playerProgress) / Math.max(40, playerPhysics.speed * 60);
-                gapStr = other.name + (playerPosition === 1 ? ' -' : ' +') + seconds.toFixed(1) + 's';
+                const mine = standings[playerPosition - 1];
+                const seconds = playerPosition === 1 ? control.gap(mine, other) : control.gap(other, mine);
+                gapStr = other.name + (seconds === null ? '' : (playerPosition === 1 ? ' -' : ' +') + seconds.toFixed(1) + 's');
             } else if (!racers && ghost.best) {
                 delta = hasLeftFinishLine ? ghost.deltaAt(playerLoc.s, survivalTime - lapStartSessionTime) : null;
                 gapStr = delta === null ? 'Ghost ' + formatTime(ghost.best.lapTime) : (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2) + 's vs best';
@@ -3680,7 +3762,11 @@
             const ersBar = document.getElementById('ersBar');
             ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';
             ersBar.classList.toggle('active', ers.active);
-            document.getElementById('slipstream').classList.toggle('on', slipstream);
+            const boost = document.getElementById('slipstream');
+            const boostText = ers.overtake > 0 ? 'OVERTAKE ' + ers.overtake.toFixed(1) : 'SLIPSTREAM';
+            if (boost.textContent !== boostText) boost.textContent = boostText;
+            boost.classList.toggle('on', slipstream || ers.overtake > 0);
+            document.body.classList.toggle('overtake', ers.overtake > 0);
             if (_hudPosition && _hudLastPosition !== posStr) { _hudPosition.textContent = posStr; _hudLastPosition = posStr; }
 
             const gearStr = playerPhysics.gear === 0 ? 'R' : String(playerPhysics.gear);
@@ -3808,7 +3894,6 @@
             }).catch(() => { note.textContent = 'The leaderboard is not available right now.'; });
         }
 
-        let towerTime = 0;
         /** 왼쪽 순위표: 선두와의 시간 차 */
         function updateTower(dt) {
             towerTime += dt;
@@ -3816,14 +3901,21 @@
             towerTime = 0;
             const el = document.getElementById('tower');
             if (!racers) { if (el.firstChild) el.replaceChildren(); return; }
-            const pace = Math.max(60, raceClock > 5 ? standings[0].progress / raceClock : 60);
             el.replaceChildren(...standings.map((r, i) => {
                 const li = document.createElement('li');
                 if (r.me) li.className = 'me';
                 // 휴대폰에서는 내 앞뒤 차만 보인다.
                 else if (Math.abs(i - Math.max(1, Math.min(standings.length - 2, playerPosition - 1))) > 1) li.className = 'far';
+                // 순위가 바뀐 차는 3초 동안 화살표로 알린다.
+                const key = control.key(r), seen = towerOrder.get(key) || { place: i, moved: '', left: 0 };
+                if (seen.place !== i) { seen.moved = i < seen.place ? 'up' : 'down'; seen.left = 12; seen.place = i; }
+                else if (seen.left > 0 && --seen.left === 0) seen.moved = '';
+                towerOrder.set(key, seen);
+                if (seen.moved) li.classList.add(seen.moved);
+                if (control.fastest?.key === key) li.classList.add('fastest');
+                const gap = i ? control.gap(standings[0], r) : null;
                 const color = r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)];
-                for (const [tag, cls, text] of [['span', '', i + 1], ['i', '', ''], ['span', 'n', r.name], ['span', 'g', i === 0 ? 'Leader' : '+' + ((standings[0].progress - r.progress) / pace).toFixed(1)]]) {
+                for (const [tag, cls, text] of [['span', '', i + 1], ['i', '', ''], ['span', 'n', r.name], ['span', 'g', i === 0 ? 'Leader' : gap === null ? '' : '+' + gap.toFixed(1)]]) {
                     const cell = document.createElement(tag);
                     cell.className = cls;
                     cell.textContent = text;
@@ -3882,7 +3974,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = {
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

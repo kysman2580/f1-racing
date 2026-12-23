@@ -52,16 +52,21 @@ export class RacingLineGuide {
     }
 }
 
-/** ERS 배터리: 누르고 있으면 가속과 최고 속도가 오르고, 브레이크를 밟으면 충전된다. */
+/**
+ * ERS 배터리: 누르고 있으면 가속과 최고 속도가 오르고, 브레이크를 밟으면 충전된다.
+ * overtake(초)가 남아 있으면 그동안 더 강하고 배터리를 쓰지 않는다.
+ */
 export class ERS {
     constructor() { this.reset(); }
-    reset() { this.charge = 1; this.active = false; this.locked = false; }
+    reset() { this.charge = 1; this.active = this.boosting = this.locked = false; this.overtake = 0; }
     step(dt, { wanted, braking, speed }) {
         // 바닥나면 조금 채워질 때까지 다시 켜지지 않아 깜빡거리지 않는다.
         if (this.charge <= 0) this.locked = true;
         if (this.charge > 0.12) this.locked = false;
-        this.active = wanted && !this.locked && speed > 0.3;
-        if (this.active) this.charge = Math.max(0, this.charge - dt / 5);
+        this.boosting = wanted && this.overtake > 0 && speed > 0.3;
+        this.active = this.boosting || (wanted && !this.locked && speed > 0.3);
+        if (this.boosting) this.overtake = Math.max(0, this.overtake - dt);
+        else if (this.active) this.charge = Math.max(0, this.charge - dt / 5);
         else this.charge = Math.min(1, this.charge + dt * (braking && speed > 0.6 ? 0.3 : 0.018));
     }
 }

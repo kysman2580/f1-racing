@@ -139,6 +139,23 @@ body.racing .race-info-panel, body.racing #hud, body.racing #minimapWrap, body.r
 #tower i { height: 15px; display: block; }
 #tower .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tower .g { font-weight: 400; font-size: 14px; }
+#tower li.up span:first-child { color: #5fe39a; }
+#tower li.down span:first-child { color: #ff7a6b; }
+#tower li.me.up span:first-child { color: #0a8f4a; }
+#tower li.me.down span:first-child { color: #c62818; }
+#tower li.fastest .g { background: #7b3ff2; color: #fff; padding: 0 5px; border-radius: 3px; }
+#raceFeed { position: fixed; right: 20px; top: 224px; z-index: 100; display: none; flex-direction: column; align-items: flex-end; gap: 8px; font-variant-numeric: tabular-nums; pointer-events: none; }
+body.racing #raceFeed { display: flex; }
+#split, #radio { background: var(--panel); color: #fff; border-radius: 4px; opacity: 0; transition: opacity 0.25s; }
+#split.show, #radio.show { opacity: 1; }
+#split { display: flex; gap: 12px; align-items: baseline; padding: 7px 14px; font-size: 18px; font-weight: 700; border-right: 5px solid #888; }
+#split b { color: var(--muted); font-size: 14px; }
+#split em { font-style: normal; }
+#split.purple { border-color: #a968ff; } #split.purple em { color: #c79bff; }
+#split.green { border-color: #2fc977; } #split.green em { color: #5fe39a; }
+#split.yellow { border-color: #ffd54f; } #split.yellow em { color: #ffd54f; }
+#radio { max-width: 290px; padding: 9px 14px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+#radio b { display: block; color: var(--accent); font-size: 13px; }
 #hud.f1-dashboard { left: auto; right: 20px; bottom: 20px; width: 290px; padding: 14px 18px; }
 .f1-dashboard-header { display: none; }
 .f1-gear-box, .f1-gear-box.reverse { background: none; border: 0; box-shadow: none; width: auto; height: auto; }

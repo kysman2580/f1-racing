@@ -29,6 +29,7 @@ export class AIRacers {
                 speed: 0,
                 reaction: 0.15 + Math.random() * 0.35,
                 finishTime: null,
+                overtake: 0, // 남은 추월 모드(초)
                 pose: {},
             };
         });
@@ -47,6 +48,10 @@ export class AIRacers {
             const i = this.line.indexAt(s);
             let target = car.profile[i];
             const [, , , left, right] = this.line.points[i];
+            // 추월 모드는 직선에서만 쓴다.
+            const boosting = car.overtake > 0 && target >= car.top * 0.99;
+            const top = car.top * (boosting ? 1.05 : 1);
+            if (boosting) { target = top; car.overtake -= dt; }
 
             // 앞차 처리
             let wanted = 0;
@@ -68,7 +73,7 @@ export class AIRacers {
             car.lateral += Math.max(-maxSide, Math.min(maxSide, car.lane - car.lateral));
 
             if (car.finishTime !== null) target = Math.min(target, 90);
-            if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * Math.pow(Math.max(0.02, 1 - car.speed / (car.top * 1.02)), 0.62) * dt);
+            if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
             else car.speed = Math.max(target, car.speed - BRAKE * dt);
             car.progress += car.speed * dt;
 

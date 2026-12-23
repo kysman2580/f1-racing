@@ -74,6 +74,19 @@ export class EngineAudio {
         if (near) this.rivalOsc.frequency.setTargetAtTime(90 + near.speed * 1.5, t, 0.08);
     }
 
+    /** 무전이 열리는 짧은 두 음 */
+    radio() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.frequency.setValueAtTime(1150, t);
+        osc.frequency.setValueAtTime(1500, t + 0.07);
+        gain.gain.setValueAtTime(0.05, t);
+        gain.gain.setTargetAtTime(0, t + 0.12, 0.015);
+        osc.connect(gain).connect(this.master);
+        osc.start(t);
+        osc.stop(t + 0.25);
+    }
+
     hit(strength) {
         if (!this.ctx) return;
         const t = this.ctx.currentTime;

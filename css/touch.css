@@ -68,6 +68,13 @@ body.touch .f1-dashboard-footer span { font-size: 12px; }
 body.touch #minimapWrap { left: auto; right: calc(12px + env(safe-area-inset-right)); top: 48px; bottom: auto; opacity: 0.85; }
 body.touch #minimap { width: 88px; height: 71px; }
 body.touch #raceToast { top: 32%; font-size: 18px; padding: 7px 16px; }
+body.touch #raceFeed { top: 62px; right: auto; left: 50%; transform: translateX(-50%); align-items: center; gap: 4px; width: max-content; }
+body.touch #split { padding: 3px 10px; font-size: 14px; gap: 8px; border-right-width: 4px; }
+body.touch #split:not(.show), body.touch #radio:not(.show) { display: none; }
+body.touch #split b { font-size: 12px; }
+body.touch #radio { max-width: 46vw; padding: 4px 10px; font-size: 13px; }
+body.touch #radio b { display: none; }
+body.touch.overtake #tPedals #tErs span { background: rgba(250, 204, 21, 0.85); color: #0b0d11; text-shadow: none; opacity: 1; }
 body.touch .f1-lights-overlay { padding-top: 62px; }
 body.touch .f1-lights-gantry { padding: 10px 16px; }
 body.touch .f1-lights-column:nth-child(n) .f1-light:nth-child(-n+2) { display: none; }
