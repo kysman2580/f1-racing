@@ -5,13 +5,39 @@ const key = vehicleId => `f1_ghost_v1_${vehicleId}`;
 export class Ghost {
     constructor() { this.best = null; this.current = []; }
 
-    load(vehicleId) {
+    load(vehicleId, line) {
+        this.line = line;
         this.vehicleId = vehicleId;
         this.current = [];
         try {
             const saved = JSON.parse(localStorage.getItem(key(vehicleId)));
             this.best = saved && saved.lapTime > 0 && Array.isArray(saved.samples) && saved.samples.length > 10 ? saved : null;
         } catch (e) { this.best = null; }
+        this.measure();
+    }
+
+    /** 각 기록 지점의 코스상 거리를 구해 둔다 (실시간 시간 차 계산용) */
+    measure() {
+        this.distances = null;
+        if (!this.best) return;
+        let hint = 0, last = 0;
+        this.distances = this.best.samples.map(p => {
+            const at = this.line.locate(p[0], p[2], hint);
+            hint = at.index;
+            const s = last < this.line.length * 0.1 && at.s > this.line.length * 0.9 ? 0 : at.s;
+            return (last = Math.max(last, s));
+        });
+    }
+
+    /** 같은 지점에서 베스트 랩보다 몇 초 빠른지(음수)/느린지(양수) */
+    deltaAt(s, lapTime) {
+        const d = this.distances;
+        if (!d || lapTime < 1) return null;
+        let lo = 0, hi = d.length - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (d[mid] < s) lo = mid + 1; else hi = mid; }
+        if (lo === 0 || d[lo] < s) return null;
+        const f = (s - d[lo - 1]) / Math.max(1e-6, d[lo] - d[lo - 1]);
+        return lapTime - (lo - 1 + f) * SAMPLE;
     }
 
     record(lapTime, x, y, z, rotation) {
@@ -27,6 +53,7 @@ export class Ghost {
         this.current = [];
         if (this.best && lapTime >= this.best.lapTime) return false;
         this.best = { lapTime, samples };
+        this.measure();
         try { localStorage.setItem(key(this.vehicleId), JSON.stringify(this.best)); } catch (e) { /* 저장 공간 부족 */ }
         return true;
     }

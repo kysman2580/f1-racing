@@ -28,6 +28,16 @@ export class EngineAudio {
             return { osc, ratio };
         });
 
+        this.rivalOsc = ctx.createOscillator();
+        this.rivalOsc.type = 'sawtooth';
+        const rivalFilter = ctx.createBiquadFilter();
+        rivalFilter.type = 'lowpass';
+        rivalFilter.frequency.value = 1100;
+        this.rivalGain = ctx.createGain();
+        this.rivalGain.gain.value = 0;
+        this.rivalOsc.connect(rivalFilter).connect(this.rivalGain).connect(this.master);
+        this.rivalOsc.start();
+
         this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -53,6 +63,15 @@ export class EngineAudio {
         const rumble = grass ? Math.min(1, speed) * 0.22 : slip * 0.16;
         this.tyreFilter.frequency.setTargetAtTime(grass ? 220 : 1500, t, 0.05);
         this.tyreGain.gain.setTargetAtTime(rumble, t, 0.05);
+    }
+
+    /** 가장 가까운 상대 차 { distance, speed } 또는 null */
+    rival(near) {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const level = near ? Math.max(0, 1 - near.distance / 70) ** 2 * 0.12 : 0;
+        this.rivalGain.gain.setTargetAtTime(level, t, 0.08);
+        if (near) this.rivalOsc.frequency.setTargetAtTime(90 + near.speed * 1.5, t, 0.08);
     }
 
     hit(strength) {

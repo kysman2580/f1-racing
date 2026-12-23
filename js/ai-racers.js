@@ -15,7 +15,8 @@ export class AIRacers {
         this.line = line;
         const base = LEVELS[level] || LEVELS.normal;
         this.cars = AI_NAMES.map((name, i) => {
-            const skill = 1 - i * 0.018;
+            // 매 판 컨디션이 조금씩 달라 순위가 고정되지 않는다.
+            const skill = 1 - i * 0.014 - Math.random() * 0.02;
             return {
                 name,
                 top: base.top * skill,

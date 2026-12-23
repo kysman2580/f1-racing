@@ -17,6 +17,7 @@ python -m http.server 5401
 - `index.html`: 화면, 차량 물리, 랩 판정, 레이스 진행
 - `js/track-path.js`: 서킷 도로 메시에서 계산한 레이싱 라인 (AI, 미니맵, 순위 계산에 사용)
 - `js/track-line.js`, `js/ai-racers.js`: 경로 계산과 AI 상대 (난이도 수치는 `ai-racers.js`의 `LEVELS`)
+- `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
 - `js/collision-grid.js`: 바닥·벽 충돌 검사
 - `js/ghost.js`, `js/minimap.js`, `js/effects.js`, `js/engine-audio.js`: 고스트, 미니맵, 연기·스키드 마크, 엔진음
 - `assets/Cars/opt/`, `assets/map/scene.glb`: 실제로 불러오는 경량 모델. `assets/Cars/kysman/`과 `assets/map/scene.gltf`·`textures/`는 원본 보관용

@@ -825,6 +825,14 @@
         #raceToast.show { opacity: 1; }
         #raceToast.good { color: #69f0ae; }
         #raceToast.bad { color: #ff7a6b; }
+        #ersWrap { margin-top: 8px; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
+        #ersBar { height: 100%; width: 100%; background: #38bdf8; transform-origin: left; }
+        #ersBar.active { background: #facc15; }
+        #ersLabel { display: flex; justify-content: space-between; font-size: 10px; color: rgba(255,255,255,0.7); margin-top: 6px; }
+        #slipstream { color: #facc15; visibility: hidden; }
+        #slipstream.on { visibility: visible; }
+        #raceGap.ahead { color: #69f0ae !important; }
+        #raceGap.behind { color: #ff8a7a !important; }
         #raceGap { color: rgba(255,255,255,0.75) !important; font-variant-numeric: tabular-nums; }
         #keyHint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 100; font-size: 12px; color: rgba(255,255,255,0.8); text-shadow: 0 1px 3px #000; display: none; white-space: nowrap; }
         body.racing #keyHint { display: block; }
@@ -900,9 +908,11 @@
                     <h3>Controls</h3>
                     <p><kbd>↑</kbd> or <kbd>W</kbd> Accelerate · <kbd>↓</kbd> or <kbd>S</kbd> Brake / Reverse</p>
                     <p><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</p>
-                    <p><kbd>Space</kbd> Upshift (8 gears). Downshift is automatic.</p>
-                    <p><kbd>C</kbd> Camera · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
-                    <p>Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift.</p>
+                    <p><kbd>Shift</kbd> or <kbd>E</kbd> ERS boost. Braking recharges the battery.</p>
+                    <p><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
+                    <p>Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.</p>
+                    <p><kbd>C</kbd> Camera · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
+                    <p>Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
                 <div class="help-section">
                     <h3>Modes</h3>
@@ -1025,6 +1035,12 @@
                     <button type="button" data-value="easy">Easy</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="hard">Hard</button></fieldset>
                 <fieldset data-option="laps"><legend>Laps</legend>
                     <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></fieldset>
+                <fieldset data-option="gear"><legend>Gears</legend>
+                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Manual</button></fieldset>
+                <fieldset data-option="guide"><legend>Racing line</legend>
+                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></fieldset>
+                <fieldset data-option="steer"><legend>Steering</legend>
+                    <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></fieldset>
             </div>
             <button type="button" id="vehicleStartBtn" class="btn-primary">Start</button>
             <div id="unlockLinkRequest" class="unlock-link-request">
@@ -1090,6 +1106,8 @@
         <div id="rpmBarWrap" class="rpmBar-wrap f1-rpm-strip">
             <div class="f1-rpm-segment" data-i="0"></div><div class="f1-rpm-segment" data-i="1"></div><div class="f1-rpm-segment" data-i="2"></div><div class="f1-rpm-segment" data-i="3"></div><div class="f1-rpm-segment" data-i="4"></div><div class="f1-rpm-segment" data-i="5"></div><div class="f1-rpm-segment" data-i="6"></div><div class="f1-rpm-segment" data-i="7"></div><div class="f1-rpm-segment" data-i="8"></div><div class="f1-rpm-segment" data-i="9"></div><div class="f1-rpm-segment" data-i="10"></div><div class="f1-rpm-segment" data-i="11"></div>
         </div>
+        <div id="ersLabel"><span>ERS (Shift / E)</span><span id="slipstream">SLIPSTREAM</span></div>
+        <div id="ersWrap"><div id="ersBar"></div></div>
         <div class="f1-dashboard-footer">
             <span id="positionWrap">P<span id="position">1</span></span><span id="raceGap"></span>
         </div>
@@ -1097,11 +1115,15 @@
     
     <div id="minimapWrap"><canvas id="minimap" width="420" height="340" aria-label="Track map"></canvas></div>
     <div id="raceToast" role="status"></div>
-    <div id="keyHint">Space Upshift · C Camera · T Back to track · R Restart · M Mute · Esc Pause</div>
+    <div id="keyHint">Shift/E ERS · Space Upshift · C Camera · L Line · T Back to track · R Restart · M Mute · Esc Pause</div>
 
     <div id="pauseModal" class="modal-overlay hidden">
         <div class="modal-box">
             <div class="modal-title">Paused</div>
+            <div class="race-options">
+                <fieldset data-option="steer"><legend>Steering</legend>
+                    <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></fieldset>
+            </div>
             <div class="menu-actions">
                 <button type="button" class="main" id="pauseResumeBtn">Resume</button>
                 <button type="button" id="pauseRestartBtn">Restart</button>
@@ -1199,6 +1221,7 @@
     import { TyreEffects } from './js/effects.js';
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
+    import { RacingLineGuide, ERS, AdaptiveResolution } from './js/driver-aids.js';
 
     // 공용 GLTF 로더 (Draco 압축 + Meshopt GLB 지원)
     const gltfLoader = new GLTFLoader();
@@ -1292,6 +1315,15 @@
                 }
             });
             scene.add(root);
+            // 하늘을 차체에 비치는 환경맵으로 쓴다. 배경색은 그대로 둔다.
+            const skyScene = new THREE.Scene();
+            const small = root.clone();
+            small.scale.setScalar(50);
+            skyScene.add(small);
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            carEnvMap = pmrem.fromScene(skyScene, 0, 0.1, 1000).texture;
+            pmrem.dispose();
+            carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
             // console.log('[Sky] skybox.glb 적용됨 (side:', SKYBOX_SIDE === THREE.DoubleSide ? 'DoubleSide' : SKYBOX_SIDE === THREE.BackSide ? 'BackSide' : 'FrontSide', ')');
         }, undefined, function(err) { /* console.warn('[Sky] skybox.glb 로드 실패:', err); */ });
 
@@ -1310,10 +1342,13 @@
         renderer.shadowMap.enabled = PERF_SHADOW_ENABLED;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         if (renderer.outputEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.25;
         document.body.appendChild(renderer.domElement);
 
         // PBR 환경맵 (차량에만 적용). scene.environment 쓰면 스카이박스/배경까지 바뀌므로 차량 머티리얼에만 envMap 지정
         let carEnvMap = null;
+        const carMaterials = new Set();
         try {
             const size = 4;
             const canvas = document.createElement('canvas');
@@ -1376,7 +1411,12 @@
         const F1_GRIP_BASE = 0.38;             // 기본 그립
         const F1_DOWNFORCE = 0.012;            // 속도당 그립 보너스 (고속 안정)
         const F1_TURN_BASE = 0.040;            // 저속 시 최대 조향률 (커브에서 잘 꺾이도록)
-        const F1_STEER_SMOOTH = 0.18;          // 조향 입력 보간
+        // 키보드 조향 반응 (1/60초마다 목표에 다가가는 비율)
+        const STEER_IN_LOW = 0.17;             // 저속에서 꺾을 때
+        const STEER_IN_HIGH = 0.06;            // 300 km/h에서 꺾을 때 (톡톡 눌러 미세 조정)
+        const STEER_RETURN = 0.24;             // 키를 떼거나 반대로 꺾을 때
+        const STEER_PAD = 0.35;                // 게임패드 스틱은 이미 아날로그라 거의 그대로 따른다
+        const STEER_SENSITIVITY = { low: 0.65, normal: 1, high: 1.6 };
         const F1_SPEED_STEER_LOW = 1.12;       // 저속(커브) 시 조향 100% 이상
         const F1_SPEED_STEER_HIGH = 0.42;      // 고속(직선) 시 조향 42% (핸들 무거움)
         const F1_STALL_SPEED = 0.02;           // 이하면 런치 보정만 (너무 크면 출발이 답답함)
@@ -1469,6 +1509,7 @@
             }
             if (m.isMeshStandardMaterial && carEnvMap) {
                 m.envMap = carEnvMap;
+                carMaterials.add(m);
                 if (m.envMapIntensity === undefined) m.envMapIntensity = 1;
             }
         }
@@ -1863,6 +1904,8 @@
                         if (c.isMesh) {
                             c.castShadow = PERF_SHADOW_ENABLED;
                             c.receiveShadow = PERF_SHADOW_ENABLED;
+                            // 비스듬히 보이는 노면이 뭉개지지 않게 한다.
+                            if (c.material.map) c.material.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
                             trackMeshes.push(c);
                         }
                     });
@@ -2092,7 +2135,7 @@
             const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE[id]) ?? PLAYER_CAR_SIZE;
             return new Promise((resolve, reject) => {
                 loader.load(path, (gltf) => {
-                    while (player.children.length) player.remove(player.children[0]);
+                    for (const child of [...player.children]) if (child !== brakeLight) player.remove(child);
                     const model = setupCarModel(gltf.scene, size, id);
                     model.rotation.y = rotY;
                     let meshCount = 0;
@@ -2275,8 +2318,10 @@
 
         // 신호등도 시뮬레이션 시계로 진행하므로 일시정지하면 함께 멈춘다.
         let lights = null;
+        let ignoreHeldAccel = false;
         function runF1LightsSequence() {
             lightsOutHappened = false;
+            ignoreHeldAccel = true;
             resetRace();
             snapCameraToStartView();
             snapPoses();
@@ -2309,8 +2354,8 @@
 
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
-        const raceOptions = { mode: 'race', level: 'normal', laps: '3' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'] };
+        const raceOptions = { mode: 'race', level: 'normal', laps: '3', gear: 'auto', guide: 'on', steer: 'normal' };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -2318,8 +2363,15 @@
 
         const engineAudio = new EngineAudio();
         const tyreEffects = new TyreEffects(scene);
+        const brakeLight = tyreEffects.createGlow(0xff2020, 1.5);
+        brakeLight.position.set(0, 0.55, -4.1);
+        player.add(brakeLight);
+        const resolution = new AdaptiveResolution(renderer, () => { directionalLight.castShadow = false; });
         const minimap = new Minimap(document.getElementById('minimap'), trackLine);
         const ghost = new Ghost();
+        const guide = new RacingLineGuide(scene, trackLine);
+        const ers = new ERS();
+        let slipstream = false;
         let bestsVehicleId = null;
         let racers = null;          // AIRacers (타임어택이면 null)
         let raceClock = 0;          // 소등 후 경과 시간(초)
@@ -2388,7 +2440,15 @@
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
             tyreEffects.clear();
-            ghost.load(selectedVehicleId);
+            ghost.load(selectedVehicleId, trackLine);
+            const stats = getVehicleStats(selectedVehicleId);
+            guide.enabled = raceOptions.guide === 'on';
+            guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) });
+            ers.reset();
+            slipstream = false;
+            driftAmount = 0;
+            bodyPitch = bodyRoll = 0;
+            _roadUp.set(0, 1, 0);
             racers = raceOptions.mode === 'race' ? new AIRacers(trackLine, raceOptions.level) : null;
             rivalCars.forEach(car => { car.visible = !!racers; });
             if (ghostCar) ghostCar.visible = false;
@@ -2439,6 +2499,12 @@
             const behindLine = !hasLeftFinishLine || (nextSplit === 1 && playerLoc.s > trackLine.length * 0.9);
             playerProgress = (lapCount - 1) * trackLine.length + playerLoc.s - (behindLine && playerLoc.s > trackLine.length / 2 ? trackLine.length : 0);
 
+            guide.update(playerLoc.s, playerPhysics.speed * 60);
+            slipstream = !!racers && playerPhysics.speed > 1 && racers.cars.some(c => {
+                const gap = racers.gap(playerProgress, c.progress);
+                return gap > 6 && gap < 48 && Math.abs(c.lateral - playerLoc.lateral) < 4;
+            });
+
             if (racers && lightsOutHappened) {
                 const result = racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60 }, Number(raceOptions.laps) * trackLine.length);
                 if (result.playerSpeed !== null && playerPhysics.speed * 60 > result.playerSpeed) {
@@ -2483,15 +2549,24 @@
             const speed = Math.abs(playerPhysics.speed);
             const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
             _side.set(Math.cos(playerPhysics.rotation), 0, -Math.sin(playerPhysics.rotation));
-            const slip = Math.min(1, Math.abs(playerPhysics.velocity.dot(_side)) * 6);
+            const slip = Math.min(1, Math.abs(playerPhysics.velocity.dot(_side)) * 4);
             const throttle = !!(keys['w'] || keys['keyw'] || keys['arrowup']) && !raceFinished;
             const braking = !!(keys['s'] || keys['keys'] || keys['arrowdown']) && playerPhysics.speed > 1;
-            const sliding = !onGrass && speed > 0.6 && (slip > 0.55 || braking);
+            const sliding = !onGrass && speed > 0.6 && (slip > 0.6 || driftAmount > 0.35 || braking);
             const ground = player.position.y - PLAYER_HEIGHT_ABOVE_TRACK;
             tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: sliding, dust: onGrass && speed > 0.3 });
             const gearMax = playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
             engineAudio.update({ rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             if (hitStrength > 0.06) engineAudio.hit(hitStrength);
+            if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
+            brakeLight.material.opacity = keys['s'] || keys['keys'] || keys['arrowdown'] ? 0.95 : 0.25;
+            // 가장 가까운 상대 차의 엔진음
+            let near = null;
+            if (racers) for (const c of racers.cars) {
+                const d = Math.hypot(c.pose.x - player.position.x, c.pose.z - player.position.z);
+                if (!near || d < near.distance) near = { distance: d, speed: c.speed };
+            }
+            engineAudio.rival(near);
         }
 
         function onLapComplete(lapTime) {
@@ -2910,11 +2985,11 @@
                 });
             });
 
-            document.querySelectorAll('#raceOptions fieldset').forEach(set => {
+            document.querySelectorAll('.race-options fieldset').forEach(set => {
                 const name = set.dataset.option;
                 const sync = () => {
-                    document.querySelectorAll('#raceOptions fieldset').forEach(f => {
-                        f.classList.toggle('off', f.dataset.option !== 'mode' && raceOptions.mode !== 'race');
+                    document.querySelectorAll('.race-options fieldset').forEach(f => {
+                        f.classList.toggle('off', ['level', 'laps'].includes(f.dataset.option) && raceOptions.mode !== 'race');
                         f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(raceOptions[f.dataset.option] === b.dataset.value)));
                     });
                 };
@@ -3081,13 +3156,14 @@
             } else if (menuOpen || gameOver) return;
             else if (e.code === 'KeyR') runF1LightsSequence();
             else if (e.code === 'KeyC') cycleCamera();
+            else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast('Racing line ' + (guide.enabled ? 'on' : 'off')); }
             else if (e.code === 'KeyT') returnToTrack();
         });
         let padStartHeld = false;
         function readGamepad() {
             const pads = navigator.getGamepads ? navigator.getGamepads() : [];
             const pad = Array.from(pads).find(p => p && p.connected && p.mapping === 'standard');
-            if (!pad) return { accel: false, brake: false, shift: false, steer: 0 };
+            if (!pad) return { accel: false, brake: false, shift: false, ers: false, steer: 0 };
             const start = pad.buttons[9].pressed;
             if (start && !padStartHeld) openPause();
             padStartHeld = start;
@@ -3096,6 +3172,7 @@
                 accel: pad.buttons[7].value > 0.2,
                 brake: pad.buttons[6].value > 0.2,
                 shift: pad.buttons[0].pressed || pad.buttons[5].pressed,
+                ers: pad.buttons[2].pressed,
                 steer: Math.abs(x) < 0.12 ? 0 : x
             };
         }
@@ -3113,7 +3190,7 @@
         const CAMERA_BACK_AT_SPEED = 10; // 고속 시 후방 거리
         const CAMERA_HEIGHT_OFFSET = 3.5; // 차량 기준 카메라 높이
         const CAMERA_FOV_BASE = 65;     // 기본 FOV (저속)
-        const CAMERA_FOV_AT_SPEED = 72; // 고속 시 FOV (몰입감)
+        const CAMERA_FOV_AT_SPEED = 78; // 고속 시 FOV (몰입감)
         function getCameraSettings() {
             const c = CAMERA_BY_VEHICLE[selectedVehicleId];
             return c ? { backBase: c.backBase, backAtSpeed: c.backAtSpeed ?? c.backBase + 6, heightOffset: c.heightOffset } : { backBase: CAMERA_BACK_BASE, backAtSpeed: CAMERA_BACK_AT_SPEED, heightOffset: CAMERA_HEIGHT_OFFSET };
@@ -3166,8 +3243,11 @@
             _camDesiredLook.z += _camForward.z * la;
             _camDesiredLook.y = Math.max(_camDesiredLook.y, player.position.y + 0.8);
             cameraLookTarget.lerp(_camDesiredLook, 0.08);
+            // 고속에서 미세한 진동으로 속도감을 준다.
+            const buzz = Math.max(0, speedRatio - 0.6) * (ers.active ? 0.12 : 0.06);
+            cameraLookTarget.y += (Math.random() - 0.5) * buzz;
             camera.lookAt(cameraLookTarget);
-            const targetFov = CAMERA_FOV_BASE + speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE);
+            const targetFov = (ers.active ? 5 : 0) + CAMERA_FOV_BASE + speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE);
             const fovDelta = targetFov - camera.fov;
             if (Math.abs(fovDelta) > 1e-4) {
                 camera.fov += fovDelta * 0.08;
@@ -3193,8 +3273,28 @@
             camera.lookAt(cameraLookTarget);
         }
 
+        function steerResponse(target, keyboard, speed) {
+            if (!keyboard) return STEER_PAD;
+            const current = playerPhysics.steerInput;
+            if (target === 0 || target * current < 0) return STEER_RETURN;
+            const fast = Math.min(1, speed / 3);
+            return Math.min(0.4, (STEER_IN_LOW + (STEER_IN_HIGH - STEER_IN_LOW) * fast) * STEER_SENSITIVITY[raceOptions.steer]);
+        }
+        // 가속·제동·코너링에 따른 차체 쏠림 (보이는 모습만)
+        let bodyPitch = 0, bodyRoll = 0;
+        const _lean = new THREE.Quaternion(), _leanEuler = new THREE.Euler();
+        function updateBodyLean(speedChange) {
+            const pitch = Math.max(-0.018, Math.min(0.04, -speedChange * 1.3));
+            const roll = -playerPhysics.steerInput * Math.min(1, Math.abs(playerPhysics.speed) / 2) * 0.04;
+            bodyPitch += (pitch - bodyPitch) * 0.12;
+            bodyRoll += (roll - bodyRoll) * 0.12;
+            return _lean.setFromEuler(_leanEuler.set(bodyPitch, 0, bodyRoll));
+        }
         const _roadUp = new THREE.Vector3(0, 1, 0);
         const _yaw = new THREE.Quaternion();
+        let driftAmount = 0;        // 0~1, 브레이크와 조향을 함께 쓸 때 커진다
+        /** Corner 수치에 따른 회전력. 기본차(28)를 1로 두고 높을수록 잘 돈다. */
+        function corneringTurn(stats) { return 1 + (stats.cornering - 28) / 57 * 0.22; }
         let hitStrength = 0;
         const _slide = new THREE.Vector3();
         /** 정면으로 박으면 크게 감속하고, 스치면 벽을 따라 미끄러진다. */
@@ -3230,7 +3330,10 @@
             const now = simMs;
             const pad = readGamepad();
             // 완주 후에는 조작을 끊고 차를 세운다.
-            const keyAccel = !raceFinished && !!(keys['w'] || keys['keyw'] || keys['arrowup'] || pad.accel);
+            const accelHeld = !!(keys['w'] || keys['keyw'] || keys['arrowup'] || pad.accel);
+            // 재시작 전부터 누르고 있던 가속은 키를 떼거나 소등될 때까지 무시한다 (의도치 않은 실격 방지).
+            if (!accelHeld || lightsOutHappened) ignoreHeldAccel = false;
+            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld;
             const keyBrake = raceFinished ? playerPhysics.speed > 0 : !!(keys['s'] || keys['keys'] || keys['arrowdown'] || pad.brake);
             const keyLeft = !!(keys['a'] || keys['keya'] || keys['arrowleft']);
             const keyRight = !!(keys['d'] || keys['keyd'] || keys['arrowright'] || keys['numpad6'] || keys['controlright']);
@@ -3241,9 +3344,10 @@
             playerPhysics.maxSpeed = gearMax;
 
             // —— 스페이스: 업시프트 (속도 조건 충족 시에만, 변속 락 중이면 무시)
+            const autoGear = raceOptions.gear === 'auto';
             const spaceNow = !!(keys[' '] || keys['space'] || pad.shift);
-            const minSpeedForUpshift = gearMax * F1_UPshift_MIN_RPM;
-            if (spaceNow && !spacePressedLastFrame && isForward && playerPhysics.gear < F1_GEARS && now >= playerPhysics.shiftLockUntil && playerPhysics.speed >= minSpeedForUpshift) {
+            const minSpeedForUpshift = gearMax * (autoGear ? 0.8 : F1_UPshift_MIN_RPM);
+            if ((autoGear ? keyAccel : spaceNow && !spacePressedLastFrame) && isForward && playerPhysics.gear < F1_GEARS && now >= playerPhysics.shiftLockUntil && playerPhysics.speed >= minSpeedForUpshift) {
                 playerPhysics.gear++;
                 playerPhysics.shiftLockUntil = now + F1_SHIFT_DELAY_MS;
             }
@@ -3263,7 +3367,10 @@
             // —— 차량별 스펙 적용 (직선 최고속도, 가속력)
             const vStats = getVehicleStats(selectedVehicleId);
             const vehicleMaxSpeedInternal = vStats.topSpeedKmh / 100;
-            const maxSpeed = Math.min(effectiveGearMax, vehicleMaxSpeedInternal);
+            ers.step(SIM_STEP, { wanted: keyAccel && !onGrass && !!(keys['shift'] || keys['keye'] || pad.ers), braking: keyBrake && !raceFinished, speed: playerPhysics.speed });
+            const boostTop = 1 + (ers.active ? 0.06 : 0) + (slipstream ? 0.04 : 0);
+            const boostAccel = 1 + (ers.active ? 0.6 : 0) + (slipstream ? 0.25 : 0);
+            const maxSpeed = Math.min(effectiveGearMax, vehicleMaxSpeedInternal * boostTop);
 
             // —— F1 현실형 가속/감속: 점진 가속, ↑ 뗐으면 자연 감속, ↓ 급격 감속
             const currentSpeed = playerPhysics.speed;
@@ -3271,16 +3378,21 @@
                 if (playerPhysics.speed >= 0) {
                     playerPhysics.gear = Math.max(1, playerPhysics.gear);
                     const speedRatio = Math.max(0, 1 - currentSpeed / Math.max(0.01, maxSpeed));
-                    const acceleration = F1_REAL_ACCEL_BASE * vStats.accelMultiplier * Math.pow(speedRatio, F1_REAL_ACCEL_TAPER);
+                    const acceleration = F1_REAL_ACCEL_BASE * boostAccel * vStats.accelMultiplier * Math.pow(speedRatio, F1_REAL_ACCEL_TAPER);
                     const stallRatio = (Math.abs(playerPhysics.speed) < F1_STALL_SPEED) ? F1_STALL_ACCEL_RATIO : 1;
-                    playerPhysics.speed = Math.min(playerPhysics.speed + acceleration * stallRatio, maxSpeed);
+                    // 부스트가 끝나 한계를 넘긴 속도는 뚝 끊지 않고 서서히 줄인다.
+                    playerPhysics.speed = currentSpeed > maxSpeed
+                        ? Math.max(maxSpeed, currentSpeed - 0.004)
+                        : Math.min(currentSpeed + acceleration * stallRatio, maxSpeed);
                 } else {
                     playerPhysics.speed = Math.min(playerPhysics.speed + F1_REAL_BRAKE_FORCE * 0.5, 0);
                 }
             } else if (keyBrake) {
                 if (playerPhysics.speed > 0) {
                     // 전진 중 브레이크: 고속일수록 제동력 비슷하게, 점진적으로 멈춤
-                    const brakeDecel = F1_REAL_BRAKE_FORCE * (0.85 + 0.15 * Math.min(1, playerPhysics.speed / vehicleMaxSpeedInternal));
+                    // 다운포스 때문에 고속일수록 강하게 듣는다.
+                    const brakeRatio = Math.min(1, playerPhysics.speed / 3);
+                    const brakeDecel = F1_REAL_BRAKE_FORCE * (0.85 + 0.55 * brakeRatio * brakeRatio);
                     playerPhysics.speed = Math.max(0, playerPhysics.speed - brakeDecel);
                 } else {
                     // 후진: ↓ 누르면 서서히 후진
@@ -3305,14 +3417,17 @@
             const reverseSteer = playerPhysics.speed < 0 ? -1 : 1;
             const keySteer = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
             const rawSteer = keySteer !== 0 ? keySteer : pad.steer;
-            playerPhysics.steerInput += (rawSteer - playerPhysics.steerInput) * F1_STEER_SMOOTH;
+            playerPhysics.steerInput += (rawSteer - playerPhysics.steerInput) * steerResponse(rawSteer, keySteer !== 0 || pad.steer === 0, absSpeed);
             if (Math.abs(playerPhysics.steerInput) < 0.005) playerPhysics.steerInput = 0;
 
             const globalSpeedRatio = Math.min(1, absSpeed / Math.max(0.01, vehicleMaxSpeedInternal));
             // 실제 F1: 고속일수록 핸들 무거움(조향 감소), 저속(커브 감속 후)일수록 잘 꺾임
             const steerBySpeed = F1_SPEED_STEER_LOW - globalSpeedRatio * (F1_SPEED_STEER_LOW - F1_SPEED_STEER_HIGH);
             const turn = F1_TURN_BASE * Math.max(F1_SPEED_STEER_HIGH, steerBySpeed);
-            playerPhysics.rotation -= turn * steerSpeedRatio * reverseSteer * playerPhysics.steerInput;
+            const wantsDrift = keyBrake && !onGrass && playerPhysics.speed > 1 && Math.abs(playerPhysics.steerInput) > 0.4;
+            driftAmount += ((wantsDrift ? 1 : 0) - driftAmount) * (wantsDrift ? 0.12 : 0.05);
+            const vehicleTurn = corneringTurn(vStats) * (1 + 0.35 * driftAmount);
+            playerPhysics.rotation -= turn * vehicleTurn * steerSpeedRatio * reverseSteer * playerPhysics.steerInput;
 
             playerPhysics.steeringAngle = Math.abs(playerPhysics.steerInput) * F1_REAL_MAX_STEER_DEG;
 
@@ -3339,6 +3454,7 @@
             _playerTargetVel.copy(_playerDirection).multiplyScalar(playerPhysics.speed);
             let grip = Math.min(0.7, F1_GRIP_BASE + F1_DOWNFORCE * absSpeed);
             if (onGrass) grip *= F1_GRASS_GRIP_RATIO;
+            grip *= 1 - 0.78 * driftAmount;
             playerPhysics.velocity.lerp(_playerTargetVel, grip);
 
             _playerNewPos.copy(player.position).add(playerPhysics.velocity);
@@ -3365,7 +3481,7 @@
                 if (surfaceHit.normal.y > 0.7) _roadUp.lerp(surfaceHit.normal, 0.15).normalize();
             }
             // 노면 경사에 맞춰 차체를 기울인다 (보이는 모습만, 물리에는 영향 없음)
-            player.quaternion.setFromUnitVectors(_axisY, _roadUp).multiply(_yaw.setFromAxisAngle(_axisY, playerPhysics.rotation));
+            player.quaternion.setFromUnitVectors(_axisY, _roadUp).multiply(_yaw.setFromAxisAngle(_axisY, playerPhysics.rotation)).multiply(updateBodyLean(playerPhysics.speed - currentSpeed));
             // 출발(움직이기 시작)할 때부터 시간 시작
             if (gameStarted && raceStartTime === null && Math.abs(playerPhysics.speed) >= DEPART_SPEED_THRESHOLD) {
                 raceStartTime = simMs;
@@ -3468,13 +3584,25 @@
             }
             const posStr = racers ? playerPosition + ' / ' + standings.length : '1';
             document.getElementById('positionWrap').style.visibility = racers ? 'visible' : 'hidden';
-            let gapStr = '';
+            let gapStr = '', delta = null;
             if (racers && !raceFinished && standings.length) {
                 const other = standings[playerPosition === 1 ? 1 : playerPosition - 2];
                 const seconds = Math.abs(other.progress - playerProgress) / Math.max(40, playerPhysics.speed * 60);
                 gapStr = other.name + (playerPosition === 1 ? ' -' : ' +') + seconds.toFixed(1) + 's';
-            } else if (!racers && ghost.best) gapStr = 'Ghost ' + formatTime(ghost.best.lapTime);
-            if (gapStr !== _hudLastGap) { document.getElementById('raceGap').textContent = gapStr; _hudLastGap = gapStr; }
+            } else if (!racers && ghost.best) {
+                delta = hasLeftFinishLine ? ghost.deltaAt(playerLoc.s, survivalTime - lapStartSessionTime) : null;
+                gapStr = delta === null ? 'Ghost ' + formatTime(ghost.best.lapTime) : (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2) + 's vs best';
+            }
+            if (gapStr !== _hudLastGap) {
+                const gapEl = document.getElementById('raceGap');
+                gapEl.textContent = gapStr;
+                gapEl.className = delta === null ? '' : delta < 0 ? 'ahead' : 'behind';
+                _hudLastGap = gapStr;
+            }
+            const ersBar = document.getElementById('ersBar');
+            ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';
+            ersBar.classList.toggle('active', ers.active);
+            document.getElementById('slipstream').classList.toggle('on', slipstream);
             if (_hudPosition && _hudLastPosition !== posStr) { _hudPosition.textContent = posStr; _hudLastPosition = posStr; }
 
             const gearStr = playerPhysics.gear === 0 ? 'R' : String(playerPhysics.gear);
@@ -3519,6 +3647,7 @@
             if (!gameOver && gameStarted && !paused) {
                 runSimulation(dt);
                 tyreEffects.render(dt);
+                resolution.frame(dt);
                 updateHUD();
                 // 그림자는 플레이어 주변만 선명하게 만든다.
                 directionalLight.target.position.copy(player.position).round();
@@ -3551,7 +3680,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = {
-                keys, playerPhysics, player, trackLine, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, playerPhysics, player, trackLine, ers, guide, resolution, get slipstream() { return slipstream; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

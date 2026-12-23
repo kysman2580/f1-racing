@@ -14,7 +14,7 @@ export class TyreEffects {
         grad.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = grad;
         g.fillRect(0, 0, 64, 64);
-        const map = new THREE.CanvasTexture(canvas);
+        const map = this.map = new THREE.CanvasTexture(canvas);
         this.puffs = Array.from({ length: SMOKE }, () => {
             const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
             sprite.visible = false;
@@ -22,6 +22,13 @@ export class TyreEffects {
             return { sprite, life: 0 };
         });
         this.nextPuff = 0;
+        this.sparkles = Array.from({ length: 40 }, () => {
+            const sprite = this.createGlow(0xffb040, 0.45);
+            sprite.visible = false;
+            scene.add(sprite);
+            return { sprite, life: 0, v: new THREE.Vector3() };
+        });
+        this.nextSpark = 0;
 
         this.marks = new THREE.BufferGeometry();
         this.positions = new THREE.BufferAttribute(new Float32Array(MARKS * 4 * 3), 3);
@@ -37,6 +44,23 @@ export class TyreEffects {
         scene.add(mesh);
         this.nextMark = 0;
         this.last = null;
+    }
+
+    createGlow(color, size) {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+        sprite.scale.setScalar(size);
+        return sprite;
+    }
+
+    sparks(x, y, z) {
+        for (let i = 0; i < 4; i++) {
+            const p = this.sparkles[this.nextSpark];
+            this.nextSpark = (this.nextSpark + 1) % this.sparkles.length;
+            p.life = 1;
+            p.sprite.visible = true;
+            p.sprite.position.set(x, y, z);
+            p.v.set((Math.random() - 0.5) * 24, 3 + Math.random() * 9, (Math.random() - 0.5) * 24);
+        }
     }
 
     /** groundY: 노면 높이, rotation: 차 방향 */
@@ -68,6 +92,13 @@ export class TyreEffects {
     }
 
     render(dt) {
+        for (const p of this.sparkles) {
+            if (p.life <= 0) continue;
+            p.life -= dt * 2.2;
+            p.v.y -= 25 * dt;
+            p.sprite.position.addScaledVector(p.v, dt);
+            p.sprite.visible = p.life > 0;
+        }
         for (const p of this.puffs) {
             if (p.life <= 0) continue;
             p.life -= dt * 1.4;
@@ -79,6 +110,7 @@ export class TyreEffects {
     }
 
     clear() {
+        for (const p of this.sparkles) { p.life = 0; p.sprite.visible = false; }
         for (const p of this.puffs) { p.life = 0; p.sprite.visible = false; }
         this.positions.array.fill(0);
         this.positions.needsUpdate = true;
