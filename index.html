@@ -2044,36 +2044,26 @@
             ];
         }
 
-        // 유료 차량 (결제 후 언락 코드로 해제 가능). id → PayPal 결제 링크, 가격 표시용
-        const PAID_VEHICLE_CHECKOUT = {
-            redBlack: 'https://www.paypal.com/ncp/payment/UFRENRQCAD6XS',
-            white: 'https://www.paypal.com/ncp/payment/V72NFBFMURNBE',
-            green: 'https://www.paypal.com/ncp/payment/BD8AMM2FCJQDS'
-        };
+        // 유료 차량 가격. 실제 결제 금액은 API 서버(racing-api)에서 정한다
         const PAID_VEHICLE_PRICE = { redBlack: '$29.99', white: '$29.99', green: '$29.99' };
         const STORAGE_UNLOCKED_PAID = 'seoulDrift_unlockedPaid';
-        function isPaidVehicle(vehicleId) { return PAID_VEHICLE_CHECKOUT[vehicleId] != null; }
-        function goToPayPalCheckout(vehicleId, fallbackUrl) {
-            var apiBase = RACING_API_BASE || '';
-            var url = (apiBase ? apiBase + '/' : '/') + 'api/create-checkout';
-            fetch(url, {
+        function isPaidVehicle(vehicleId) { return PAID_VEHICLE_PRICE[vehicleId] != null; }
+        /** 주문이 서버에 기록된 결제창으로만 보낸다. 기록 없이 결제되면 차량을 열어줄 수 없기 때문이다. */
+        function goToPayPalCheckout(vehicleId) {
+            const btn = document.getElementById('vehicleStartBtn');
+            btn.disabled = true;
+            btn.textContent = 'Opening PayPal…';
+            fetch(RACING_API_BASE + '/api/create-checkout', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ product_id: vehicleId })
-            })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data && data.ok && data.approval_url) {
-                        window.location.href = data.approval_url;
-                    } else {
-                        if (fallbackUrl) window.location.href = fallbackUrl;
-                        else alert(data && data.error ? data.error : 'Could not open checkout page.');
-                    }
-                })
-                .catch(function() {
-                    if (fallbackUrl) window.location.href = fallbackUrl;
-                    else alert('Checkout request failed. Please check your network.');
-                });
+            }).then(r => r.json()).then(data => {
+                if (!data.ok || !data.approval_url) throw new Error(data.error);
+                window.location.href = data.approval_url;
+            }).catch(err => {
+                alert((err && err.message) || 'Could not open the checkout. You have not been charged.');
+                updateGarage();
+            });
         }
         function getUnlockedPaidVehicles() {
             try {
@@ -2278,10 +2268,9 @@
             if (paymentReturn === 'success' || paymentReturn === 'return') {
                 var vehicleName = (paidVehicleId && isPaidVehicle(paidVehicleId)) ? getVehicleDisplayName(paidVehicleId) : null;
                 if (banner) {
-                    banner.innerHTML = 'Payment complete. ' +
-                        (vehicleName ? 'Your purchase of <strong>' + vehicleName + '</strong> is confirmed. ' : '') +
-                        'An activation link has been sent to your email. Click it to unlock the vehicle in this browser. ' +
-                        '(The link is <strong>one-time use</strong>; do not share it.)';
+                    banner.textContent = params.get('error')
+                        ? 'The payment was not completed. If PayPal shows a charge, contact us through Feedback.'
+                        : 'Payment complete.' + (vehicleName ? ' ' + vehicleName + ' is unlocked in this browser.' : '') + ' To unlock it in another browser, use “Already purchased?” with your PayPal email.';
                     banner.classList.add('show');
                 }
                 if (paidVehicleId && isPaidVehicle(paidVehicleId)) {
@@ -2837,6 +2826,10 @@
             if (modal) modal.addEventListener('click', function(e) { if (e.target === modal) closeHelp(); });
         })();
 
+        // 닉네임을 처음 등록할 때 받은 토큰. 있어야 같은 닉네임의 기록을 갱신할 수 있다.
+        const ownerKey = () => 'f1_owner_' + playerNickname;
+        const ownerToken = () => { try { return localStorage.getItem(ownerKey()); } catch (e) { return null; } };
+
         // 레이스 종료 + 기록 갱신 선택
         (function initEndRaceModal() {
             var raceEndBtn = document.getElementById('raceEndBtn');
@@ -2895,11 +2888,14 @@
                             sector1_ms: Math.round(bestS1 * 1000),
                             sector2_ms: Math.round(bestS2 * 1000),
                             sector3_ms: Math.round(bestS3 * 1000),
-                            vehicle_id: selectedVehicleId || null
+                            vehicle_id: selectedVehicleId || null,
+                            owner_token: ownerToken() || undefined
                         })
                     });
                     var data = await r.json().catch(function () { return {}; });
                     if (r.ok && data.ok) {
+                        if (data.owner_token) try { localStorage.setItem(ownerKey(), data.owner_token); } catch (e) {}
+                        boardLoaded = false;
                         alert('Record submitted.');
                         exitToGarage();
                     } else {
@@ -3044,7 +3040,7 @@
 
             document.getElementById('vehicleStartBtn').addEventListener('click', () => {
                 if (isPaidVehicle(selectedVehicleId) && !isUnlockedPaid(selectedVehicleId)) {
-                    goToPayPalCheckout(selectedVehicleId, PAID_VEHICLE_CHECKOUT[selectedVehicleId]);
+                    goToPayPalCheckout(selectedVehicleId);
                     return;
                 }
                 const btn = document.getElementById('vehicleStartBtn');
