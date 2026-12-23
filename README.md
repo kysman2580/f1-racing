@@ -9,7 +9,6 @@ python -m http.server 5401
 브라우저에서 http://localhost:5401 을 엽니다. (index.html을 더블클릭으로 열면 3D 모델을 불러오지 못합니다.)
 
 ## 복구되지 않은 것
-- `og-image.png`: 배포 사이트에도 없는 파일
 - `recorded-path.js`: AI 경로 파일. 이제 `js/track-path.js`가 대신하므로 필요 없음
 - 기록·피드백 API 서버(`racing-api.kysman2580.workers.dev`): 별도 Cloudflare Worker라 이 폴더에 없음. Cloudflare 대시보드 > Workers에서 코드를 확인할 수 있습니다.
 
@@ -17,6 +16,7 @@ python -m http.server 5401
 - `index.html`: 화면, 차량 물리, 랩 판정, 레이스 진행
 - `js/track-path.js`: 서킷 도로 메시에서 계산한 레이싱 라인 (AI, 미니맵, 순위 계산에 사용)
 - `js/track-line.js`, `js/ai-racers.js`: 경로 계산과 AI 상대 (난이도 수치는 `ai-racers.js`의 `LEVELS`)
+- `css/ui.css`, `js/menu-scene.js`: 메뉴와 주행 화면 디자인, 첫 화면 배경과 차량 쇼룸 카메라
 - `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
 - `js/collision-grid.js`: 바닥·벽 충돌 검사
 - `js/ghost.js`, `js/minimap.js`, `js/effects.js`, `js/engine-audio.js`: 고스트, 미니맵, 연기·스키드 마크, 엔진음

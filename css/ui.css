@@ -1,0 +1,168 @@
+/* 메뉴와 주행 화면 디자인. index.html의 기본 스타일 뒤에 불러와 덮어쓴다. */
+:root {
+    --ink: #0b0d11;
+    --panel: rgba(13, 15, 20, 0.84);
+    --line: rgba(255, 255, 255, 0.14);
+    --text: #f4f5f7;
+    --muted: #a9b0bb;
+    --accent: #ff3a2f;
+    --edge: clamp(20px, 3vw, 48px);
+}
+body, button, input, textarea, select { font-family: 'Titillium Web', 'Segoe UI', 'Malgun Gothic', sans-serif; }
+button { font-weight: 600; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ----- 로딩 ----- */
+#loading { background: var(--ink); align-items: flex-start; justify-content: flex-end; padding: var(--edge); }
+#loading .wordmark { font-size: clamp(48px, 9vw, 120px); }
+#loading .loading-spinner { display: none; }
+.load-track { width: 100%; height: 4px; background: rgba(255, 255, 255, 0.12); margin: 24px 0 12px; }
+#loadBar { height: 100%; width: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
+#loadingText { font-size: 15px; font-weight: 400; color: var(--muted); text-shadow: none; }
+
+.wordmark { font-weight: 900; font-style: italic; line-height: 0.95; letter-spacing: -0.02em; color: var(--text); }
+.wordmark span { color: var(--accent); }
+
+/* ----- 공통 창 ----- */
+.modal-overlay { background: rgba(6, 7, 10, 0.66); backdrop-filter: blur(6px); }
+.modal-box, #gameHelpModal .modal-box, #recordsModal .modal-box, #pauseModal .modal-box, #resultModal .modal-box, #endRaceModal .modal-box {
+    background: #12151b; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.modal-title { font-size: 26px; font-weight: 700; }
+.modal-desc, #gameHelpModal .help-section p { font-weight: 400; font-size: 15px; line-height: 1.55; color: #d5d9df; }
+#gameHelpModal .help-section h3 { font-size: 16px; font-weight: 700; }
+#gameHelpModal .modal-box { width: min(95vw, 620px); }
+.btn-primary, .menu-actions button.main, #endRaceModal .btn-submit-record { background: var(--accent); border-color: var(--accent); color: #fff; border-radius: 4px; font-weight: 700; }
+.btn-primary:hover, .menu-actions button.main:hover { background: #ff5a4f; }
+.menu-actions button, .race-options button { border-radius: 4px; }
+.race-options button[aria-pressed="true"], #recordsModal .records-tabs button.active { background: #fff; border-color: #fff; color: #0b0d11; }
+.result-table tr.me td, #recordsModal .record-row.me { background: rgba(255, 58, 47, 0.18); color: #fff; }
+#recordsModal .record-row.me .record-nickname, #recordsModal .record-row.me .record-vehicle { color: #fff; }
+#endRaceModal .end-race-times .row span:last-child { color: #fff; }
+
+/* ----- 첫 화면 ----- */
+#nicknameScreen {
+    background: linear-gradient(90deg, rgba(8, 9, 12, 0.9) 0%, rgba(8, 9, 12, 0.62) 38%, rgba(8, 9, 12, 0) 68%), linear-gradient(0deg, rgba(8, 9, 12, 0.8), rgba(8, 9, 12, 0) 24%);
+    backdrop-filter: none; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto; gap: 16px 32px; padding: var(--edge); align-items: stretch; color: var(--text);
+}
+.start-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.start-head .wordmark { font-size: 26px; }
+.start-head nav { display: flex; gap: 6px; }
+.start-head nav button, .start-head nav a {
+    position: static; min-width: 0; height: auto; padding: 9px 14px; border: 1px solid transparent; border-radius: 4px; background: rgba(8, 9, 12, 0.5);
+    color: var(--text); font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; line-height: 1.3;
+}
+.start-head nav button:hover, .start-head nav a:hover { background: rgba(255, 255, 255, 0.16); color: #fff; border-color: transparent; }
+.start-main { align-self: center; max-width: 520px; }
+.start-main h2 { font-size: clamp(46px, 6.4vw, 92px); font-weight: 900; font-style: italic; line-height: 0.95; letter-spacing: -0.02em; }
+.start-main p { margin: 18px 0 26px; font-size: 18px; line-height: 1.5; color: #dfe2e7; max-width: 44ch; }
+.start-form { display: flex; gap: 8px; max-width: 460px; }
+#nicknameScreen .modal-input { flex: 1; min-width: 0; margin: 0; padding: 15px 16px; font-size: 18px; font-weight: 600; color: #fff; background: rgba(8, 9, 12, 0.7); border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; }
+#nicknameScreen .modal-input::placeholder { color: #b3b9c3; }
+#nicknameScreen .modal-input:focus { border-color: #fff; background: rgba(8, 9, 12, 0.85); box-shadow: none; outline: none; }
+#nicknameScreen .btn-primary { width: auto; margin: 0; padding: 0 28px; font-size: 18px; white-space: nowrap; }
+#nicknameScreen .modal-error { min-height: 24px; margin: 8px 0 0; text-align: left; color: #ff9d95; font-size: 15px; font-weight: 600; }
+#startBest { font-size: 15px; color: var(--muted); }
+#startBest b { color: #fff; }
+.start-board { align-self: end; width: 330px; background: var(--panel); padding: 16px 18px; border-radius: 6px; }
+.start-board h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.start-board ol { list-style: none; }
+.start-board li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.start-board li span:first-child { color: var(--muted); }
+.start-board .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.start-board .who small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.start-board p { color: var(--muted); font-size: 14px; }
+.start-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: #c3c8d0; }
+.start-foot a { color: inherit; }
+.start-foot .map-credit { margin-left: auto; }
+
+/* ----- 차량 선택 (쇼룸) ----- */
+#gameLoadOverlay { display: none !important; }
+#vehicleSelectScreen {
+    background: linear-gradient(0deg, rgba(8, 9, 12, 0.86), rgba(8, 9, 12, 0) 42%); backdrop-filter: none; color: var(--text);
+    display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) 340px; gap: 16px 24px; padding: var(--edge); align-items: stretch;
+}
+#vehicleSelectScreen.hidden, #nicknameScreen.hidden { display: none; }
+#showroomDrag { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+#showroomDrag:active { cursor: grabbing; }
+#vehicleSelectScreen > :not(#showroomDrag) { position: relative; }
+.garage-info { pointer-events: none; max-width: 420px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); }
+.garage-info h2 { font-size: clamp(36px, 4.6vw, 64px); font-weight: 900; font-style: italic; line-height: 1; }
+.garage-info p { font-size: 17px; margin: 6px 0 16px; }
+.stat { display: grid; grid-template-columns: 96px 1fr 84px; gap: 12px; align-items: center; font-size: 15px; font-weight: 600; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.stat i { height: 6px; background: rgba(8, 9, 12, 0.5); display: block; }
+.stat i b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 0.35s; }
+.garage-side { grid-column: 2; grid-row: 1 / 4; align-self: end; background: var(--panel); border-radius: 6px; padding: 20px; max-height: 100%; overflow-y: auto; }
+.garage-side .race-options { display: grid; gap: 10px; margin: 0 0 18px; }
+.garage-side .race-options fieldset { display: flex; gap: 4px; }
+.garage-side .race-options fieldset.off { display: none; }
+.garage-side .race-options legend { float: left; width: 84px; flex: none; font-size: 14px; color: var(--muted); margin: 0; padding: 0; }
+.garage-side .race-options button { flex: 1; padding: 9px 2px; font-size: 14px; }
+.garage-side .btn-primary { width: 100%; margin: 0; padding: 15px; font-size: 19px; }
+.vehicle-select-notice { font-size: 13px; line-height: 1.4; color: var(--muted); text-align: left; margin: 10px 0 0; }
+.garage-side .unlock-link-request { margin-top: 8px; padding-top: 0; border: 0; }
+#vehicleList { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; overflow: visible; padding: 0; }
+.vehicle-card, .vehicle-card.selected { all: unset; box-sizing: border-box; cursor: pointer; background: var(--panel); border-bottom: 3px solid transparent; padding: 10px 12px; border-radius: 4px; display: grid; gap: 4px; color: var(--text); }
+.vehicle-card:hover, .vehicle-card.selected:hover, .vehicle-card.paid-locked:hover { background: rgba(38, 42, 52, 0.94); box-shadow: none; border-color: transparent; }
+.vehicle-card.selected, .vehicle-card.selected:hover { border-bottom-color: var(--accent); background: rgba(38, 42, 52, 0.94); }
+.vehicle-card:focus-visible { outline: 2px solid #fff; }
+.vehicle-card .vehicle-img-wrap { height: clamp(44px, 9vh, 78px); width: 100%; margin: 0; background: none; border: 0; }
+.vehicle-card .vehicle-img { width: 100%; height: 100%; object-fit: contain; }
+.vehicle-card .name { font-size: 15px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vehicle-card .vehicle-price { font-size: 14px; font-weight: 400; color: var(--muted); margin: 0; }
+#garageBackBtn { justify-self: start; pointer-events: auto; background: rgba(8, 9, 12, 0.6); color: #fff; border: 0; border-radius: 4px; padding: 9px 14px; font-size: 15px; cursor: pointer; margin-bottom: 14px; }
+#garageBackBtn:hover { background: rgba(255, 255, 255, 0.2); }
+#paymentSuccessBanner { grid-column: 1; }
+
+/* ----- 주행 화면 ----- */
+.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint { visibility: hidden; }
+body.racing .race-info-panel, body.racing #hud, body.racing #minimapWrap, body.racing #tower, body.racing #raceEndBtnWrap, body.racing #keyHint { visibility: visible; }
+.race-info-panel, #hud, #tower { background: var(--panel); border: 0; border-radius: 6px; box-shadow: none; backdrop-filter: none; font-family: inherit; font-variant-numeric: tabular-nums; }
+.race-info-panel::before, .f1-dashboard::before { display: none; }
+.race-info-panel .race-info-row { border-color: rgba(255, 255, 255, 0.09); padding: 5px 0; }
+.race-info-panel .race-info-label { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.race-info-panel .race-info-value { font-family: inherit; font-size: 18px; color: #fff; text-shadow: none; }
+.sector-val.sector-purple { color: #c79bff !important; }
+.sector-val.sector-green { color: #5fe39a !important; }
+.sector-val.sector-yellow { color: #ffd54f !important; }
+.sector-dashboard .sector-title { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.sector-dashboard .sector-subtitle { display: none; }
+#tower { position: fixed; left: 20px; top: 204px; z-index: 100; list-style: none; width: 178px; padding: 6px 0; font-size: 15px; font-weight: 600; color: #fff; }
+#tower:empty { display: none; }
+#tower li { display: grid; grid-template-columns: 18px 4px 1fr auto; gap: 8px; align-items: center; padding: 3px 12px; }
+#tower li.me { background: #fff; color: #0b0d11; }
+#tower i { height: 15px; display: block; }
+#tower .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tower .g { font-weight: 400; font-size: 14px; }
+#hud.f1-dashboard { left: auto; right: 20px; bottom: 20px; width: 290px; padding: 14px 18px; }
+.f1-dashboard-header { display: none; }
+.f1-gear-box, .f1-gear-box.reverse { background: none; border: 0; box-shadow: none; width: auto; height: auto; }
+.f1-gear-display, .f1-gear-display.reverse { font-family: inherit; font-size: 46px; font-weight: 900; font-style: italic; color: var(--accent); text-shadow: none; line-height: 1; }
+.f1-speed-value { font-family: inherit; font-size: 50px; font-weight: 900; font-style: italic; text-shadow: none; line-height: 1; }
+.f1-speed-unit { font-family: inherit; font-size: 15px; color: var(--muted); }
+#ersLabel { font-size: 13px; color: var(--muted); }
+#ersBar { background: #fff; }
+.f1-dashboard-footer { font-size: 15px; }
+.f1-dashboard-footer span { font-size: 15px; }
+#minimapWrap { right: auto; left: 20px; bottom: 20px; background: none; display: block; padding: 0; }
+#raceEndBtnWrap { display: block; right: 20px; top: 178px; bottom: auto; }
+#raceEndBtn { border: 0; border-radius: 4px; background: var(--panel); font-size: 14px; padding: 8px 14px; }
+#raceEndBtn:hover { background: #fff; color: #0b0d11; }
+#keyHint { display: block; font-size: 14px; font-weight: 600; transition: opacity 0.6s; background: var(--panel); padding: 7px 14px; border-radius: 4px; text-shadow: none; }
+#keyHint.done { opacity: 0; }
+#raceToast { font-family: inherit; font-size: 24px; font-style: italic; border-radius: 4px; background: var(--panel); }
+@media (max-width: 1100px) {
+    #vehicleSelectScreen { grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; }
+    .start-board { width: 270px; }
+    .vehicle-card { padding: 8px; }
+}
+@media (max-height: 660px) {
+    .start-main p { margin: 10px 0 16px; font-size: 16px; }
+    .garage-side { padding: 14px; }
+    .garage-side .race-options { gap: 8px; margin-bottom: 12px; }
+    .garage-side .race-options button { padding: 6px 2px; }
+    .garage-info h2 { font-size: 32px; }
+    .garage-info p { margin: 2px 0 6px; }
+    .stat { padding: 1px 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
