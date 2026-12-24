@@ -90,6 +90,7 @@ button { font-weight: 600; }
 .garage-info h2 { font-size: clamp(36px, 4.6vw, 64px); font-weight: 900; font-style: italic; line-height: 1; }
 .garage-info p { font-size: 17px; margin: 6px 0 16px; }
 html[lang="ko"] body { word-break: keep-all; }
+html[lang="ko"] body:not(.touch) .start-main h2 { font-size: clamp(40px, 5vw, 66px); line-height: 1.15; white-space: nowrap; }
 #garageTrait { font-size: 15px; margin: 12px 0 0; max-width: 420px; }
 #garageTrait b { color: #0b0d11; background: #fff; padding: 2px 8px; margin-right: 6px; border-radius: 3px; }
 #garageTrait:empty { display: none; }
