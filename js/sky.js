@@ -23,6 +23,7 @@ export function createSky(scene, renderer, lite, ready) {
             return mesh;
         };
         const sky = dome(800, new THREE.Color(1.1, 1.17, 1.13)); // 보랏빛을 살짝 덜어 낸다
+        sky.name = 'clear sky';
         sky.renderOrder = -2;
         sky.onBeforeRender = (r, s, camera) => sky.matrixWorld.setPosition(camera.matrixWorld.elements[12], camera.matrixWorld.elements[13], camera.matrixWorld.elements[14]);
         scene.add(sky);

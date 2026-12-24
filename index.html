@@ -2749,7 +2749,7 @@
             playerPhysics.steerInput = steerSpeed = 0;
             setWeather(...chosenWeather());
             cockpit.setVehicle(selectedVehicleId);
-            if (CAMERA_MODES[cameraMode] === 'Cockpit') cockpit.prepare();
+            if (!IS_TOUCH || CAMERA_MODES[cameraMode] === 'Cockpit') cockpit.prepare(); // 휴대폰은 1인칭을 켤 때만 받는다
             passing.clear();
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid, longRace() ? pitLane : null) : null;
             tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
