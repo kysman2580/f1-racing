@@ -88,7 +88,41 @@ const SURFACES = {
         lookHeight = fine.r;
         diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.15)) * (1.12 - smoothstep(0.5, 0.95, wide.g) * 0.4 - (1.0 - fine.b) * 0.12);
         lookRough = 0.62;`,
+    // 건물 벽: 콘크리트 결, 처마 밑으로 흘러내린 빗물 자국, 군데군데 때
+    wall: `
+        WALL_PLACE
+        vec3 fine = texture2D(uDetail, at * 0.6).rgb;
+        vec3 mid = texture2D(uDetail, at * 0.083 + 0.31).rgb;
+        float run = texture2D(uDetail, vec2(at.x * 0.45, at.y * 0.018)).g * 0.6 + texture2D(uDetail, vec2(at.x * 0.13, at.y * 0.009) + 0.5).g * 0.4;
+        diffuseColor.rgb *= 0.97 + (fine.r - 0.5) * 0.24 + (mid.b - 0.5) * 0.16 + (mid.g - 0.5) * 0.3;
+        diffuseColor.rgb *= 1.0 - upright * smoothstep(0.5, 0.78, run) * vec3(0.3, 0.33, 0.37);
+        lookRough = 0.86 - (mid.g - 0.5) * 0.2;`,
+    // 창문이 있는 벽: 어두운 유리에는 하늘이 비친다
+    glass: `
+        WALL_PLACE
+        vec3 fine = texture2D(uDetail, at * 0.6).rgb;
+        float light = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+        lookGlass = max(1.0 - smoothstep(0.45, 0.85, diffuseColor.a), upright * (1.0 - smoothstep(0.006, 0.016, light)));
+        diffuseColor.rgb *= 0.9 + (fine.r - 0.5) * 0.2;
+        // 유리마다 조금씩 다른 각도로 끼워진 듯 밝기가 다르다
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.2, 0.22) * (0.5 + 1.0 * texture2D(uDetail, at * 0.021).g), lookGlass);
+        diffuseColor.a = mix(diffuseColor.a, max(diffuseColor.a, 0.88), lookGlass);
+        lookRough = mix(0.75, 0.07, lookGlass);`,
+    // 가드레일: 세월에 흐려진 아연 도금과 스친 자국
+    rail: `
+        WALL_PLACE
+        vec3 fine = texture2D(uDetail, vec2(at.x * 0.09, at.y * 0.9)).rgb;
+        vec3 wide = texture2D(uDetail, vec2(at.x * 0.017, at.y * 0.05)).rgb;
+        float scuff = smoothstep(0.6, 0.85, fine.b) * smoothstep(0.4, 0.62, wide.g);
+        diffuseColor.rgb *= 0.95 + (fine.r - 0.5) * 0.22 + (wide.g - 0.5) * 0.5;
+        diffuseColor.rgb *= 1.0 - scuff * 0.42;
+        lookRough = 0.4 + (wide.g - 0.5) * 0.35 + scuff * 0.3;`,
 };
+/** 벽면을 따라가는 좌표(at)와 서 있는 면인지(upright) */
+const WALL_PLACE = `vec3 plane = normalize(vPlane);
+        float upright = 1.0 - smoothstep(0.4, 0.7, abs(plane.y));
+        vec2 at = abs(plane.y) > 0.7 ? vLook.xz : vec2(dot(vLook.xz, normalize(vec2(-plane.z, plane.x) + 0.0001)), vLook.y);`;
+for (const kind of ['wall', 'glass', 'rail']) SURFACES[kind] = SURFACES[kind].replace('WALL_PLACE', WALL_PLACE);
 
 /** 젖은 노면: 어두워지고, 비스듬히 볼수록 흐린 하늘과 길가의 나무가 비친다. 군데군데 물이 고인다. */
 const WET_COLOUR = `
@@ -130,7 +164,10 @@ function surfaceOf(name) {
     if (/rmbl/.test(name)) return 'kerb';
     if (/roadroad|roadpit|grassxroad/.test(name)) return 'asphalt';
     if (/grass/.test(name)) return 'grass';
-    if (/grvl|hill|gbrm|concrt|concrete/.test(name)) return 'rough';
+    if (/gar2apx|bldgtp|bldgpk|bldne/.test(name)) return 'glass';
+    if (/bld|segwall/.test(name) && !/tent|gurder|gsbar|bldgpc|bldgmm|twtpa/.test(name)) return 'wall';
+    if (/grdrl/.test(name)) return 'rail';
+    if (/grvl|hill|gbrm/.test(name)) return 'rough';
     return null;
 }
 
@@ -142,19 +179,28 @@ function addDetail(material, kind, detail, bumps) {
         shader.uniforms.uNight = NIGHT;
         shader.uniforms.uLightAt = LIGHTS.at;
         shader.uniforms.uLightColour = LIGHTS.colour;
+        const standing = kind === 'wall' || kind === 'glass' || kind === 'rail';
         const paved = kind === 'asphalt' || kind === 'kerb';
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
-            .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLook, vPlane;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPlane = mat3(modelMatrix) * objectNormal;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
-            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');');
+            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');')
+            .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, lookGlass);');
         if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
         if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', WET_SHINE);
         // 조명탑 아래만 둥글게 밝다
         shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', POOLS + '\n#include <aomap_fragment>');
-        if (bumps) {
+        // 밤에는 몇몇 방에 불이 켜져 있다
+        if (kind === 'glass') shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            if (uNight > 0.01) {
+                vec2 room = floor(vec2(vLook.x + vLook.z, vLook.y) / vec2(9.0, 4.5));
+                float lit = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
+                totalEmissiveRadiance += vec3(1.0, 0.6, 0.24) * lookGlass * uNight * step(0.66, lit) * (lit * lit) * 0.42;
+            }`);
+        if (bumps && !standing) {
             // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
                 {
@@ -181,6 +227,35 @@ function shadeEvenly(material) {
             .replace('#include <lights_fragment_end>', MATTE);
     };
     material.customProgramCacheKey = () => 'look-tree';
+}
+
+/** 원본의 64픽셀짜리 벽돌 무늬 대신 쓰는 콘크리트 블록 벽. trim: 처마의 갈색 띠 */
+function blockWall(trim, anisotropy) {
+    const size = 512, rows = 16, columns = 8, canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d'), h = size / rows, w = size / columns;
+    let seed = trim ? 11 : 5;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#7d7b76'; // 줄눈
+    g.fillRect(0, 0, size, size);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+        const v = 158 + random() * 26, left = (x + (y % 2) / 2) * w;
+        for (const at of [left, left - size]) {
+            g.fillStyle = `rgb(${v},${v - 2},${v - 8})`;
+            g.fillRect(at + 1.5, y * h + 1.5, w - 3, h - 3);
+            g.fillStyle = 'rgba(255,255,255,0.16)'; // 위 모서리는 밝고 아래는 어둡게
+            g.fillRect(at + 1.5, y * h + 1.5, w - 3, 2);
+            g.fillStyle = 'rgba(0,0,0,0.2)';
+            g.fillRect(at + 1.5, y * h + h - 3.5, w - 3, 2);
+        }
+    }
+    if (trim) { g.fillStyle = '#5b3a24'; g.fillRect(0, size * 0.05, size, size * 0.09); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, size * 0.14, size, 5); }
+    const map = new THREE.CanvasTexture(canvas);
+    map.flipY = false;
+    map.encoding = THREE.sRGBEncoding;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = anisotropy;
+    return map;
 }
 
 /** 레이싱 라인의 타이어 자국. 제동하는 곳일수록 진하다. */
@@ -241,7 +316,9 @@ export function enhanceTrack(root, line, { anisotropy, lite }) {
         const m = mesh.material, name = m.name.toLowerCase();
         const kind = surfaceOf(name);
         if (kind) addDetail(m, kind, detail, !lite);
-        if (/grdrl/.test(name)) { m.metalness = 0.55; m.roughness = 0.42; reflective.push([m, 1]); }
+        if (/bldnc|bldnd|bldgpw/.test(name)) m.map = blockWall(/bldnc/.test(name), anisotropy);
+        if (kind === 'glass') { m.roughness = 0.8; m.metalness = 0; reflective.push([m, 1]); }
+        else if (/grdrl/.test(name)) { m.metalness = 0.55; m.roughness = 0.42; reflective.push([m, 1]); }
         else if (/mtla/.test(name)) { m.metalness = 0.4; m.roughness = 0.5; reflective.push([m, 0.8]); }
         else if (/bld|wall/.test(name) && !/pine|twall/.test(name)) { m.roughness = 0.8; reflective.push([m, 0.35]); }
         else if (!kind) m.roughness = 1;
