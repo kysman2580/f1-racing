@@ -1218,6 +1218,7 @@
     import { TRACK_PATH } from './js/track-path.js';
     import { TrackLine } from './js/track-line.js';
     import { AIRacers, rankRacers } from './js/ai-racers.js';
+    import { halfWidthOf } from './js/car-contact.js';
     import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
     import { CollisionGrid } from './js/collision-grid.js';
     import { EngineAudio } from './js/engine-audio.js';
@@ -2444,6 +2445,37 @@
             splitTimer = setTimeout(() => { el.className = ''; }, 4000);
         }
 
+        /** 상대 차와 닿으면 서로 밀어내고, 상대 쪽으로 파고드는 속도를 없앤다. */
+        function hitRivals() {
+            const { velocity } = playerPhysics;
+            const contact = racers.contact({
+                x: player.position.x, z: player.position.z, heading: playerPhysics.rotation, halfWidth: halfWidthOf(selectedVehicleId),
+                speed: playerPhysics.speed * 60, vx: velocity.x * 60, vz: velocity.z * 60,
+            }, (dx, dz) => {
+                _playerNewPos.set(player.position.x + dx, player.position.y, player.position.z + dz);
+                if (checkTrackObstacleCollision(player.position, _playerNewPos, PLAYER_COLLISION_RADIUS)) return false;
+                player.position.copy(_playerNewPos);
+                contactShift.x += dx;
+                contactShift.z += dz;
+                return true;
+            });
+            if (!contact) return;
+            hitStrength = Math.max(hitStrength, contact.strength);
+            const speed = contact.speed / 60;
+            if (playerPhysics.speed > speed) {
+                velocity.multiplyScalar(speed / playerPhysics.speed);
+                playerPhysics.speed = speed;
+            }
+            const into = velocity.x * contact.nx + velocity.z * contact.nz;
+            if (into < 0) {
+                velocity.x -= contact.nx * into;
+                velocity.z -= contact.nz * into;
+                // 벽을 스칠 때처럼 앞머리를 상대와 나란한 쪽으로 돌려준다.
+                const turn = Math.atan2(velocity.x, velocity.z) - playerPhysics.rotation;
+                playerPhysics.rotation += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.15;
+            }
+        }
+
         /** 레이스 이벤트를 추월 모드와 팀 라디오로 옮긴다. */
         function directRace(dt) {
             const laps = Number(raceOptions.laps);
@@ -2521,6 +2553,7 @@
             driftAmount = 0;
             bodyPitch = bodyRoll = 0;
             _roadUp.set(0, 1, 0);
+            contactShift.x = contactShift.z = 0;
             racers = raceOptions.mode === 'race' ? new AIRacers(trackLine, raceOptions.level) : null;
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
             sectorBoosted = lapBoosted = false;
@@ -2587,12 +2620,8 @@
             });
 
             if (racers && lightsOutHappened) {
-                const result = racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60 }, Number(raceOptions.laps) * trackLine.length);
-                if (result.playerSpeed !== null && playerPhysics.speed * 60 > result.playerSpeed) {
-                    hitStrength = Math.max(hitStrength, (playerPhysics.speed * 60 - result.playerSpeed) / 120);
-                    playerPhysics.speed = result.playerSpeed / 60;
-                    playerPhysics.velocity.multiplyScalar(0.8);
-                }
+                racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId) }, Number(raceOptions.laps) * trackLine.length);
+                hitRivals();
                 placeRivals();
             }
             if (racers) {
@@ -3452,6 +3481,7 @@
         /** Corner 수치에 따른 회전력. 기본차(28)를 1로 두고 높을수록 잘 돈다. */
         function corneringTurn(stats) { return 1 + (stats.cornering - 28) / 57 * 0.22; }
         let hitStrength = 0;
+        const contactShift = { x: 0, z: 0 };
         const _slide = new THREE.Vector3();
         /** 정면으로 박으면 크게 감속하고, 스치면 벽을 따라 미끄러진다. */
         function slideAlongWall({ normal, push }) {
@@ -3482,7 +3512,9 @@
                 return;
             }
 
-            const prevX = player.position.x, prevZ = player.position.z;
+            // 상대 차에 밀린 거리까지 이어서 재야 그 사이에 넘은 결승선을 놓치지 않는다.
+            const prevX = player.position.x - contactShift.x, prevZ = player.position.z - contactShift.z;
+            contactShift.x = contactShift.z = 0;
             const now = simMs;
             const pad = withTouch(readGamepad());
             // 완주 후에는 조작을 끊고 차를 세운다.

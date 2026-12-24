@@ -56,7 +56,7 @@ export class RaceControl {
     gap(ahead, behind) {
         const a = this.entry(ahead).marks, b = this.entry(behind).marks, k = b.length - 1;
         // 출발 위치가 서로 다른 첫 지점들은 비교하지 않는다.
-        return k < 3 || k >= a.length ? null : b[k] - a[k];
+        return k < 3 || k >= a.length ? null : Math.max(0, b[k] - a[k]); // 막 순위가 바뀐 순간의 음수는 0으로
     }
 
     get myBestLap() { return this.entries.get('me')?.bestLap ?? null; }

@@ -23,7 +23,7 @@ export class MenuScene {
 
     drive(dt) {
         this.time += dt;
-        this.racers.step(dt, 10, { progress: -1e6, lateral: 1e3, speed: 0 }, Infinity);
+        this.racers.step(dt, 10, { progress: -1e6, lateral: 1e3, speed: 0, halfWidth: 0 }, Infinity);
         const target = this.racers.cars[1].pose;
         const shot = Math.floor(this.time / SHOT_SECONDS) % 3;
         const cut = shot !== this.shot;
