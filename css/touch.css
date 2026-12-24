@@ -101,6 +101,7 @@ body.touch .f1-light { width: 22px; height: 22px; }
     body.touch .garage-info h2 { font-size: 26px; }
     body.touch .garage-info p { margin: 0; font-size: 14px; }
     body.touch .stat { grid-column: 1 / -1; grid-template-columns: 82px 110px 66px; gap: 8px; font-size: 13px; padding: 0; justify-content: start; }
+    body.touch #garageTrait { grid-column: 1 / -1; font-size: 12px; margin-top: 6px; }
     body.touch .stat:first-of-type { margin-top: 6px; }
     body.touch .garage-side { padding: 10px 12px; align-self: stretch; display: flex; flex-direction: column; }
     body.touch .garage-side .race-options { gap: 7px; margin-bottom: 10px; }

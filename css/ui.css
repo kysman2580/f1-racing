@@ -89,6 +89,10 @@ button { font-weight: 600; }
 .garage-info { pointer-events: none; max-width: 420px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); }
 .garage-info h2 { font-size: clamp(36px, 4.6vw, 64px); font-weight: 900; font-style: italic; line-height: 1; }
 .garage-info p { font-size: 17px; margin: 6px 0 16px; }
+#garageTrait { font-size: 15px; margin: 12px 0 0; max-width: 420px; }
+#garageTrait b { color: #0b0d11; background: #fff; padding: 2px 8px; margin-right: 6px; border-radius: 3px; }
+#garageTrait:empty { display: none; }
+button[hidden] { display: none !important; }
 .stat { display: grid; grid-template-columns: 96px 1fr 84px; gap: 12px; align-items: center; font-size: 15px; font-weight: 600; padding: 4px 0; font-variant-numeric: tabular-nums; }
 .stat i { height: 6px; background: rgba(8, 9, 12, 0.5); display: block; }
 .stat i b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 0.35s; }

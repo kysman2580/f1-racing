@@ -5,9 +5,9 @@
 import { HALF_LENGTH, halfWidthOf, overlap } from './car-contact.js';
 
 const LEVELS = {
-    easy: { top: 148, corner: 0.62, accel: 30, errors: 1.6 },
-    normal: { top: 164, corner: 0.76, accel: 36, errors: 1 },
-    hard: { top: 184, corner: 0.9, accel: 44, errors: 0.5 },
+    easy: { top: 157, corner: 0.70, accel: 33, errors: 1.6 },
+    normal: { top: 179, corner: 0.87, accel: 42, errors: 1 },
+    hard: { top: 188, corner: 0.93, accel: 46, errors: 0.5 },
 };
 const BRAKE = 70;
 const CAR_LENGTH = 8.5;
@@ -220,12 +220,13 @@ export class AIRacers {
     }
 
     /**
-     * 플레이어와 부딪힌 차를 처리한다. body: { x, z, heading, halfWidth, speed }
+     * 플레이어와 부딪힌 차를 처리한다. body: { x, z, heading, halfWidth, speed, vx, vz, trait }
      * move(dx, dz)는 플레이어를 실제로 민 뒤 성공 여부를 돌려준다(벽이면 false).
      * 결과: 플레이어의 새 속도와 충격 세기. 닿지 않았으면 null
      */
     contact(body, move) {
         let result = null;
+        const { trait } = body;
         for (const car of this.cars) {
             const hit = overlap(body, { x: car.pose.x, z: car.pose.z, heading: car.pose.heading, halfWidth: car.halfWidth });
             if (!hit) continue;
@@ -243,22 +244,29 @@ export class AIRacers {
                 } else {
                     if (result.speed > car.speed) {
                         result.strength = Math.max(result.strength, (result.speed - car.speed * 0.92) / 120);
-                        result.speed = car.speed * 0.92;
+                        if (trait.bump) car.speed += Math.min(12, (result.speed - car.speed) * 0.5); // 앞차를 앞으로 튕겨 낸다
+                        result.speed = car.speed * (1 - 0.08 * trait.hold);
                     }
                 }
             } else {
                 // 옆으로 닿음: 상대는 조금만 밀리고 나머지는 내가 튕겨 나온다.
                 const closing = Math.max(0, -(body.vx * hit.nx + body.vz * hit.nz));
                 result.strength = Math.max(result.strength, Math.min(0.5, closing / 60));
-                result.speed *= 1 - Math.min(0.02, closing / 1500);
+                result.speed *= 1 - Math.min(0.02, closing / 1500) * trait.hold;
+                car.speed *= 1 - 0.001 * (trait.shove - 1); // 힘에서 밀리면 휘청한다
                 result.nx = hit.nx;
                 result.nz = hit.nz;
-                const theirs = Math.min(SHOVE, depth / 2);
-                mine -= theirs - Math.abs(this.shift(car, -Math.sign(across) * theirs));
+                const theirs = Math.min(SHOVE * trait.shove, depth * (trait.shove > 1 ? 0.8 : 0.5));
+                const moved = theirs - Math.abs(this.shift(car, -Math.sign(across) * theirs));
+                mine -= moved * Math.abs(across); // 비스듬히 닿으면 옆으로 민 만큼 다 벌어지지는 않는다
             }
             if (mine > 0) {
                 if (move(hit.nx * mine, hit.nz * mine)) { body.x += hit.nx * mine; body.z += hit.nz * mine; }
-                else this.shift(car, -across * mine); // 벽에 끼면 상대가 비켜난다
+                else {
+                    // 벽에 끼면 상대가 비켜나고, 상대도 더 갈 곳이 없으면 앞이나 뒤로 빠진다.
+                    const rest = Math.abs(this.shift(car, -across * mine));
+                    if (rest > 0.01) car.progress -= (along < 0 ? -1 : 1) * Math.min(rest, 0.6);
+                }
             }
             this.line.sample(car.progress, car.lateral, car.pose);
         }

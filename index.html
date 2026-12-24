@@ -987,6 +987,7 @@
             <div class="stat"><span>Top speed</span><i><b id="statSpeed"></b></i><span id="statSpeedText"></span></div>
             <div class="stat"><span>Cornering</span><i><b id="statCorner"></b></i><span id="statCornerText"></span></div>
             <div class="stat"><span>Acceleration</span><i><b id="statAccel"></b></i><span id="statAccelText"></span></div>
+            <p id="garageTrait"></p>
         </div>
         <div id="paymentSuccessBanner" aria-live="polite"></div>
         <div id="vehicleList">
@@ -1223,6 +1224,7 @@
     import { TrackLine } from './js/track-line.js';
     import { AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
+    import { raceStats, traitOf } from './js/car-traits.js';
     import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
     import { CollisionGrid } from './js/collision-grid.js';
     import { EngineAudio } from './js/engine-audio.js';
@@ -1695,11 +1697,8 @@
                 lastCrossTimeS1 = nowMs;
                 const s1Time = currentTime - lastFinishTime;
                 showSplit(0, s1Time, bestS1);
-                if (!sectorBoosted) {
-                    if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
-                    if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
-                }
-                sectorBoosted = false;
+                if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
+                if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
                 lastS1Time = currentTime;
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S1 cross at ' + s1Time.toFixed(2) + 's!');
             }
@@ -1710,11 +1709,8 @@
                 lastCrossTimeS2 = nowMs;
                 const s2Time = currentTime - lastS1Time;
                 showSplit(1, s2Time, bestS2);
-                if (!sectorBoosted) {
-                    if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
-                    if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
-                }
-                sectorBoosted = false;
+                if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
+                if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
                 lastS2Time = currentTime;
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S2 cross at ' + s2Time.toFixed(2) + 's!');
             }
@@ -1741,14 +1737,9 @@
                 const lapTime = currentTime - lastFinishTime;
 
                 showSplit(2, s3Time, bestS3);
-                if (!sectorBoosted) {
-                    if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
-                    if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
-                }
-                sectorBoosted = false;
-                // 추월 모드를 쓴 랩은 리더보드 기록으로 치지 않는다.
-                if (!lapBoosted && (bestLapTime == null || lapTime < bestLapTime)) bestLapTime = lapTime;
-                lapBoosted = false;
+                if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
+                if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
+                if (bestLapTime == null || lapTime < bestLapTime) bestLapTime = lapTime;
 
                 // 검증: S1+S2+S3 ≈ 랩타임 (오차 >0.05s 시 콘솔 에러). last* 갱신 전에 검증
                 const s1ThisLap = lastS1Time - lastFinishTime;
@@ -2399,13 +2390,12 @@
         const ers = new ERS();
         let slipstream = false;
         let control = null;         // RaceControl (타임어택이면 null)
-        let sectorBoosted = false, lapBoosted = false;
         const radio = new TeamRadio(document.getElementById('radio'), () => engineAudio.radio());
         const splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
         let towerTime = 0;
         const towerOrder = new Map(); // 차 → { place, moved, left }
         let calledPosition = 0, positionHeld = 0;
-        let bestsVehicleId = null;
+        let bestsKey = '';          // 지금 베스트가 어느 차·모드의 기록인지
         let racers = null;          // AIRacers (타임어택이면 null)
         let raceClock = 0;          // 소등 후 경과 시간(초)
         let raceFinished = false;
@@ -2456,7 +2446,7 @@
         function hitRivals() {
             const { velocity } = playerPhysics;
             const contact = racers.contact({
-                x: player.position.x, z: player.position.z, heading: playerPhysics.rotation, halfWidth: halfWidthOf(selectedVehicleId),
+                x: player.position.x, z: player.position.z, heading: playerPhysics.rotation, halfWidth: halfWidthOf(selectedVehicleId), trait: traitOf(selectedVehicleId),
                 speed: playerPhysics.speed * 60, vx: velocity.x * 60, vz: velocity.z * 60,
             }, (dx, dz) => {
                 _playerNewPos.set(player.position.x + dx, player.position.y, player.position.z + dz);
@@ -2606,11 +2596,13 @@
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
             tyreEffects.clear();
-            ghost.load(selectedVehicleId, trackLine);
-            const stats = getVehicleStats(selectedVehicleId);
+            ghost.load(selectedVehicleId + (raceOptions.mode === 'race' ? '_race' : ''), trackLine);
+            const stats = drivenStats();
             guide.enabled = raceOptions.guide === 'on';
             guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) });
-            ers.reset();
+            ers.reset(raceOptions.mode === 'race' ? traitOf(selectedVehicleId) : undefined);
+            document.getElementById('raceEndBtn').textContent = raceOptions.mode === 'race' ? 'End race' : 'Submit record';
+            document.getElementById('pauseSubmitBtn').hidden = document.getElementById('resultSubmitBtn').hidden = raceOptions.mode === 'race';
             slipstream = false;
             driftAmount = 0;
             bodyPitch = bodyRoll = 0;
@@ -2618,7 +2610,6 @@
             contactShift.x = contactShift.z = 0;
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid) : null;
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
-            sectorBoosted = lapBoosted = false;
             calledPosition = positionHeld = 0;
             towerOrder.clear();
             radio.reset();
@@ -2837,8 +2828,10 @@
             lapCount = 1;
             nextSplit = 1;
             // 다시 시작해도 같은 차라면 아직 등록하지 않은 베스트를 유지한다.
-            if (bestsVehicleId !== selectedVehicleId) {
-                bestsVehicleId = selectedVehicleId;
+            // 레이스와 타임어택은 차 성능이 달라 섞지 않는다.
+            const key = selectedVehicleId + ' ' + raceOptions.mode;
+            if (bestsKey !== key) {
+                bestsKey = key;
                 bestLapTime = null;
                 bestS1 = bestS2 = bestS3 = null;
                 sessionBestS1 = sessionBestS2 = sessionBestS3 = null;
@@ -3019,7 +3012,7 @@
                 document.getElementById('resultModal').classList.add('hidden');
                 endRaceModal.classList.remove('hidden');
                 setPaused(true);
-                var hasRecord = bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
+                var hasRecord = raceOptions.mode === 'time' && bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
                 var lapMs = hasRecord ? Math.round(bestLapTime * 1000) : 0;
                 var s1Ms = (bestS1 != null && bestS1 > 0) ? Math.round(bestS1 * 1000) : 0;
                 var s2Ms = (bestS2 != null && bestS2 > 0) ? Math.round(bestS2 * 1000) : 0;
@@ -3029,7 +3022,7 @@
                     '<div class="row"><span>S1</span><span>' + msToDisplay(s1Ms) + '</span></div>' +
                     '<div class="row"><span>S2</span><span>' + msToDisplay(s2Ms) + '</span></div>' +
                     '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>' +
-                    (control ? '<p class="modal-desc">Laps driven with overtake mode do not count for the leaderboard.</p>' : '');
+                    (raceOptions.mode === 'race' ? '<p class="modal-desc">Only Time Attack laps count for the leaderboard.</p>' : '');
                 endRaceSubmitBtn.disabled = !hasRecord || !RACING_API_BASE;
             });
 
@@ -3156,7 +3149,7 @@
 
         const isLocked = id => isPaidVehicle(id) && !isUnlockedPaid(id);
         function updateGarage() {
-            const id = selectedVehicleId, stats = getVehicleStats(id), locked = isLocked(id);
+            const id = selectedVehicleId, stats = drivenStats(), locked = isLocked(id);
             document.querySelectorAll('.vehicle-card').forEach(c => {
                 const on = c.dataset.vehicleId === id;
                 c.classList.toggle('selected', on);
@@ -3164,6 +3157,8 @@
             });
             document.getElementById('garageName').textContent = getVehicleDisplayName(id);
             document.getElementById('garagePrice').textContent = locked ? (store.sales ? PAID_VEHICLE_PRICE[id] + ', one-time purchase' : 'Not on sale right now') : isPaidVehicle(id) && store.mode !== 'free' ? 'Unlocked' : 'Free';
+            const racing = raceOptions.mode === 'race', trait = traitOf(id);
+            document.getElementById('garageTrait').replaceChildren(...racing ? [Object.assign(document.createElement('b'), { textContent: trait.name }), ' ' + trait.text] : []);
             const bars = [['Speed', (stats.topSpeedKmh - 220) / 130, stats.topSpeedKmh + ' km/h'], ['Corner', stats.cornering / 100, stats.cornering], ['Accel', stats.accelMultiplier / 1.3, stats.accelMultiplier + '×']];
             for (const [name, value, text] of bars) {
                 document.getElementById('stat' + name).style.transform = 'scaleX(' + Math.min(1, value) + ')';
@@ -3214,6 +3209,7 @@
                     raceOptions[name] = b.dataset.value;
                     try { localStorage.setItem(RACE_OPTIONS_KEY, JSON.stringify(raceOptions)); } catch (e) {}
                     sync();
+                    if (menuMode === 'garage') updateGarage();
                 }));
                 sync();
             });
@@ -3535,6 +3531,11 @@
         const pedals = { accel: false, brake: false }; // 이번 스텝의 실제 입력 (소리, 브레이크등용)
         let driftAmount = 0;        // 0~1, 브레이크와 조향을 함께 쓸 때 커진다
         /** Corner 수치에 따른 회전력. 기본차(28)를 1로 두고 높을수록 잘 돈다. */
+        /** 지금 모드에서 실제로 쓰는 성능 */
+        function drivenStats() {
+            const stats = getVehicleStats(selectedVehicleId);
+            return raceOptions.mode === 'race' ? raceStats(selectedVehicleId, stats) : stats;
+        }
         function corneringTurn(stats) { return 1 + (stats.cornering - 28) / 57 * 0.22; }
         let hitStrength = 0;
         const contactShift = { x: 0, z: 0 };
@@ -3611,11 +3612,10 @@
             }
 
             // —— 차량별 스펙 적용 (직선 최고속도, 가속력)
-            const vStats = getVehicleStats(selectedVehicleId);
+            const vStats = drivenStats();
             const vehicleMaxSpeedInternal = vStats.topSpeedKmh / 100;
             ers.step(SIM_STEP, { wanted: keyAccel && !onGrass && !!(keys['shift'] || keys['keye'] || pad.ers), braking: keyBrake && !raceFinished, speed: playerPhysics.speed });
-            if (ers.boosting) sectorBoosted = lapBoosted = true;
-            const boostTop = 1 + (ers.boosting ? 0.1 : ers.active ? 0.06 : 0) + (slipstream ? 0.04 : 0);
+            const boostTop = 1 + (ers.boosting ? 0.1 : ers.active ? 0.06 : 0) + (slipstream ? 0.04 * traitOf(selectedVehicleId).tow : 0);
             const boostAccel = 1 + (ers.boosting ? 0.9 : ers.active ? 0.6 : 0) + (slipstream ? 0.25 : 0);
             const maxSpeed = Math.min(effectiveGearMax, vehicleMaxSpeedInternal * boostTop);
 

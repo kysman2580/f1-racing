@@ -58,7 +58,8 @@ export class RacingLineGuide {
  */
 export class ERS {
     constructor() { this.reset(); }
-    reset() { this.charge = 1; this.active = this.boosting = this.locked = false; this.overtake = 0; }
+    /** drain, refill: 차마다 다른 소모·충전 속도 */
+    reset({ drain = 1, refill = 1 } = {}) { this.drain = drain; this.refill = refill; this.charge = 1; this.active = this.boosting = this.locked = false; this.overtake = 0; }
     step(dt, { wanted, braking, speed }) {
         // 바닥나면 조금 채워질 때까지 다시 켜지지 않아 깜빡거리지 않는다.
         if (this.charge <= 0) this.locked = true;
@@ -66,8 +67,8 @@ export class ERS {
         this.boosting = wanted && this.overtake > 0 && speed > 0.3;
         this.active = this.boosting || (wanted && !this.locked && speed > 0.3);
         if (this.boosting) this.overtake = Math.max(0, this.overtake - dt);
-        else if (this.active) this.charge = Math.max(0, this.charge - dt / 5);
-        else this.charge = Math.min(1, this.charge + dt * (braking && speed > 0.6 ? 0.3 : 0.018));
+        else if (this.active) this.charge = Math.max(0, this.charge - dt / 5 * this.drain);
+        else this.charge = Math.min(1, this.charge + dt * (braking && speed > 0.6 ? 0.3 : 0.018) * this.refill);
     }
 }
 
