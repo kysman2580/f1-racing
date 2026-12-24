@@ -14,6 +14,7 @@ const LEVELS = {
 const BRAKE = 70;
 const CAR_LENGTH = 8.5;
 const SHOVE = 0.12;    // 옆에서 밀 때 상대가 한 스텝에 밀려나는 거리
+const CLIP = 0.45;     // 차 폭의 이만큼 넘게 비켜나 있으면 추돌이 아니라 스친 것으로 본다
 const SIDE_GRIP = 34;  // 옆으로 움직이는 속도를 바꾸는 한계 (단위/초²)
 const SIDE_ROOM = 0.7; // 나란히 달릴 때 남기는 틈
 const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'kysman'];
@@ -69,6 +70,7 @@ export class AIRacers {
                 box: i < 2 ? i : i + 1,  // 2번 칸은 플레이어 자리
                 pit: null,
                 overtake: 0, // 남은 추월 모드(초)
+                nudged: 0,   // 플레이어가 뒤에서 받은 뒤 남은 시간(초). 같은 충돌을 여러 번 세지 않는다
                 pose: {},
                 side: 0,     // 옆으로 움직이는 속도
                 view: null,  // 화면에 보일 자세(관성이 있는 값)
@@ -82,6 +84,7 @@ export class AIRacers {
         const others = [...this.cars, player];
         this.events = [];
         for (const car of this.cars) {
+            if (car.nudged > 0) car.nudged -= dt;
             if (raceTime < car.reaction) continue;
             if (car.pit) { this.drivePits(car, dt); continue; }
             const s = this.line.wrap(car.progress);
@@ -335,11 +338,28 @@ export class AIRacers {
                     car.speed = Math.min(car.speed, Math.max(0, body.speed * 0.9));
                     car.progress -= depth;
                     mine = 0;
-                } else {
-                    if (result.speed > car.speed) {
-                        result.strength = Math.max(result.strength, (result.speed - car.speed * 0.92) / 120);
-                        if (trait.bump) car.speed += Math.min(12, (result.speed - car.speed) * 0.5); // 앞차를 앞으로 튕겨 낸다
-                        result.speed = car.speed * (1 - 0.08 * trait.hold);
+                } else if (result.speed > car.speed) {
+                    const excess = result.speed - car.speed, first = car.nudged <= 0;
+                    car.nudged = 0.3;
+                    // 상대 기준 옆으로 비켜난 거리. 뒷모서리에만 걸렸으면 추돌이 아니라 스치고 지나간다.
+                    const aside = (body.z - car.pose.z) * fx - (body.x - car.pose.x) * fz;
+                    if (Math.abs(aside) > (body.halfWidth + car.halfWidth) * CLIP) {
+                        if (first) result.strength = Math.max(result.strength, Math.min(0.3, excess / 240));
+                        result.speed -= excess * 0.04 * trait.hold;
+                        const out = Math.sign(aside) * 0.3;
+                        if (move(-fz * out, fx * out)) { body.x -= fz * out; body.z += fx * out; }
+                        else this.shift(car, -out, true);
+                        mine = 0;
+                    } else {
+                        if (first) result.strength = Math.max(result.strength, (excess + car.speed * 0.08) / 120);
+                        if (trait.bump) {
+                            car.speed += Math.min(12, excess * 0.5); // 앞차를 앞으로 튕겨 낸다
+                            result.speed = car.speed * (1 - 0.08 * trait.hold);
+                        } else {
+                            // 앞차를 조금 밀어 주고, 내 속도는 뚝 끊기지 않고 앞차에 맞춰 빠르게 줄어든다.
+                            if (first) car.speed += Math.min(8, excess * 0.25);
+                            result.speed = Math.max(car.speed * 0.98, result.speed - Math.max(1, excess * 0.18));
+                        }
                     }
                 }
             } else {
