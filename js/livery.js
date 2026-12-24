@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+
+const W = 2048, SIDE_H = 0.27, TOP_Z = 0.17;
+export const DECAL = { sideHeight: SIDE_H, topHalf: TOP_Z };
+
+/**
+ * 차마다 붙이는 번호와 가상 스폰서. 모두 게임 안에서 지어낸 이름이다.
+ * side: [글자, 앞뒤(-0.5=코끝, 0.5=뒤), 높이, 글자 높이, 색, 최대 폭], top: [글자, 앞뒤, 좌우, 크기, 색] (차 길이를 1로 둔 비율)
+ */
+const LIVERY = {
+    kysman: { number: '7', ink: '#ffffff', edge: '#06337a', side: [['PITWALL', 0.1, 0.118, 0.034, '#ffffff', 0.2], ['LATE BRAKE CLUB', 0.09, 0.083, 0.013, '#bcd4f7', 0.2]], numberSide: [0.2, 0.172, 0.062], numberTop: [-0.362, 0.05], roundel: '#ffffff', topInk: '#0b3f96' },
+    redBlack: { number: '66', ink: '#ffffff', edge: '#c40c14', side: [['TURN TEN', 0.115, 0.1, 0.026, '#ffffff', 0.2], ['GRAVEL TRAP', 0.115, 0.077, 0.0115, '#ff4a42', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
+    white: { number: '23', topInk: '#ffffff', ink: '#0d0f13', edge: '#12a79f', side: [['SECTOR PURPLE', 0.105, 0.1, 0.021, '#0d0f13', 0.21], ['FULL SEND', 0.105, 0.077, 0.012, '#0b8f88', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
+    green: { number: '41', ink: '#0d1408', edge: '#ffffff', side: [['BOX BOX BOX', 0.11, 0.1, 0.023, '#0d1408', 0.2], ['LATE BRAKE CLUB', 0.11, 0.077, 0.0115, '#ffffff', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
+    tcrWhite: { number: '92', ink: '#0d0f13', edge: '#d8232a', side: [['PITWALL RADIO', 0.03, 0.062, 0.021, '#0d0f13', 0.26]], numberSide: [0.03, 0.118, 0.07], numberTop: [-0.33, 0.075] },
+};
+
+function write(g, text, x, y, size, colour, most, edge) {
+    g.save();
+    g.translate(x, y);
+    g.font = `italic 900 ${size}px "Titillium Web", "Arial Black", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const wide = g.measureText(text).width;
+    if (most && wide > most) g.scale(most / wide, 1);
+    if (edge) {
+        g.lineJoin = 'round';
+        g.lineWidth = size * 0.16;
+        g.strokeStyle = edge;
+        g.strokeText(text, 0, 0);
+    }
+    g.fillStyle = colour;
+    g.fillText(text, 0, 0);
+    g.restore();
+}
+
+/** 위에서부터 왼쪽 옆면(코가 왼쪽), 오른쪽 옆면(글자만 뒤집음), 윗면. 투명한 곳은 원래 도색이 보인다. */
+export function createDecals(id) {
+    const livery = LIVERY[id];
+    if (!livery) return null;
+    const sideH = Math.round(W * SIDE_H), topH = Math.round(W * TOP_Z * 2), canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = sideH * 2 + topH;
+    const g = canvas.getContext('2d');
+    const at = x => (x + 0.5) * W;
+    const [nx, ny, ns] = livery.numberSide;
+    const put = (flip, text, x, y, ...rest) => {
+        g.save();
+        g.translate(at(x), sideH * (flip ? 2 : 1) - y * W);
+        if (flip) g.scale(-1, 1);
+        write(g, text, 0, 0, ...rest);
+        g.restore();
+    };
+    for (const flip of [false, true]) {
+        for (const [text, x, y, size, colour, most] of livery.side) put(flip, text, x, y, size * W, colour, most * W);
+        put(flip, livery.number, nx, ny, ns * W, livery.ink, 0, livery.edge);
+    }
+    // 윗면 번호는 앞에서 봤을 때 바로 읽히게 눕힌다
+    const [tx, ts] = livery.numberTop;
+    g.save();
+    g.translate(at(tx), sideH * 2 + topH / 2);
+    g.rotate(Math.PI / 2);
+    if (livery.roundel) {
+        g.fillStyle = livery.roundel;
+        g.beginPath();
+        g.ellipse(0, 0, ts * W * 0.62, ts * W * 0.95, 0, 0, Math.PI * 2);
+        g.fill();
+    }
+    g.scale(1, 1.5); // 비스듬히 보이는 면이라 길게 늘인다
+    write(g, livery.number, 0, 0, ts * W, livery.topInk || livery.ink, 0, livery.roundel ? null : livery.edge);
+    g.restore();
+    const map = new THREE.CanvasTexture(canvas);
+    map.encoding = THREE.LinearEncoding; // 셰이더에서 직접 편다
+    map.premultiplyAlpha = true; // 글자 가장자리에 검은 테가 생기지 않게
+    map.anisotropy = 8;
+    return { map, split: sideH / canvas.height };
+}

@@ -2437,6 +2437,7 @@
 
         const engineAudio = new EngineAudio();
         const tyreEffects = new TyreEffects(scene);
+        const floor = { last: 0, before: 0, left: 0, span: 1 }; // 차 바닥이 긁히는 상태
         const brakeLight = tyreEffects.createGlow(0xff2020, 1.5);
         brakeLight.position.set(0, 0.55, -4.1);
         player.add(brakeLight);
@@ -2887,6 +2888,18 @@
             engineAudio.update({ kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
             if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
+            // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
+            const dry = weather.wet < 0.5, dip = ground - 2 * floor.last + floor.before, slope = Math.max(-0.3, Math.min(0.3, (ground - floor.last) / Math.max(speed, 0.5)));
+            floor.before = floor.last;
+            floor.last = ground;
+            if (floor.left > 0) floor.left--;
+            else if (dry && !onGrass && speed > 2.5 && (dip > 0.012 || Math.random() < (onKerb ? 0.05 : 0.006))) floor.left = floor.span = 10 + Math.floor(Math.random() * 26);
+            if (floor.left > 0 && dry && !onGrass && speed > 2.3) tyreEffects.scrape(player.position.x, ground, player.position.z, playerPhysics.rotation, speed * 60, Math.min(1, floor.left / floor.span * 1.6) * (0.5 + Math.random() * 0.5), 0, slope);
+            if (racers && dry) racers.cars.forEach((c, i) => {
+                if (c.scraping > 0) c.scraping--;
+                else if (c.speed > 155 && Math.random() < 0.006) c.scraping = 10 + Math.floor(Math.random() * 22);
+                if (c.scraping > 0 && rivalCars[i]?.position.distanceToSquared(player.position) < 22500) tyreEffects.scrape(c.pose.x, c.pose.y, c.pose.z, c.pose.heading, c.speed, 0.2 + Math.random() * 0.3, i + 1);
+            });
             flame.visible = ers.active;
             if (ers.active) flame.scale.set(0.9 + Math.random() * 0.5, 0.7 + Math.random() * 0.4, 1);
             brakeLight.material.opacity = pedals.brake ? 0.95 : 0.25;
@@ -4359,7 +4372,7 @@
 
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
-            window.__game = {
+            window.__game = { tyreEffects,
                 keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, pitLane, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DECAL, createDecals } from './livery.js';
 
 /**
  * 바퀴 위치 [앞뒤, 높이, 반지름, 안쪽 면]. 차 길이를 1로 둔 비율이고 모델의 앞쪽이 -x다.
@@ -40,6 +41,8 @@ const PAINT = {
 const VERTEX_HEAD = `
 uniform vec4 uFront, uRear;
 uniform float uSpin, uSteer;
+uniform vec3 uFrame; // 차의 가운데 x, 바닥 y, 길이
+varying vec3 vSpot, vFacing;
 attribute vec2 aWheel; // x: 도는 바퀴, y: 바퀴로 칠할 곳 (0 없음, 1 앞, 2 뒤)
 varying vec4 vWheel; // xy: 바퀴 중심에서의 위치(반지름=1), z: 안쪽에서 바깥쪽, w: 바퀴면 1
 vec3 lookCenter = vec3(0.0);
@@ -61,7 +64,9 @@ vec3 turnWheel(vec3 v) {
 const FRAGMENT_HEAD = `
 uniform float uHeat, uStudio, uTyre, uRimMix, uEdge;
 uniform vec3 uBand, uRim, uAccent, uLight, uDark;
-uniform float uAccentMix;
+uniform float uAccentMix, uSplit;
+uniform sampler2D uDecal;
+varying vec3 vSpot, vFacing;
 varying vec4 vWheel;`;
 
 /** 도색은 금속 느낌을 줄여 고유 색이 보이게 하고, 타이어는 광택을 뺀다. */
@@ -86,6 +91,16 @@ lookFlat = mix(lookFlat, vec3(lookGrey), lookMiddle * 0.7);
 lookFlat = mix(lookFlat, mix(diffuseColor.rgb, uAccent, uAccentMix), lookColour);
 diffuseColor.rgb = mix(diffuseColor.rgb, lookFlat, lookPaint);
 float lookSolid = lookPaint * max(lookColour * uAccentMix, lookBright);
+
+// 데칼: 옆면은 좌우에서, 윗면은 위에서 비춰 붙인다
+if (uSplit > 0.0) {
+    vec3 way = abs(normalize(vFacing));
+    vec4 decal = vec4(0.0);
+    float along = vSpot.x + 0.5;
+    if (way.z > 0.45 && vSpot.y < ${DECAL.sideHeight.toFixed(3)}) decal = texture2D(uDecal, vec2(along, 1.0 - uSplit * (vFacing.z > 0.0 ? 1.0 : 2.0) + uSplit * vSpot.y / ${DECAL.sideHeight.toFixed(3)}));
+    else if (way.y > 0.62 && vFacing.y > 0.0 && abs(vSpot.z) < ${DECAL.topHalf.toFixed(3)}) decal = texture2D(uDecal, vec2(along, (1.0 - uSplit * 2.0) * (0.5 - vSpot.z / ${(DECAL.topHalf*2).toFixed(3)})));
+    diffuseColor.rgb = mix(diffuseColor.rgb, pow(min(decal.rgb / max(decal.a, 0.001), vec3(1.0)), vec3(2.2)), smoothstep(0.3, 0.7, decal.a) * lookPaint);
+}
 
 // 휠: 원본의 명암만 남기고 한 가지 금속 색으로
 diffuseColor.rgb = mix(diffuseColor.rgb, uRim * (0.55 + lookGrey * 0.8), lookHub * uRimMix);
@@ -291,7 +306,7 @@ function contactShadow() {
 export function dressCar(model, id, { lite, rival = false }) {
     const wheels = WHEELS[id] || FORMULA;
     const uniforms = { uFront: { value: new THREE.Vector4() }, uRear: { value: new THREE.Vector4() }, uSpin: { value: 0 }, uSteer: { value: 0 }, uHeat: { value: 0 }, uStudio: { value: 0 },
-        uEdge: { value: 2 }, uTyre: { value: 0.71 }, uRimMix: { value: 0 }, uBand: { value: new THREE.Color() }, uRim: { value: new THREE.Color() },
+        uEdge: { value: 2 }, uFrame: { value: new THREE.Vector3(0, 0, 1) }, uDecal: { value: null }, uSplit: { value: 0 }, uTyre: { value: 0.71 }, uRimMix: { value: 0 }, uBand: { value: new THREE.Color() }, uRim: { value: new THREE.Color() },
         uAccent: { value: new THREE.Color() }, uAccentMix: { value: 0 }, uLight: { value: new THREE.Color() }, uDark: { value: new THREE.Color() } };
     const paint = PAINT[id] || PAINT.white;
     uniforms.uAccentMix.value = paint.accent === undefined ? 0 : 1;
@@ -304,6 +319,8 @@ export function dressCar(model, id, { lite, rival = false }) {
     uniforms.uRimMix.value = tyres.rimMix;
     uniforms.uBand.value.setHex(tyres.band).convertSRGBToLinear();
     uniforms.uRim.value.setHex(tyres.rim).convertSRGBToLinear();
+    const decals = createDecals(id);
+    if (decals) { uniforms.uDecal.value = decals.map; uniforms.uSplit.value = decals.split; }
     let radius = 0.07;
     model.traverse(mesh => {
         if (!mesh.isMesh || !mesh.material.isMeshStandardMaterial) return;
@@ -311,6 +328,7 @@ export function dressCar(model, id, { lite, rival = false }) {
         const { min, max } = mesh.geometry.boundingBox, length = max.x - min.x, middle = (min.x + max.x) / 2;
         const place = ([x, y, r, inner]) => [middle + x * length, min.y + y * length, r * length, inner * length];
         const front = place(wheels.front), rear = place(wheels.rear);
+        uniforms.uFrame.value.set(middle, min.y, length);
         uniforms.uFront.value.fromArray(front);
         uniforms.uRear.value.fromArray(rear);
         separateWheels(mesh.geometry, front, rear, tyres.limit, tyres.halo || tyres.limit);
@@ -333,7 +351,7 @@ export function dressCar(model, id, { lite, rival = false }) {
             Object.assign(shader.uniforms, uniforms);
             shader.vertexShader = shader.vertexShader
                 .replace('#include <common>', '#include <common>' + VERTEX_HEAD)
-                .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfindWheel(position);\nif (lookWheel > 0.5) objectNormal = turnWheel(objectNormal);')
+                .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfindWheel(position);\nvSpot = vec3((position.x - uFrame.x) / uFrame.z, (position.y - uFrame.y) / uFrame.z, position.z / uFrame.z);\nvFacing = objectNormal;\nif (lookWheel > 0.5) objectNormal = turnWheel(objectNormal);')
                 .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (lookWheel > 0.5) transformed = lookCenter + turnWheel(transformed - lookCenter);');
             shader.fragmentShader = shader.fragmentShader
                 .replace('#include <common>', '#include <common>' + FRAGMENT_HEAD)

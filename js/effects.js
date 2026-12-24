@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const SMOKE = 90;
 const MARKS = 500;
+const SPARKS = 1000;
 
 /** 타이어 연기와 스키드 마크. 미리 만든 버퍼를 돌려 쓰므로 주행 중 메모리가 늘지 않는다. */
 export class TyreEffects {
@@ -22,13 +23,19 @@ export class TyreEffects {
             return { sprite, life: 0 };
         });
         this.nextPuff = 0;
-        this.sparkles = Array.from({ length: 40 }, () => {
-            const sprite = this.createGlow(0xffb040, 0.45);
-            sprite.visible = false;
-            scene.add(sprite);
-            return { sprite, life: 0, v: new THREE.Vector3() };
-        });
+        this.sparkles = Array.from({ length: SPARKS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), base: new THREE.Vector3(), ground: -1e9, fade: 1, size: 1 }));
         this.nextSpark = 0;
+        this.streaks = this.createStreaks();
+        scene.add(this.streaks);
+        // 긁히는 자리의 빛: 노면에 번지는 주황빛과 눈부신 점
+        this.scrapes = Array.from({ length: 6 }, () => {
+            const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.map, color: 0xff4a0c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+            pool.rotation.order = 'YXZ';
+            const core = this.createGlow(0xffa050, 1);
+            pool.visible = core.visible = false;
+            scene.add(pool, core);
+            return { pool, core, life: 0 };
+        });
 
         this.marks = new THREE.BufferGeometry();
         this.positions = new THREE.BufferAttribute(new Float32Array(MARKS * 4 * 3), 3);
@@ -52,15 +59,88 @@ export class TyreEffects {
         return sprite;
     }
 
-    sparks(x, y, z) {
-        for (let i = 0; i < 4; i++) {
-            const p = this.sparkles[this.nextSpark];
-            this.nextSpark = (this.nextSpark + 1) % this.sparkles.length;
-            p.life = 1;
-            p.sprite.visible = true;
-            p.sprite.position.set(x, y, z);
-            p.v.set((Math.random() - 0.5) * 24, 3 + Math.random() * 9, (Math.random() - 0.5) * 24);
+    /** 불꽃 하나하나를 화면을 향한 가는 띠로 그린다. 전부 합쳐 한 번에 그린다. */
+    createStreaks() {
+        const geometry = new THREE.BufferGeometry(), corner = new Float32Array(SPARKS * 8), index = [];
+        for (let i = 0; i < SPARKS; i++) {
+            corner.set([0, -1, 0, 1, 1, -1, 1, 1], i * 8);
+            const k = i * 4;
+            index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
         }
+        for (const name of ['position', 'aTail']) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(SPARKS * 12), 3).setUsage(THREE.DynamicDrawUsage));
+        geometry.setAttribute('aHeat', new THREE.BufferAttribute(new Float32Array(SPARKS * 8), 2).setUsage(THREE.DynamicDrawUsage));
+        geometry.setAttribute('aCorner', new THREE.BufferAttribute(corner, 2));
+        geometry.setIndex(index);
+        const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+            vertexShader: `
+attribute vec3 aTail; attribute vec2 aCorner, aHeat;
+varying float vHeat, vNear; varying vec2 vAt;
+void main() {
+    vec4 head = modelViewMatrix * vec4(position, 1.0), tail = modelViewMatrix * vec4(aTail, 1.0);
+    vec4 spot = mix(head, tail, aCorner.x);
+    vec2 way = head.xy * tail.z - tail.xy * head.z; // 화면에서 본 띠의 방향
+    way = length(way) > 0.0001 ? normalize(way) : vec2(1.0, 0.0);
+    spot.xy += vec2(-way.y, way.x) * aCorner.y * max(0.011 * aHeat.y, -spot.z * 0.0011);
+    vHeat = aHeat.x; vAt = aCorner;
+    vNear = smoothstep(2.5, 7.0, -head.z); // 카메라 앞을 지나는 불티가 굵은 줄로 보이지 않게
+    gl_Position = head.z > -0.5 || tail.z > -0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * spot;
+}`,
+            fragmentShader: `
+varying float vHeat, vNear; varying vec2 vAt;
+void main() {
+    float body = 1.0 - vAt.x, core = 1.0 - vAt.y * vAt.y;
+    // 튀는 순간은 거의 흰색, 식으면서 주황에서 붉은색으로
+    vec3 colour = mix(vec3(0.9, 0.1, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, vHeat));
+    colour = mix(colour, vec3(1.0, 0.86, 0.66), smoothstep(0.5, 0.95, vHeat) * body);
+    gl_FragColor = vec4(colour, body * core * min(1.0, vHeat * 3.0) * vNear);
+}`,
+        }));
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        return mesh;
+    }
+
+    spark(ground) {
+        const p = this.sparkles[this.nextSpark];
+        this.nextSpark = (this.nextSpark + 1) % SPARKS;
+        p.ground = ground;
+        p.base.set(0, 0, 0);
+        p.fade = 1.5;
+        p.size = 0.6 + Math.random() ** 3 * 1.6;
+        return p;
+    }
+
+    sparks(x, y, z) {
+        for (let i = 0; i < 26; i++) {
+            const p = this.spark(-1e9);
+            p.life = 0.5 + Math.random() * 0.5;
+            p.p.set(x, y, z);
+            p.v.set((Math.random() - 0.5) * 30, 3 + Math.random() * 10, (Math.random() - 0.5) * 30);
+        }
+    }
+
+    /** 차 바닥이 긁히는 동안 매 스텝 부른다. speed: 초당 이동 거리, power: 0~1, slope: 오르막 기울기 */
+    scrape(x, groundY, z, rotation, speed, power = 1, slot = 0, slope = 0) {
+        const fx = Math.sin(rotation), fz = Math.cos(rotation), count = Math.round(4 + 22 * power);
+        for (let i = 0; i < count; i++) {
+            const p = this.spark(groundY + 0.03 - slope * 3), side = (Math.random() < 0.5 ? -0.42 : 0.42) + (Math.random() - 0.5) * 0.5;
+            // 대부분은 낮게 깔리고 몇 개만 높이 튄다
+            const wild = Math.random() ** 3, keep = speed * (0.95 - Math.random() * 0.22), spread = side * 3 + (Math.random() - 0.5) * (4 + wild * 14), up = 0.6 + Math.random() * 2.6 + wild * 9, age = Math.random() / 60;
+            p.life = 1;
+            p.fade = 1.6 + Math.random() * 3.4;
+            p.base.set(fx * speed, 0, fz * speed);
+            p.v.set(fx * keep - fz * spread, up, fz * keep + fx * spread);
+            const back = 1.6 + Math.random() * 0.9 - keep * age;
+            p.p.set(x - fx * (back + speed * age * 2) - fz * side, groundY + 0.05 - slope * back, z - fz * (back + speed * age * 2) + fx * side);
+        }
+        const light = this.scrapes[slot % this.scrapes.length], flicker = 0.7 + Math.random() * 0.5;
+        light.life = power * flicker;
+        light.pool.rotation.set(-Math.PI / 2 - Math.atan(slope), rotation, 0);
+        light.pool.position.set(x - fx * 3.2, groundY + 0.32 - slope * 3.2, z - fz * 3.2);
+        light.core.position.set(x - fx * 2.5, groundY + 0.42 - slope * 2.5, z - fz * 2.5);
+        light.pool.scale.setScalar(5 + 3 * flicker);
+        light.core.scale.setScalar(0.35 + 0.45 * flicker);
     }
 
     /** 뒷바퀴 한쪽에서 연기 한 덩이 (매 스텝 불러도 60%만 나온다) */
@@ -96,13 +176,33 @@ export class TyreEffects {
     }
 
     render(dt) {
-        for (const p of this.sparkles) {
-            if (p.life <= 0) continue;
-            p.life -= dt * 2.2;
-            p.v.y -= 25 * dt;
-            p.sprite.position.addScaledVector(p.v, dt);
-            p.sprite.visible = p.life > 0;
+        const { position, aTail, aHeat } = this.streaks.geometry.attributes;
+        let alive = false;
+        this.sparkles.forEach((p, i) => {
+            if (p.life <= 0 && !aHeat.array[i * 8]) return;
+            alive = true;
+            p.life = Math.max(0, p.life - dt * p.fade);
+            const drag = Math.exp(-1.1 * dt);
+            p.v.x *= drag;
+            p.v.z *= drag;
+            p.v.y -= 22 * dt;
+            p.p.addScaledVector(p.v, dt);
+            if (p.p.y < p.ground && p.v.y < 0) { p.p.y = p.ground; p.v.y *= -0.45; }
+            for (let k = i * 4; k < i * 4 + 4; k++) {
+                position.setXYZ(k, p.p.x, p.p.y, p.p.z);
+                // 카메라가 차와 함께 움직이므로 차에 대한 상대 속도만큼 꼬리가 생긴다
+                aTail.setXYZ(k, p.p.x - (p.v.x - p.base.x) * 0.016, p.p.y - p.v.y * 0.016, p.p.z - (p.v.z - p.base.z) * 0.016);
+                aHeat.setXY(k, p.life, p.size);
+            }
+        });
+        for (const light of this.scrapes) {
+            light.life = Math.max(0, light.life - dt * 7);
+            light.pool.visible = light.core.visible = light.life > 0;
+            light.pool.material.opacity = light.life * 0.42;
+            light.core.material.opacity = Math.min(1, light.life);
         }
+        this.streaks.visible = alive;
+        if (alive) position.needsUpdate = aTail.needsUpdate = aHeat.needsUpdate = true;
         for (const p of this.puffs) {
             if (p.life <= 0) continue;
             p.life -= dt * 1.4;
@@ -114,7 +214,10 @@ export class TyreEffects {
     }
 
     clear() {
-        for (const p of this.sparkles) { p.life = 0; p.sprite.visible = false; }
+        for (const p of this.sparkles) p.life = 0;
+        this.streaks.geometry.attributes.aHeat.array.fill(0);
+        this.streaks.visible = false;
+        for (const light of this.scrapes) { light.life = 0; light.pool.visible = light.core.visible = false; }
         for (const p of this.puffs) { p.life = 0; p.sprite.visible = false; }
         this.positions.array.fill(0);
         this.positions.needsUpdate = true;
