@@ -4,9 +4,9 @@ const KEY = 'race_lang';
 const KO = {
     // 첫 화면
     'How to play': '게임 방법', 'Leaderboard': '리더보드', 'Feedback · Bug · Idea': '후기 · 버그 · 아이디어',
-    'Start last.': '브레이크는 늦게', 'Finish first.': '추월은 과감하게',
-    'Six cars on the 1992 Spa-Francorchamps circuit. Brake late, save your ERS for the straights, and chase down every rival. Free in your browser.':
-        '1992년 스파-프랑코르샹 서킷에서 다섯 라이벌과 겨뤄 보세요. 설치 없이 브라우저에서 바로, 무료로 즐길 수 있어요.',
+    'Formula racing': '포뮬러 레이싱', 'simulator': '시뮬레이터',
+    'F1-style racing on the 1992 Spa circuit, with qualifying, pit stops and overtake mode. Free in your browser.':
+        '1992년 스파 서킷에서 달리는 F1 스타일 레이스. 예선, 피트스톱, 추월 모드까지 설치 없이 무료로 즐겨 보세요.',
     'Nickname': '닉네임', 'Nickname, 3 to 12 characters': '닉네임, 3~12자', 'Join race': '레이스 참가', 'Hide the address bar': '주소창 숨기기',
     'Fastest laps': '가장 빠른 랩', 'Loading…': '불러오는 중…', 'Terms of Service': '이용약관', 'Privacy Policy': '개인정보처리방침', 'Credits': '제작 정보',
     'Track: 1992 Spa Francorchamps by Dave Love SketchFab (CC-BY-4.0) ·': '서킷: 1992 Spa Francorchamps by Dave Love SketchFab (CC-BY-4.0) ·',
