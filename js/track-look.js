@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import { plantForest } from './forest.js';
 
-/** 하늘 사진(skybox.glb) 속 해의 방향. 햇빛과 그림자를 여기에 맞춘다. */
-export const SUN_DIRECTION = new THREE.Vector3(-0.387, 0.47, 0.794).normalize();
-
 const SIZE = 512;
 
 /** 노면이 젖은 정도(0~1). 모든 노면 재질이 함께 쓴다. */

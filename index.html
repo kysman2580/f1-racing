@@ -1246,6 +1246,7 @@
     import { halfWidthOf } from './js/car-contact.js';
     import { raceStats, traitOf } from './js/car-traits.js';
     import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
+    import { ShadowCasters } from './js/shadow-casters.js';
     import { CollisionGrid } from './js/collision-grid.js';
     import { EngineAudio } from './js/engine-audio.js';
     import { TyreEffects } from './js/effects.js';
@@ -1263,7 +1264,8 @@
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
     import { dressCar } from './js/car-look.js';
-    import { SUN_DIRECTION, enhanceTrack } from './js/track-look.js';
+    import { enhanceTrack } from './js/track-look.js';
+    import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
     import { RacingLineGuide, ERS, AdaptiveResolution } from './js/driver-aids.js';
@@ -1344,36 +1346,13 @@
         scene.fog = new THREE.Fog(0xa8c4d6, SCENE_FOG_NEAR, SCENE_FOG_FAR);
         scene.background = new THREE.Color(0x87ceeb); // 스카이박스 안 나올 때 기본 하늘색
 
-        // 하늘: skybox.glb (안 보이면 SKYBOX_SIDE 바꿔보기)
-        const SKYBOX_GLB_PATH = 'assets/sky/skybox.glb';
-        const SKYBOX_SCALE = 10000;
-        const SKYBOX_SIDE = THREE.DoubleSide; // DoubleSide=양쪽 다 그림. 안 보이면 BackSide 또는 FrontSide로 바꿔보기
-        gltfLoader.load(SKYBOX_GLB_PATH, function(gltf) {
-            const root = gltf.scene;
-            root.position.set(0, 0, 0);
-            root.scale.setScalar(SKYBOX_SCALE);
-            root.traverse(function(c) {
-                if (c.isMesh && c.material) {
-                    c.material.depthWrite = false;
-                    c.material.fog = false;
-                    c.material.side = SKYBOX_SIDE;
-                }
-            });
-            scene.add(root);
-            // 하늘을 차체에 비치는 환경맵으로 쓴다. 배경색은 그대로 둔다.
-            const skyScene = new THREE.Scene();
-            const small = root.clone();
-            small.scale.setScalar(50);
-            skyScene.add(small);
-            const pmrem = new THREE.PMREMGenerator(renderer);
-            skyEnvMap = pmrem.fromScene(skyScene, 0, 0.1, 1000).texture;
-            pmrem.dispose();
+        createSky(scene, () => renderer, IS_TOUCH, envMap => {
+            skyEnvMap = envMap;
             if (weather.wet > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
             carEnvMap = skyEnvMap;
             carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
             if (trackLook) trackLook.setEnvironment(carEnvMap);
-            // console.log('[Sky] skybox.glb 적용됨 (side:', SKYBOX_SIDE === THREE.DoubleSide ? 'DoubleSide' : SKYBOX_SIDE === THREE.BackSide ? 'BackSide' : 'FrontSide', ')');
-        }, undefined, function(err) { /* console.warn('[Sky] skybox.glb 로드 실패:', err); */ });
+        });
 
         // near·far: far가 너무 크면 멀리 지형이 깨져 보이고, 너무 작으면 스카이박스(SKYBOX_SCALE 10000)가 잘려서 하늘이 안 보임
         const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 1, 90000);
@@ -1979,6 +1958,8 @@
                     trackContainer.updateMatrixWorld(true);
                     window.trackRoot = root;
                     buildTrackObstacleBoxes();
+                    shadowCasters = new ShadowCasters(trackMeshes);
+                    scene.add(shadowCasters.group);
                     placePlayerOnTrack();
                     dressCircuit(root);
                     // console.log('[Track] Loaded. floor at y=0');
@@ -1991,7 +1972,7 @@
             });
         }
 
-        let crowd = null;
+        let crowd = null, shadowCasters = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             const stands = [], share = IS_TOUCH ? 0.3 : 1;
@@ -4193,6 +4174,7 @@
         function followShadow(at) {
             directionalLight.target.position.copy(at).round();
             shadowCenter.copy(at);
+            shadowCasters?.update(at, 200);
             directionalLight.position.copy(directionalLight.target.position).addScaledVector(weather.lightDirection || SUN_DIRECTION, 130);
         }
 

@@ -96,6 +96,7 @@ export function plantForest(meshes, lite) {
         own.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
         own.boundingSphere.radius += 12;
         mesh.geometry = own;
+        mesh.frustumCulled = true; // InstancedMesh는 기본으로 꺼져 있다
         mesh.castShadow = !lite;
         group.add(mesh);
     }

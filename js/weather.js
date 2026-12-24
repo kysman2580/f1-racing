@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAMP_COUNT, LIGHTS, NIGHT, WET } from './track-look.js';
 
-const CLEAR = { fog: 0xa8c4d6, near: 500, far: 4000, sun: 1.35, sunColor: 0xfff0d6, sky: 0xa9c8ea, ground: 0x5c5a45, ambient: 0.85, exposure: 1.1 };
+const CLEAR = { fog: 0xb3bfcc, near: 500, far: 4000, sun: 1.35, sunColor: 0xfff0d6, sky: 0xa9c8ea, ground: 0x5c5a45, ambient: 0.85, exposure: 1.1 };
 const STORM = { fog: 0x8b959c, near: 25, far: 1050, sun: 0.16, sunColor: 0xdde6ee, sky: 0xa9b4bd, ground: 0x4c5054, ambient: 0.92, exposure: 1.0 };
 const DARK = { fog: 0x474e55, near: 0, far: 560, sun: 0.85, sunColor: 0xeef4ff, sky: 0x7c8894, ground: 0x34373b, ambient: 0.62, exposure: 1.06 };
 const LAMP_GAP = 62, LAMP_HEIGHT = 17;
