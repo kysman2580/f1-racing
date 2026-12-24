@@ -31,7 +31,7 @@ export class SpeedFeel {
     }
 
     /** 시뮬레이션 한 스텝. speed: 0~3.6, steer: -1~1, rough: 연석·잔디의 거칠기 0~1 */
-    step(dt, { speed, steer, rough, boost, hit }) {
+    step(dt, { speed, steer, rough, boost, hit, tow = 0 }) {
         const s = this.sway, ratio = Math.min(1, Math.abs(speed) / 3.3);
         const g = (speed - this.lastSpeed) / dt / 1.2; // 대략 -1(급제동) ~ 0.6(가속)
         this.lastSpeed = speed;
@@ -45,25 +45,25 @@ export class SpeedFeel {
         ease('x', -steer * ratio * 0.035, 0.08); // 코너 바깥으로
         ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.075, 0.045); // 시선은 코너 안쪽으로
         ease('roll', steer * ratio * 0.035, 0.07);
-        const strength = 0.004 * ratio ** 3 + (boost ? 0.0035 : 0) + 0.024 * rough * Math.min(1, ratio * 2.5) + 0.05 * this.impact;
+        const strength = 0.004 * ratio ** 3 + (boost ? 0.0035 : 0) + 0.004 * tow + 0.024 * rough * Math.min(1, ratio * 2.5) + 0.05 * this.impact;
         const t = this.time * (rough > 0 ? 95 : 62);
         this.shake.x = wave(t, 1.3) * strength;
         this.shake.y = wave(t, 7.7) * strength * 1.4;
     }
 
     /** 화면 한 장. view: { x, y, z, heading }(카메라), speed: 단위/초 */
-    render(dt, camera, heading, speed) {
+    render(dt, camera, heading, speed, tow = 0) {
         const amount = this.calm ? 0 : Math.max(0, Math.min(1, (speed - 125) / 75));
         this.lines.visible = amount > 0.01;
         if (!this.lines.visible) return;
-        this.lines.material.opacity = 0.17 * amount;
-        const fx = Math.sin(heading), fz = Math.cos(heading), length = speed * 0.035, a = this.positions.array;
+        this.lines.material.opacity = (0.17 + 0.1 * tow) * amount;
+        const fx = Math.sin(heading), fz = Math.cos(heading), length = speed * (0.035 + 0.03 * tow), a = this.positions.array;
         this.points.forEach((p, i) => {
             const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
             const ahead = dx * fx + dz * fz;
             if (ahead < -4 || ahead > 90 || p.y < camera.position.y - 60) {
                 // 화면 가운데는 비우고 가장자리로만 지나가게 한다.
-                const side = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 13), up = -1.5 + Math.random() * 8, far = p.y < -9e4 ? Math.random() * 85 : 55 + Math.random() * 34;
+                const side = (Math.random() < 0.5 ? -1 : 1) * (4 - 1.6 * tow + Math.random() * (13 - 8 * tow)), up = -1.5 + Math.random() * (8 - 4 * tow), far = p.y < -9e4 ? Math.random() * 85 : 55 + Math.random() * 34;
                 p.set(camera.position.x + fx * far - fz * side, camera.position.y + up, camera.position.z + fz * far + fx * side);
             }
             a.set([p.x, p.y, p.z, p.x + fx * length, p.y, p.z + fz * length], i * 6);

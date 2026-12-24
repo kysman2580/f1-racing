@@ -818,6 +818,9 @@
         #ersLabel { display: flex; justify-content: space-between; font-size: 10px; color: rgba(255,255,255,0.7); margin-top: 6px; }
         #slipstream { color: #facc15; visibility: hidden; }
         #slipstream.on { visibility: visible; }
+        #speed { transition: color 0.25s; }
+        body.tow #speed { color: #7dd3fc; }
+        body.tow:not(.overtake) #slipstream { color: #7dd3fc; }
         #raceGap.ahead { color: #69f0ae !important; }
         #raceGap.behind { color: #ff8a7a !important; }
         #raceGap { color: rgba(255,255,255,0.75) !important; font-variant-numeric: tabular-nums; }
@@ -2450,7 +2453,7 @@
         const ghost = new Ghost();
         const guide = new RacingLineGuide(scene, trackLine);
         const ers = new ERS();
-        let slipstream = false;
+        let tow = 0; // 슬립스트림 세기 0~1
         const pitLane = new PitLane(trackLine);
         const longRace = () => raceOptions.mode === 'race' && raceOptions.laps === '5';
         let tyres = null;           // Tyres (5랩 레이스가 아니면 null)
@@ -2738,7 +2741,7 @@
             ers.reset(raceOptions.mode === 'race' ? traitOf(selectedVehicleId) : undefined);
             document.getElementById('raceEndBtn').textContent = t(raceOptions.mode === 'race' ? 'End race' : 'Submit record');
             document.getElementById('pauseSubmitBtn').hidden = document.getElementById('resultSubmitBtn').hidden = raceOptions.mode === 'race';
-            slipstream = false;
+            tow = 0;
             driftAmount = 0;
             bodyPitch = bodyRoll = 0;
             _roadUp.set(0, 1, 0);
@@ -2821,10 +2824,16 @@
             playerProgress = (lapCount - 1) * trackLine.length + playerLoc.s - (behindLine && playerLoc.s > trackLine.length / 2 ? trackLine.length : 0);
 
             guide.update(playerLoc.s, playerPhysics.speed * 60);
-            slipstream = !!racers && playerPhysics.speed > 1 && racers.cars.some(c => {
+            // 앞차 뒤의 공기 구멍: 가까울수록, 똑바로 뒤에 있을수록, 빠를수록 세다
+            let pull = 0;
+            if (racers && !pitRun) for (const c of racers.cars) {
                 const gap = racers.gap(playerProgress, c.progress);
-                return gap > 6 && gap < 48 && Math.abs(c.lateral - playerLoc.lateral) < 4;
-            });
+                if (gap < 5 || gap > 80) continue;
+                const near = Math.min(1, (80 - gap) / 58), line = Math.max(0, Math.min(1, (5 - Math.abs(c.lateral - playerLoc.lateral)) / 2.8));
+                pull = Math.max(pull, near * line * Math.max(0, Math.min(1, (playerPhysics.speed - 1.1) / 0.9)));
+            }
+            // 천천히 차오르고, 옆으로 빠져나와도 잠깐 남아서 그 힘으로 추월한다
+            tow += Math.max(-dt / 1.3, Math.min(dt / 0.7, pull - tow));
 
             if (racers && lightsOutHappened) {
                 racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true }, Number(raceOptions.laps) * trackLine.length);
@@ -2866,6 +2875,7 @@
             updateFeedback();
         }
 
+        const towGain = () => 0.06 * tow * traitOf(selectedVehicleId).tow;
         const _side = new THREE.Vector3();
         let roughness = 0;          // 연석 0.6, 잔디 1
         let lastGear = 1;
@@ -2885,7 +2895,7 @@
             const onKerb = !onGrass && /rmbl/.test(surface);
             roughness = speed < 0.1 ? 0 : onGrass ? 1 : onKerb ? 0.6 : 0;
             if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
-            engineAudio.update({ kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
+            engineAudio.update({ tow, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
             if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
             // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
@@ -2978,7 +2988,7 @@
             updatePlayer();
             updateRace(SIM_STEP);
             entityManager.update(SIM_STEP);
-            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength });
+            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow });
             updateCamera();
         }
 
@@ -3660,7 +3670,7 @@
             _gazeEuler.set(pitch + shake.y * 0.35, Math.PI - sway.yaw * head + shake.x * 0.35, sway.roll * head, 'YXZ');
             camera.quaternion.copy(player.quaternion).multiply(_gaze.setFromEuler(_gazeEuler));
             const ratio = Math.min(1, Math.abs(playerPhysics.speed) / 3.3);
-            setFov((view === 'Cockpit' ? 66 : selectedVehicleId === 'tcrWhite' ? 62 : 74) + ratio * ratio * 13 + (ers.active ? 4 : 0));
+            setFov((view === 'Cockpit' ? 66 : selectedVehicleId === 'tcrWhite' ? 62 : 74) + ratio * ratio * 13 + (ers.active ? 4 : 0) + tow * 4);
         }
         function setFov(target) {
             const delta = target - camera.fov;
@@ -3705,7 +3715,7 @@
             camera.rotateX(feel.shake.y * 0.3);
             camera.rotateY(feel.shake.x * 0.3);
             camera.rotateZ(-feel.sway.roll * 0.5);
-            setFov((ers.active ? 6 : 0) + CAMERA_FOV_BASE + speedRatio * speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE));
+            setFov((ers.active ? 6 : 0) + tow * 6 + CAMERA_FOV_BASE + speedRatio * speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE));
         }
 
         function snapCameraToStartView() {
@@ -3839,8 +3849,8 @@
             const vStats = drivenStats();
             const vehicleMaxSpeedInternal = vStats.topSpeedKmh / 100;
             ers.step(SIM_STEP, { wanted: keyAccel && !onGrass && !!(keys['shift'] || keys['keye'] || pad.ers), braking: keyBrake && !raceFinished, speed: playerPhysics.speed });
-            const boostTop = 1 + (ers.boosting ? 0.1 : ers.active ? 0.06 : 0) + (slipstream ? 0.04 * traitOf(selectedVehicleId).tow : 0);
-            const boostAccel = 1 + (ers.boosting ? 0.9 : ers.active ? 0.6 : 0) + (slipstream ? 0.25 : 0);
+            const boostTop = 1 + (ers.boosting ? 0.1 : ers.active ? 0.06 : 0) + towGain();
+            const boostAccel = 1 + (ers.boosting ? 0.9 : ers.active ? 0.6 : 0) + 0.6 * tow;
             const maxSpeed = Math.min(effectiveGearMax, vehicleMaxSpeedInternal * boostTop);
 
             // —— F1 현실형 가속/감속: 점진 가속, ↑ 뗐으면 자연 감속, ↓ 급격 감속
@@ -4085,9 +4095,10 @@
             ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';
             ersBar.classList.toggle('active', ers.active);
             const boost = document.getElementById('slipstream');
-            const boostText = ers.overtake > 0 ? t('OVERTAKE {left}', { left: ers.overtake.toFixed(1) }) : t('SLIPSTREAM');
+            const boostText = ers.overtake > 0 ? t('OVERTAKE {left}', { left: ers.overtake.toFixed(1) }) : t('SLIPSTREAM') + ' +' + Math.round(Math.min(towGain() * drivenStats().topSpeedKmh, F1_GEAR_MAX_SPEED[F1_GEARS - 1] * 100 - drivenStats().topSpeedKmh));
             if (boost.textContent !== boostText) boost.textContent = boostText;
-            boost.classList.toggle('on', slipstream || ers.overtake > 0);
+            boost.classList.toggle('on', tow > 0.12 || ers.overtake > 0);
+            document.body.classList.toggle('tow', tow > 0.12);
             document.body.classList.toggle('overtake', ers.overtake > 0);
             if (_hudPosition && _hudLastPosition !== posStr) { _hudPosition.textContent = posStr; _hudLastPosition = posStr; }
 
@@ -4311,7 +4322,7 @@
 
             if (!gameStarted) updateMenu(dt);
             const driving = gameStarted && !menuMode, inCockpit = driving && CAMERA_MODES[cameraMode] === 'Cockpit';
-            if (driving) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60);
+            if (driving) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow);
             else feel.lines.visible = false;
             if (driving) {
                 const forward = playerPhysics.speed * 60;
@@ -4373,7 +4384,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, pitLane, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, pitLane, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }
