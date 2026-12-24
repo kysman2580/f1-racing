@@ -19,6 +19,7 @@ python -m http.server 5401
 - `css/ui.css`, `js/menu-scene.js`: 메뉴와 주행 화면 디자인, 첫 화면 배경과 차량 쇼룸 카메라
 - 예선: 차고에서 레이스를 시작하면 한 바퀴를 혼자 달려 출발 순서를 정한다(`beginEvent` → `finishQualifying` → `startRace`). AI 기록은 `simulateQualifying()`이 실제 주행 규칙으로 계산한다
 - `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
+- `js/i18n.js`: 화면 언어(영어 기본, 한국어). 영어 원문이 열쇠라서 새 문구는 `t('English')`로 쓰고 `KO`에 번역을 더한다. 태그가 섞인 문장은 `data-t`와 `KO_HTML`. `?lang=ko`로 바로 한국어로 열 수 있다
 - `js/car-traits.js`: 차마다 다른 레이스 전용 능력과 느린 차의 성능 보정. 타임어택은 원래 성능(`VEHICLE_STATS`) 그대로이고, 리더보드에는 타임어택 랩만 올릴 수 있다
 - `js/car-contact.js`: 차 크기와 차끼리 겹침 판정. 밀어내기는 `ai-racers.js`의 `contact()`(플레이어)와 `separate()`(AI끼리)
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오.

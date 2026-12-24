@@ -868,6 +868,7 @@
                 <button type="button" id="nicknameHelpTrigger">How to play</button>
                 <a href="#" id="recordsTrigger">Leaderboard</a>
                 <a href="#" id="feedbackTrigger">Feedback · Bug · Idea</a>
+                <button type="button" id="langBtn" lang="ko">한국어</button>
             </nav>
         </header>
         <div class="start-main">
@@ -898,9 +899,9 @@
         <div class="modal-box">
             <div class="modal-title">Play in full screen</div>
             <ol class="install-steps">
-                <li>Tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span> in Safari.</li>
-                <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-                <li>Open <b>Race</b> from your home screen.</li>
+                <li data-t="install1">Tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span> in Safari.</li>
+                <li data-t="install2">Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+                <li data-t="install3">Open <b>Race</b> from your home screen.</li>
             </ol>
             <p class="modal-desc">Your nickname and best laps start fresh there, because the iPhone keeps them separate from Safari.</p>
             <div class="menu-actions"><button type="button" class="main" id="installClose">Got it</button></div>
@@ -914,24 +915,26 @@
             <div class="modal-desc">
                 <div class="help-section">
                     <h3>Controls</h3>
-                    <p><kbd>↑</kbd> or <kbd>W</kbd> Accelerate · <kbd>↓</kbd> or <kbd>S</kbd> Brake / Reverse</p>
-                    <p><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</p>
-                    <p><kbd>Shift</kbd> or <kbd>E</kbd> ERS boost. Braking recharges the battery.</p>
-                    <p><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
+                    <p data-t="drive"><kbd>↑</kbd> or <kbd>W</kbd> Accelerate · <kbd>↓</kbd> or <kbd>S</kbd> Brake / Reverse</p>
+                    <p data-t="steer"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</p>
+                    <p data-t="ers"><kbd>Shift</kbd> or <kbd>E</kbd> ERS boost. Braking recharges the battery.</p>
+                    <p data-t="gear"><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
                     <p>Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.</p>
-                    <p><kbd>C</kbd> Camera · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
-                    <p><b>Phone</b>: slide your left thumb to steer. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
-                    <p>Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
+                    <p data-t="keys"><kbd>C</kbd> Camera · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
+                    <p data-t="phone"><b>Phone</b>: slide your left thumb to steer. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
+                    <p data-t="pad">Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
                 <div class="help-section">
                     <h3>Modes</h3>
-                    <p><b>Race vs AI</b>: start last on the grid and beat five rivals. <b>Time Attack</b>: drive alone against the ghost of your best lap.</p>
+                    <p data-t="modes"><b>Race vs AI</b>: one qualifying lap sets your grid position, then beat five rivals. <b>Time Attack</b>: drive alone against the ghost of your best lap.</p>
                 </div>
                 <div class="help-section">
                     <h3>Race</h3>
+                    <p data-t="overtake"><b>Overtake mode</b>: finish a sector within one second of the car ahead and your ERS is stronger for four seconds.</p>
+                    <p data-t="pits"><b>Pit stops</b>: tyres wear out in 5-lap races. Turn right into the pit lane after the last corner and pick a fresh set. The car drives itself.</p>
                     <p>When the F1-style lights go out, go! Moving before that results in disqualification.</p>
                     <p>Off the track you hit grass: speed is limited and grip is reduced.</p>
-                    <p>Lap times and sectors (S1, S2, S3) are saved and can be submitted to the leaderboard.</p>
+                    <p>Only Time Attack laps can be submitted to the leaderboard.</p>
                     <p class="help-sector-caption">Sector layout (S1, S2, S3)</p>
                     <div class="help-sector-map-wrap">
                         <img src="assets/sector-map.png" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
@@ -1028,7 +1031,7 @@
                 <fieldset data-option="quali"><legend>Qualifying</legend>
                     <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></fieldset>
                 <fieldset data-option="tyre"><legend>Start on</legend>
-                    <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard">Hard</button></fieldset>
+                    <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard" data-t="hard">Hard</button></fieldset>
                 <fieldset data-option="gas" class="touch-only"><legend>Throttle</legend>
                     <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></fieldset>
                 <fieldset data-option="gear"><legend>Gears</legend>
@@ -1040,7 +1043,7 @@
             </div>
             <div id="buyTerms" class="buy-terms" hidden>
                 <p>You get this one vehicle, usable in your browser after payment. One-time price in USD, no subscription. Full refund within 7 days of purchase.</p>
-                <label><input type="checkbox" id="agreeTerms"> <span>I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="terms.html#refunds" target="_blank">refund policy</a>.</span></label>
+                <label><input type="checkbox" id="agreeTerms"> <span data-t="agree">I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="terms.html#refunds" target="_blank">refund policy</a>.</span></label>
             </div>
             <button type="button" id="vehicleStartBtn" class="btn-primary">Start</button>
             <div id="unlockLinkRequest" class="unlock-link-request">
@@ -1123,7 +1126,7 @@
     <div id="pitPanel" hidden>
         <b id="pitStatus"></b>
         <div>
-            <button type="button" data-tyre="soft"><i>S</i>Soft</button><button type="button" data-tyre="medium"><i>M</i>Medium</button><button type="button" data-tyre="hard"><i>H</i>Hard</button>
+            <button type="button" data-tyre="soft"><i>S</i>Soft</button><button type="button" data-tyre="medium"><i>M</i>Medium</button><button type="button" data-tyre="hard" data-t="pitHard"><i>H</i>Hard</button>
         </div>
     </div>
     <div id="raceFeed">
@@ -1241,6 +1244,7 @@
     import { CollisionGrid } from './js/collision-grid.js';
     import { EngineAudio } from './js/engine-audio.js';
     import { TyreEffects } from './js/effects.js';
+    import { lang, setLanguage, t, translatePage } from './js/i18n.js';
     import { PitLane } from './js/pit-lane.js';
     import { COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
@@ -1977,7 +1981,7 @@
             loadProgress[part] = Math.min(1, e.loaded / (e.lengthComputable && e.total ? e.total : total));
             const all = loadProgress.track * 0.86 + loadProgress.car * 0.14;
             document.getElementById('loadBar').style.transform = 'scaleX(' + all.toFixed(3) + ')';
-            document.getElementById('loadingText').textContent = all < 0.99 ? 'Loading the circuit… ' + Math.round(all * 100) + '%' : 'Preparing the circuit…';
+            document.getElementById('loadingText').textContent = all < 0.99 ? t('Loading the circuit… {percent}%', { percent: Math.round(all * 100) }) : t('Preparing the circuit…');
         }
 
         // ─── 차량 모델 경로 (id → .glb) ───
@@ -2108,11 +2112,11 @@
         function goToPayPalCheckout(vehicleId) {
             const btn = document.getElementById('vehicleStartBtn');
             btn.disabled = true;
-            btn.textContent = 'Opening PayPal…';
+            btn.textContent = t('Opening PayPal…');
             store.checkout(vehicleId).then(data => {
                 window.location.href = data.approval_url;
             }).catch(err => {
-                alert((err && err.message) || 'Could not open the checkout. You have not been charged.');
+                alert(t((err && err.message) || 'Could not open the checkout. You have not been charged.'));
                 updateGarage();
             });
         }
@@ -2126,19 +2130,19 @@
             window.history.replaceState('', document.title, location.pathname + (rest ? '?' + rest : ''));
             try {
                 const id = await store.redeem(token);
-                setTimeout(() => alert(getVehicleDisplayName(id) + ' is now unlocked in this browser.'), 100);
+                setTimeout(() => alert(t('{car} is now unlocked in this browser.', { car: getVehicleDisplayName(id) })), 100);
             } catch (err) {
-                setTimeout(() => alert(err.message || 'Activation failed. Please check your network.'), 100);
+                setTimeout(() => alert(t(err.message || 'Activation failed. Please check your network.')), 100);
             }
         }
         function refreshGarageCards() {
             document.querySelectorAll('.vehicle-card').forEach(card => {
                 const id = card.dataset.vehicleId;
-                card.querySelector('.vehicle-price').textContent = store.mode === 'free' || !isPaidVehicle(id) ? 'Free' : isUnlockedPaid(id) ? 'Unlocked' : store.sales ? PAID_VEHICLE_PRICE[id] : 'Not on sale';
+                card.querySelector('.vehicle-price').textContent = store.mode === 'free' || !isPaidVehicle(id) ? t('Free') : isUnlockedPaid(id) ? t('Unlocked') : store.sales ? PAID_VEHICLE_PRICE[id] : t('Not on sale');
                 card.classList.toggle('paid-locked', !isUnlockedPaid(id));
             });
             document.getElementById('unlockLinkRequest').hidden = store.mode === 'free';
-            if (menuMode === 'garage' && document.getElementById('vehicleStartBtn').textContent !== 'Loading…') updateGarage();
+            if (menuMode === 'garage' && document.getElementById('vehicleStartBtn').textContent !== t('Loading…')) updateGarage();
         }
 
         let playerLook = null;
@@ -2211,8 +2215,8 @@
         // ----- 닉네임 유효성 (3~12자, 영문/숫자/한글/언더스코어만) -----
         function validateNickname(name) {
             const s = (name || '').trim();
-            if (s.length < 3 || s.length > 12) return { ok: false, msg: 'Nickname must be 3–12 characters.' };
-            if (!/^[a-zA-Z0-9가-힣_]+$/.test(s)) return { ok: false, msg: 'Spaces and special characters are not allowed.' };
+            if (s.length < 3 || s.length > 12) return { ok: false, msg: t('Nickname must be 3–12 characters.') };
+            if (!/^[a-zA-Z0-9가-힣_]+$/.test(s)) return { ok: false, msg: t('Spaces and special characters are not allowed.') };
             return { ok: true, value: s };
         }
 
@@ -2266,7 +2270,7 @@
             var startBtn = document.getElementById('vehicleStartBtn');
             if (loadOverlay) loadOverlay.classList.remove('hidden');
             updateGarage();
-            if (startBtn) { startBtn.disabled = true; startBtn.textContent = 'Loading…'; }
+            if (startBtn) { startBtn.disabled = true; startBtn.textContent = t('Loading…'); }
             enterMenu('garage');
             Promise.all([
                 loadedVehicleId === selectedVehicleId ? null : loadPlayerCar(selectedVehicleId),
@@ -2278,9 +2282,9 @@
                 updateGarage();
             }).catch(function (err) {
                 if (loadOverlay) loadOverlay.classList.add('hidden');
-                if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Start'; }
+                if (startBtn) { startBtn.disabled = false; startBtn.textContent = t('Start'); }
                 // console.error('차량/트랙 로드 실패:', err);
-                alert('Failed to load vehicle or track. Refresh (F5) and try again.');
+                alert(t('Failed to load vehicle or track. Refresh (F5) and try again.'));
             });
             var params = new URLSearchParams(window.location.search);
             var paymentReturn = params.get('payment');
@@ -2291,8 +2295,8 @@
                 var vehicleName = (paidVehicleId && isPaidVehicle(paidVehicleId)) ? getVehicleDisplayName(paidVehicleId) : null;
                 if (banner) {
                     banner.textContent = params.get('error')
-                        ? 'The payment was not completed. If PayPal shows a charge, contact us through Feedback.'
-                        : 'Payment complete.' + (vehicleName ? ' ' + vehicleName + ' is unlocked in this browser.' : '') + ' To unlock it in another browser, use “Already purchased?” with your PayPal email.';
+                        ? t('The payment was not completed. If PayPal shows a charge, contact us through Feedback.')
+                        : [t('Payment complete.'), vehicleName && t('{car} is unlocked in this browser.', { car: vehicleName }), t('To unlock it in another browser, use “Already purchased?” with your PayPal email.')].filter(Boolean).join(' ');
                     banner.classList.add('show');
                 }
                 if (paidVehicleId && isPaidVehicle(paidVehicleId)) {
@@ -2371,7 +2375,7 @@
                 } else {
                     setAllF1Lights(false);
                     lightsOutHappened = true; // 이 시점부터 출발 허용
-                    if (quali) showToast('QUALIFYING  One lap sets your grid position', '', 4000);
+                    if (quali) showToast(t('QUALIFYING  One lap sets your grid position'), '', 4000);
                 }
                 lights.step++;
             }
@@ -2437,7 +2441,7 @@
             engineAudio.setMuted(value);
             bgmCrowd.muted = bgmRace.muted = value;
             try { localStorage.setItem('f1_muted', value ? '1' : '0'); } catch (e) {}
-            if (gameStarted) showToast(value ? 'Sound off' : 'Sound on');
+            if (gameStarted) showToast(t(value ? 'Sound off' : 'Sound on'));
         }
         try { if (localStorage.getItem('f1_muted') === '1') setMuted(true); } catch (e) {}
 
@@ -2474,6 +2478,8 @@
             document.querySelectorAll('#pitPanel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tyre === compound)));
         }
 
+        // '하드'는 난이도 '어려움'과 영어가 같아 따로 부른다.
+        const tyreName = compound => compound === 'hard' ? (lang === 'ko' ? t('Hard tyre') : 'Hard') : t(COMPOUNDS[compound].label);
         const lapsLeft = () => Number(raceOptions.laps) - playerProgress / trackLine.length;
 
         /** 피트 레인에 들어서면 정비를 마치고 나올 때까지 자동으로 달린다. */
@@ -2504,14 +2510,14 @@
             pedals.accel = playerPhysics.speed > before;
             pedals.brake = pitRun.stage === 'stop' || playerPhysics.speed < before;
             settlePlayer(prevX, prevZ, before);
-            document.getElementById('pitStatus').textContent = pitRun.stage === 'out' ? COMPOUNDS[tyres.compound].label + ' tyres fitted. Go!'
-                : pitRun.stage === 'stop' ? 'Changing tyres  ' + Math.max(0, pitRun.timer).toFixed(1) : 'Pit limiter on. Pick your tyres' + (IS_TOUCH ? '' : ' (1 / 2 / 3)');
+            document.getElementById('pitStatus').textContent = pitRun.stage === 'out' ? t('{tyre} tyres fitted. Go!', { tyre: tyreName(tyres.compound) })
+                : pitRun.stage === 'stop' ? t('Changing tyres  {left}', { left: Math.max(0, pitRun.timer).toFixed(1) }) : t('Pit limiter on. Pick your tyres') + (IS_TOUCH ? '' : ' (1 / 2 / 3)');
             if (pitRun.stage === 'out' && pitRun.d > pitLane.limitTo) document.getElementById('pitPanel').hidden = true;
             if (pitRun.d >= pitLane.release) {
                 pitRun = null;
                 pitExitUntil = raceClock + 9;
                 document.body.classList.remove('pitting');
-                showToast('PIT EXIT', 'good', 1200);
+                showToast(t('PIT EXIT'), 'good', 1200);
             }
         }
 
@@ -2524,8 +2530,8 @@
                 guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) * guideGrip });
             }
             if (pitRun || raceFinished) return;
-            if (lapsLeft() > 1 && tyres.wear > 0.65) radio.say('box', 'Box this lap for fresh tyres. The pit lane is on the right after the last corner.', { every: 70 });
-            else if (tyres.wear > 1) radio.say('worn', 'The tyres are gone. Be careful in the corners.', { every: 60 });
+            if (lapsLeft() > 1 && tyres.wear > 0.65) radio.say('box', t('Box this lap for fresh tyres. The pit lane is on the right after the last corner.'), { every: 70 });
+            else if (tyres.wear > 1) radio.say('worn', t('The tyres are gone. Be careful in the corners.'), { every: 60 });
         }
 
         /** 상대 차와 닿으면 서로 밀어내고, 상대 쪽으로 파고드는 속도를 없앤다. */
@@ -2565,33 +2571,33 @@
             for (const e of control.step(raceClock, standings)) {
                 const { racer } = e;
                 if (e.type === 'fastest') {
-                    if (laps > 1 && raceClock > 30) radio.say('fastest', racer.me ? 'Fastest lap! ' + formatTime(e.time) : racer.name + ' has the fastest lap, ' + formatTime(e.time) + '.');
+                    if (laps > 1 && raceClock > 30) radio.say('fastest', t(racer.me ? 'Fastest lap! {time}' : '{name} has the fastest lap, {time}.', { name: racer.name, time: formatTime(e.time) }));
                 } else if (racer.me) {
                     ers.overtake = e.granted ? OVERTAKE_SECONDS : 0;
-                    if (e.granted) radio.say('overtake', 'Overtake mode on. Use ERS to pass ' + e.ahead.name + '.', { urgent: true });
+                    if (e.granted) radio.say('overtake', t('Overtake mode on. Use ERS to pass {name}.', { name: e.ahead.name }), { urgent: true });
                 } else {
                     racer.overtake = e.granted ? OVERTAKE_SECONDS : 0;
-                    if (e.granted && e.behindMe) radio.say('defend', racer.name + ' behind has overtake mode. Defend!', { urgent: true });
+                    if (e.granted && e.behindMe) radio.say('defend', t('{name} behind has overtake mode. Defend!', { name: racer.name }), { urgent: true });
                 }
             }
             // 바로 앞뒤 차의 작전과 실수
             for (const { type, racer, against } of racers.events) {
                 const gap = racers.gap(playerProgress, racer.progress);
-                if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', racer.name + ' locked up! Go for it!', { urgent: true, every: 8 });
-                else if (type === 'pit' && Math.abs(gap) < 260) radio.say('rivalpit', racer.name + (gap > 0 ? ' ahead' : ' behind') + ' is going into the pits.', { every: 15 });
-                else if (type === 'defend' && against.me) radio.say('blocking', racer.name + ' is covering the inside. Try the outside.', { every: 25 });
+                if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', t('{name} locked up! Go for it!', { name: racer.name }), { urgent: true, every: 8 });
+                else if (type === 'pit' && Math.abs(gap) < 260) radio.say('rivalpit', t(gap > 0 ? '{name} ahead is going into the pits.' : '{name} behind is going into the pits.', { name: racer.name }), { every: 15 });
+                else if (type === 'defend' && against.me) radio.say('blocking', t('{name} is covering the inside. Try the outside.', { name: racer.name }), { every: 25 });
             }
             positionHeld = playerPosition === calledPosition ? 0 : positionHeld + dt;
             if (raceClock > 4 && positionHeld > 1.5) {
                 const gained = calledPosition && playerPosition < calledPosition;
                 const next = standings[playerPosition - 2];
                 const gap = next && control.gap(next, standings[playerPosition - 1]);
-                radio.say('position', playerPosition === 1 ? 'We are leading the race!' : !calledPosition ? 'We are P' + playerPosition + '. ' + next.name + ' is ahead.'
-                    : gained ? 'Good move, P' + playerPosition + '.' + (gap ? ' ' + next.name + ' is ' + gap.toFixed(1) + 's ahead.' : '') : 'We lost a place. P' + playerPosition + '.', { every: 6 });
+                radio.say('position', playerPosition === 1 ? t('We are leading the race!') : !calledPosition ? t('We are P{place}. {name} is ahead.', { place: playerPosition, name: next.name })
+                    : gained ? t('Good move, P{place}.', { place: playerPosition }) + (gap ? ' ' + t('{name} is {gap}s ahead.', { name: next.name, gap: gap.toFixed(1) }) : '') : t('We lost a place. P{place}.', { place: playerPosition }), { every: 6 });
                 calledPosition = playerPosition;
             }
-            if (laps > 1 && lapCount === laps && hasLeftFinishLine) radio.say('final', 'Final lap. Push!', { every: 1e6, urgent: true });
-            if (ers.locked && !ers.overtake) radio.say('battery', 'Battery is empty. Braking recharges it.', { every: 1e6 });
+            if (laps > 1 && lapCount === laps && hasLeftFinishLine) radio.say('final', t('Final lap. Push!'), { every: 1e6, urgent: true });
+            if (ers.locked && !ers.overtake) radio.say('battery', t('Battery is empty. Braking recharges it.'), { every: 1e6 });
             radio.step(dt);
         }
 
@@ -2642,10 +2648,10 @@
             grid = rows.map(r => r.me ? 'me' : r.name);
             const place = grid.indexOf('me') + 1;
             showResult({
-                title: place === 1 ? 'Pole position!' : 'You start P' + place,
-                desc: 'Your lap ' + formatTime(time) + (place === 1 ? '' : ' · Pole ' + rows[0].name + ' ' + formatTime(rows[0].time)),
+                title: place === 1 ? t('Pole position!') : t('You start P{place}', { place }),
+                desc: t('Your lap {time}', { time: formatTime(time) }) + (place === 1 ? '' : ' · ' + t('Pole {name} {time}', { name: rows[0].name, time: formatTime(rows[0].time) })),
                 rows: rows.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(r.time) : '+' + (r.time - rows[0].time).toFixed(2) + 's'] })),
-                next: 'Start race',
+                next: t('Start race'),
             });
         }
 
@@ -2688,7 +2694,7 @@
             guide.enabled = raceOptions.guide === 'on';
             guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) });
             ers.reset(raceOptions.mode === 'race' ? traitOf(selectedVehicleId) : undefined);
-            document.getElementById('raceEndBtn').textContent = raceOptions.mode === 'race' ? 'End race' : 'Submit record';
+            document.getElementById('raceEndBtn').textContent = t(raceOptions.mode === 'race' ? 'End race' : 'Submit record');
             document.getElementById('pauseSubmitBtn').hidden = document.getElementById('resultSubmitBtn').hidden = raceOptions.mode === 'race';
             slipstream = false;
             driftAmount = 0;
@@ -2798,12 +2804,12 @@
             const heading = trackLine.sample(playerLoc.s).heading;
             const wrong = playerPhysics.speed > 0.2 && Math.cos(playerPhysics.rotation - heading) < -0.3;
             wrongWayTime = wrong ? wrongWayTime + dt : 0;
-            if (wrongWayTime > 1) { showToast('WRONG WAY', 'bad', 700); wrongWayTime = 0.5; }
+            if (wrongWayTime > 1) { showToast(t('WRONG WAY'), 'bad', 700); wrongWayTime = 0.5; }
 
             document.body.classList.toggle('offtrack', Math.abs(playerLoc.lateral) > 20 && !pitRun && raceClock > pitExitUntil);
             const offTrack = !pitRun && Math.abs(playerLoc.lateral) > 28 && Math.abs(playerPhysics.speed) < 0.6;
             stuckTime = offTrack ? stuckTime + dt : 0;
-            if (stuckTime > 2) { showToast(IS_TOUCH ? 'Tap “Back to track”' : 'Press T to return to the track'); stuckTime = 0; }
+            if (stuckTime > 2) { showToast(t(IS_TOUCH ? 'Tap “Back to track”' : 'Press T to return to the track')); stuckTime = 0; }
 
             updateFeedback();
         }
@@ -2838,12 +2844,12 @@
         function onLapComplete(lapTime) {
             if (racers) {
                 if (!raceFinished && lapCount - 1 >= Number(raceOptions.laps)) return finishRace();
-                showToast('LAP ' + (lapCount - 1) + '  ' + formatTime(lapTime));
+                showToast(t('LAP {n}  {time}', { n: lapCount - 1, time: formatTime(lapTime) }));
                 return;
             }
             const record = ghost.finishLap(lapTime);
             if (quali) { if (!raceFinished) finishQualifying(lapTime); return; }
-            showToast((record ? 'NEW BEST LAP  ' : 'LAP  ') + formatTime(lapTime), record ? 'good' : '', 3000);
+            showToast(t(record ? 'NEW BEST LAP  {time}' : 'LAP  {time}', { time: formatTime(lapTime) }), record ? 'good' : '', 3000);
         }
 
         function finishRace() {
@@ -2856,10 +2862,10 @@
             const winner = timeOf(standings[0]);
             radio.reset();
             showResult({
-                title: playerPosition === 1 ? '🏆 You win!' : 'Finished P' + playerPosition,
-                desc: 'Your best lap ' + formatTime(control.myBestLap) + (control.fastest ? ' · Fastest ' + control.fastest.name + ' ' + formatTime(control.fastest.time) : ''),
+                title: playerPosition === 1 ? t('🏆 You win!') : t('Finished P{place}', { place: playerPosition }),
+                desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : ''),
                 rows: standings.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
-                next: 'Race again',
+                next: t('Race again'),
             });
         }
 
@@ -2972,7 +2978,7 @@
         }).catch(function (err) {
             // console.error('차량/트랙 초기 로드 실패:', err);
             if (loadingEl) loadingEl.style.display = 'none';
-            if (loadingTextEl) loadingTextEl.textContent = 'Load failed. Refresh (F5) to retry.';
+            if (loadingTextEl) loadingTextEl.textContent = t('Load failed. Refresh (F5) to retry.');
             showNicknameScreen();
         });
 
@@ -3010,7 +3016,7 @@
             function openFeedback() {
                 if (trigger) trigger.preventDefault?.();
                 if (modal) modal.classList.remove('hidden');
-                typeBtns.forEach(b => { b.classList.toggle('active', b.dataset.type === '후기'); });
+                typeBtns.forEach(b => { b.classList.toggle('active', b.dataset.type === 'Review'); });
                 if (bodyEl) bodyEl.value = '';
                 if (contactEl) contactEl.value = '';
                 if (countryEl) countryEl.value = '';
@@ -3030,9 +3036,9 @@
             });
             if (sendBtn && bodyEl) {
                 sendBtn.addEventListener('click', async () => {
-                    const type = document.querySelector('.feedback-type-btn.active')?.dataset.type || '후기';
+                    const type = document.querySelector('.feedback-type-btn.active')?.dataset.type || 'Review';
                     const body = (bodyEl.value || '').trim();
-                    if (!body) { alert('Please enter your message.'); return; }
+                    if (!body) { alert(t('Please enter your message.')); return; }
                     const contact = (contactEl?.value || '').trim();
                     const country = (countryEl?.value || '').trim();
                     if (API_BASE) {
@@ -3050,13 +3056,13 @@
                             });
                             const data = await r.json().catch(() => ({}));
                             if (r.ok && data.ok) {
-                                alert('Sent. Thank you for your feedback.');
+                                alert(t('Sent. Thank you for your feedback.'));
                                 closeFeedback();
                             } else {
-                                alert(data.error || 'Send failed. Please try again later.');
+                                alert(t(data.error || 'Send failed. Please try again later.'));
                             }
                         } catch (e) {
-                            alert('Could not connect. Please check your network.');
+                            alert(t('Could not connect. Please check your network.'));
                         }
                         sendBtn.disabled = false;
                     } else {
@@ -3116,11 +3122,11 @@
                 var s2Ms = (bestS2 != null && bestS2 > 0) ? Math.round(bestS2 * 1000) : 0;
                 var s3Ms = (bestS3 != null && bestS3 > 0) ? Math.round(bestS3 * 1000) : 0;
                 endRaceTimes.innerHTML =
-                    '<div class="row"><span>Best lap</span><span>' + (hasRecord ? msToDisplay(lapMs) : '—') + '</span></div>' +
+                    '<div class="row"><span>' + t('Best lap') + '</span><span>' + (hasRecord ? msToDisplay(lapMs) : '—') + '</span></div>' +
                     '<div class="row"><span>S1</span><span>' + msToDisplay(s1Ms) + '</span></div>' +
                     '<div class="row"><span>S2</span><span>' + msToDisplay(s2Ms) + '</span></div>' +
                     '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>' +
-                    (raceOptions.mode === 'race' ? '<p class="modal-desc">Only Time Attack laps count for the leaderboard.</p>' : '');
+                    (raceOptions.mode === 'race' ? '<p class="modal-desc">' + t('Only Time Attack laps count for the leaderboard.') + '</p>' : '');
                 endRaceSubmitBtn.disabled = !hasRecord || !RACING_API_BASE;
             });
 
@@ -3161,13 +3167,13 @@
                     if (r.ok && data.ok) {
                         if (data.owner_token) try { localStorage.setItem(ownerKey(), data.owner_token); } catch (e) {}
                         boardLoaded = false;
-                        alert('Record submitted.');
+                        alert(t('Record submitted.'));
                         exitToGarage();
                     } else {
-                        alert(data.error || 'Failed to submit record.');
+                        alert(t(data.error || 'Failed to submit record.'));
                     }
                 } catch (e) {
-                    alert('Could not connect to server.');
+                    alert(t('Could not connect to server.'));
                 }
                 endRaceSubmitBtn.disabled = false;
             });
@@ -3200,7 +3206,7 @@
                     return va - vb;
                 });
                 if (sorted.length === 0) {
-                    listEl.innerHTML = '<div class="records-empty">No records yet.<br>Complete a race and submit your time!</div>';
+                    listEl.innerHTML = '<div class="records-empty">' + t('No records yet.') + '<br>' + t('Complete a race and submit your time!') + '</div>';
                     return;
                 }
                 listEl.innerHTML = sorted.map(function (row, i) {
@@ -3218,15 +3224,15 @@
                 if (trigger) trigger.preventDefault?.();
                 if (modal) modal.classList.remove('hidden');
                 if (RACING_API_BASE) {
-                    listEl.innerHTML = '<div class="records-empty">Loading…</div>';
+                    listEl.innerHTML = '<div class="records-empty">' + t('Loading…') + '</div>';
                     fetch(RACING_API_BASE + '/api/records').then(function (r) { return r.json(); }).then(function (data) {
                         recordsData = (data && data.list) ? data.list : [];
                         render();
                     }).catch(function () {
-                        listEl.innerHTML = '<div class="records-empty">Connection failed.</div>';
+                        listEl.innerHTML = '<div class="records-empty">' + t('Connection failed.') + '</div>';
                     });
                 } else {
-                    listEl.innerHTML = '<div class="records-empty">API is not configured.</div>';
+                    listEl.innerHTML = '<div class="records-empty">' + t('API is not configured.') + '</div>';
                 }
             }
 
@@ -3254,9 +3260,9 @@
                 c.setAttribute('aria-pressed', String(on));
             });
             document.getElementById('garageName').textContent = getVehicleDisplayName(id);
-            document.getElementById('garagePrice').textContent = locked ? (store.sales ? PAID_VEHICLE_PRICE[id] + ', one-time purchase' : 'Not on sale right now') : isPaidVehicle(id) && store.mode !== 'free' ? 'Unlocked' : 'Free';
+            document.getElementById('garagePrice').textContent = locked ? (store.sales ? t('{price}, one-time purchase', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale right now')) : t(isPaidVehicle(id) && store.mode !== 'free' ? 'Unlocked' : 'Free');
             const racing = raceOptions.mode === 'race', trait = traitOf(id);
-            document.getElementById('garageTrait').replaceChildren(...racing ? [Object.assign(document.createElement('b'), { textContent: trait.name }), ' ' + trait.text] : []);
+            document.getElementById('garageTrait').replaceChildren(...racing ? [Object.assign(document.createElement('b'), { textContent: t(trait.name) }), ' ' + t(trait.text)] : []);
             const bars = [['Speed', (stats.topSpeedKmh - 220) / 130, stats.topSpeedKmh + ' km/h'], ['Corner', stats.cornering / 100, stats.cornering], ['Accel', stats.accelMultiplier / 1.3, stats.accelMultiplier + '×']];
             for (const [name, value, text] of bars) {
                 document.getElementById('stat' + name).style.transform = 'scaleX(' + Math.min(1, value) + ')';
@@ -3269,7 +3275,7 @@
             if (agree.dataset.vehicle !== id) { agree.checked = false; agree.dataset.vehicle = id; }
             document.getElementById('buyTerms').hidden = !buying;
             btn.disabled = locked && !(buying && agree.checked);
-            btn.textContent = !locked ? 'Start race' : buying ? 'Buy for ' + PAID_VEHICLE_PRICE[id] + ' with PayPal' : 'Not on sale';
+            btn.textContent = !locked ? t('Start race') : buying ? t('Buy for {price} with PayPal', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale');
         }
         /** 잠긴 유료 차량도 3D로 미리 볼 수 있다. 결제는 구매 버튼을 눌러야 진행된다. */
         function selectVehicle(id) {
@@ -3329,7 +3335,7 @@
                 }
                 const origText = btn.textContent;
                 btn.disabled = true;
-                btn.textContent = 'Loading…';
+                btn.textContent = t('Loading…');
                 loadPlayerCar(selectedVehicleId)
                     .then(ok => {
                         updateGarage();
@@ -3342,7 +3348,7 @@
                         btn.disabled = false;
                         btn.textContent = origText;
                         // console.error('차량 로드 실패:', err);
-                        alert('Failed to load vehicle. Refresh (F5) and try again.');
+                        alert(t('Failed to load vehicle. Refresh (F5) and try again.'));
                     });
             });
 
@@ -3362,10 +3368,10 @@
                 btn.addEventListener('click', function() {
                     var email = (input.value || '').trim().toLowerCase();
                     if (!email) {
-                        result.textContent = 'Please enter your email.';
+                        result.textContent = t('Please enter your email.');
                         return;
                     }
-                    result.textContent = 'Checking…';
+                    result.textContent = t('Checking…');
                     var apiBase = RACING_API_BASE || '';
                     var url = (apiBase ? apiBase + '/' : '/') + 'api/request-unlock-link';
                     fetch(url, {
@@ -3376,18 +3382,18 @@
                         .then(function(r) { return r.json(); })
                         .then(function(data) {
                             if (data && data.ok && data.sent) {
-                                result.textContent = data.message || 'An activation link was sent to your email. Check your inbox.';
+                                result.textContent = t(data.message || 'An activation link was sent to your email. Check your inbox.');
                             } else if (data && data.ok && data.token && data.vehicleId) {
                                 var link = location.origin + location.pathname.replace(/\/$/, '') + '?activate=' + encodeURIComponent(data.token);
                                 var msg = (data.message || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-                                result.innerHTML = msg + '<br><br><a href="' + link + '" id="unlockLinkOpen">Click this link to unlock on this device.</a>';
+                                result.innerHTML = msg + '<br><br><a href="' + link + '" id="unlockLinkOpen">' + t('Click this link to unlock on this device.') + '</a>';
                                 var openEl = document.getElementById('unlockLinkOpen');
                                 if (openEl) openEl.addEventListener('click', function(e) { e.preventDefault(); location.href = link; });
                             } else {
-                                result.textContent = (data && data.error) ? data.error : 'No purchase found for this email.';
+                                result.textContent = t((data && data.error) || 'No purchase found for this email.');
                             }
                         })
-                        .catch(function() { result.textContent = 'Request failed. Please check your network.'; });
+                        .catch(function() { result.textContent = t('Request failed. Please check your network.'); });
                 });
             })();
         })();
@@ -3471,11 +3477,12 @@
             } else if (menuOpen || gameOver) return;
             else if (e.code === 'KeyR') runF1LightsSequence();
             else if (e.code === 'KeyC') cycleCamera();
-            else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast('Racing line ' + (guide.enabled ? 'on' : 'off')); }
+            else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast(t(guide.enabled ? 'Racing line on' : 'Racing line off')); }
             else if (e.code === 'KeyT') returnToTrack();
             else if (pitRun && /^(Digit|Numpad)[123]$/.test(e.code)) choosePitTyre(['soft', 'medium', 'hard'][e.code.slice(-1) - 1]);
         });
         const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack() });
+        translatePage(); // 방금 만든 터치 버튼까지
         /** 터치 입력을 게임패드와 같은 모양으로 합친다. 자동 가속은 소등 후 브레이크를 밟지 않는 동안 켜진다. */
         function withTouch(pad) {
             if (!IS_TOUCH) return pad;
@@ -3535,7 +3542,7 @@
         let cameraMode = 0;
         function cycleCamera() {
             cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
-            showToast('Camera: ' + CAMERA_MODES[cameraMode]);
+            showToast(t('Camera: {view}', { view: t(CAMERA_MODES[cameraMode]) }));
         }
         function updateOnboardCamera() {
             _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
@@ -3905,7 +3912,7 @@
             const totalSec = survivalTime;
             const totalStr = Math.floor(totalSec / 60) + ':' + (Math.floor(totalSec % 60)).toString().padStart(2, '0');
             if (_hudTotalTime && _hudLastTotalTime !== totalStr) { _hudTotalTime.textContent = totalStr; _hudLastTotalTime = totalStr; }
-            const lapStr = racers ? Math.min(lapCount, Number(raceOptions.laps)) + '/' + raceOptions.laps : quali ? 'Quali' : String(lapCount);
+            const lapStr = racers ? Math.min(lapCount, Number(raceOptions.laps)) + '/' + raceOptions.laps : quali ? t('Quali') : String(lapCount);
             if (_hudLapCount && _hudLastLapCount !== lapStr) { _hudLapCount.textContent = lapStr; _hudLastLapCount = lapStr; }
             const currLapSec = survivalTime - lapStartSessionTime;
             const currLapStr = formatLapTime(currLapSec);
@@ -3947,7 +3954,7 @@
                 gapStr = other.name + (seconds === null ? '' : (playerPosition === 1 ? ' -' : ' +') + seconds.toFixed(1) + 's');
             } else if (!racers && ghost.best) {
                 delta = hasLeftFinishLine ? ghost.deltaAt(playerLoc.s, survivalTime - lapStartSessionTime) : null;
-                gapStr = delta === null ? 'Ghost ' + formatTime(ghost.best.lapTime) : (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2) + 's vs best';
+                gapStr = delta === null ? t('Ghost {time}', { time: formatTime(ghost.best.lapTime) }) : t('{delta}s vs best', { delta: (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2) });
             }
             if (gapStr !== _hudLastGap) {
                 const gapEl = document.getElementById('raceGap');
@@ -3964,7 +3971,7 @@
             ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';
             ersBar.classList.toggle('active', ers.active);
             const boost = document.getElementById('slipstream');
-            const boostText = ers.overtake > 0 ? 'OVERTAKE ' + ers.overtake.toFixed(1) : 'SLIPSTREAM';
+            const boostText = ers.overtake > 0 ? t('OVERTAKE {left}', { left: ers.overtake.toFixed(1) }) : t('SLIPSTREAM');
             if (boost.textContent !== boostText) boost.textContent = boostText;
             boost.classList.toggle('on', slipstream || ers.overtake > 0);
             document.body.classList.toggle('overtake', ers.overtake > 0);
@@ -4060,6 +4067,21 @@
             document.getElementById('installClose').addEventListener('click', () => modal.classList.add('hidden'));
         }
 
+        const langBtn = document.getElementById('langBtn');
+        function showLangButton() {
+            langBtn.textContent = lang === 'ko' ? 'English' : '한국어';
+            langBtn.lang = lang === 'ko' ? 'en' : 'ko';
+        }
+        showLangButton();
+        langBtn.addEventListener('click', () => {
+            setLanguage(lang === 'ko' ? 'en' : 'ko');
+            showLangButton();
+            document.getElementById('nicknameError').textContent = '';
+            boardLoaded = false;
+            renderStartInfo();
+            refreshGarageCards();
+        });
+
         let boardLoaded = false;
         /** 첫 화면의 내 기록과 상위 랭킹 */
         function renderStartInfo() {
@@ -4075,14 +4097,14 @@
             if (best) {
                 const b = document.createElement('b');
                 b.textContent = formatTime(best.time);
-                el.append('Your best lap: ', b, ' in ' + getVehicleDisplayName(best.id));
+                el.append(t('Your best lap: '), b, t(' in {car}', { car: getVehicleDisplayName(best.id) }));
             }
             if (boardLoaded) return;
             const note = document.getElementById('startBoardNote');
             fetch(RACING_API_BASE + '/api/records').then(r => r.json()).then(data => {
                 const rows = (Array.isArray(data.list) ? data.list : []).filter(r => r.best_lap_ms > 0).sort((a, b) => a.best_lap_ms - b.best_lap_ms).slice(0, 5);
                 boardLoaded = true;
-                note.textContent = rows.length ? '' : 'No laps submitted yet. Set the first one.';
+                note.textContent = rows.length ? '' : t('No laps submitted yet. Set the first one.');
                 document.getElementById('startBoardList').replaceChildren(...rows.map((r, i) => {
                     const li = document.createElement('li'), rank = document.createElement('span'), who = document.createElement('span'), car = document.createElement('small'), time = document.createElement('span');
                     rank.textContent = i + 1;
@@ -4094,7 +4116,7 @@
                     li.append(rank, who, time);
                     return li;
                 }));
-            }).catch(() => { note.textContent = 'The leaderboard is not available right now.'; });
+            }).catch(() => { note.textContent = t('The leaderboard is not available right now.'); });
         }
 
         function towerRow(place, color, name, value) {
@@ -4127,7 +4149,7 @@
             if (!racers) { if (el.firstChild) el.replaceChildren(); return; }
             el.replaceChildren(...standings.map((r, i) => {
                 const gap = i ? control.gap(standings[0], r) : null;
-                const li = towerRow(i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)], r.name, r.pit || (r.me && pitRun) ? 'PIT' : i === 0 ? 'Leader' : gap === null ? '' : '+' + gap.toFixed(1));
+                const li = towerRow(i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)], r.name, r.pit || (r.me && pitRun) ? t('PIT') : i === 0 ? t('Leader') : gap === null ? '' : '+' + gap.toFixed(1));
                 if (r.me) li.className = 'me';
                 // 휴대폰에서는 내 앞뒤 차만 보인다.
                 else if (Math.abs(i - Math.max(1, Math.min(standings.length - 2, playerPosition - 1))) > 1) li.className = 'far';
