@@ -14,6 +14,7 @@ const LEVELS = {
 const BRAKE = 70;
 const CAR_LENGTH = 8.5;
 const SHOVE = 0.12;    // 옆에서 밀 때 상대가 한 스텝에 밀려나는 거리
+const SIDE_GRIP = 34;  // 옆으로 움직이는 속도를 바꾸는 한계 (단위/초²)
 const SIDE_ROOM = 0.7; // 나란히 달릴 때 남기는 틈
 const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'kysman'];
 /** pace: 기본 실력, attack·defend: 코너마다 시도할 확률, errors: 코너마다 실수할 확률 */
@@ -69,9 +70,11 @@ export class AIRacers {
                 pit: null,
                 overtake: 0, // 남은 추월 모드(초)
                 pose: {},
+                side: 0,     // 옆으로 움직이는 속도
+                view: null,  // 화면에 보일 자세(관성이 있는 값)
             };
         });
-        for (const c of this.cars) line.sample(c.progress, c.lateral, c.pose);
+        for (const c of this.cars) this.place(c);
     }
 
     /** player: { progress, lateral, speed, halfWidth } (속도는 단위/초) */
@@ -140,7 +143,11 @@ export class AIRacers {
             car.lane += (Math.max(lo, Math.min(hi, Math.max(laneMin, Math.min(laneMax, wanted)))) - car.lane) * Math.min(1, dt * (beside ? 6 : 2));
             // 멈춰 선 차 뒤에 갇히지 않도록 느릴 때도 조금은 옆으로 움직인다.
             const maxSide = Math.max(1.5, Math.min(9, car.speed * 0.12)) * dt;
-            car.lateral += Math.max(-maxSide, Math.min(maxSide, car.lane - car.lateral));
+            // 옆으로 움직이는 데도 관성이 있어, 속도를 조금씩만 바꾼다. 끝에 가까우면 미리 늦춘다.
+            const away = car.lane - car.lateral, limit = maxSide / dt;
+            const goal = Math.sign(away) * Math.min(limit, Math.sqrt(2 * SIDE_GRIP * 0.6 * Math.abs(away)), Math.abs(away) * 5);
+            car.side += Math.max(-SIDE_GRIP * dt, Math.min(SIDE_GRIP * dt, goal - car.side));
+            car.lateral += car.side * dt;
 
             if (car.finishTime !== null) target = Math.min(target, 90);
             if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * grip * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
@@ -158,12 +165,49 @@ export class AIRacers {
             if (car.finishTime === null && car.progress >= finishDistance) car.finishTime = raceTime;
         }
         this.separate(dt);
-        for (const car of this.cars) this.place(car);
+        for (const car of this.cars) this.place(car, dt);
     }
 
-    place(car) {
-        if (car.pit) this.pitLane.pose(car.pit, car.pose);
-        else this.line.sample(car.progress, car.lateral, car.pose);
+    /**
+     * 화면에 놓을 자세. 계산 위치를 그대로 쓰면 미세한 보정까지 보여 떨리므로 짧은 관성을 둔다.
+     * dt가 0이면(접촉으로 밀린 직후) 관성은 그대로 두고 위치만 다시 잡는다.
+     */
+    place(car, dt = 0) {
+        const { pose } = car;
+        let v = car.view;
+        if (car.pit) {
+            this.pitLane.pose(car.pit, pose);
+            car.view = { lat: car.lateral, latSpeed: 0, heading: pose.heading, slope: pose.slope, turn: 0, speed: car.speed, roll: 0, pitch: 0 };
+            pose.roll = pose.pitch = pose.steer = 0;
+            return;
+        }
+        this.line.sample(car.progress, v ? v.lat : car.lateral, pose);
+        if (!v || Math.abs(angle(pose.heading - v.heading)) > 0.6) {
+            v = car.view = { lat: car.lateral, latSpeed: 0, heading: pose.heading, slope: pose.slope, turn: 0, speed: car.speed, roll: 0, pitch: 0 };
+            this.line.sample(car.progress, v.lat, pose);
+        } else if (dt > 0) {
+            // 옆 위치: 임계 감쇠 스프링이라 넘치지 않고 따라붙는다.
+            const w = 14, pull = (car.lateral - v.lat) * w * w - v.latSpeed * 2 * w;
+            v.latSpeed += pull * dt;
+            v.lat += v.latSpeed * dt;
+            // 방향: 경로의 꺾인 마디를 부드럽게 잇고, 차선을 바꾸는 쪽으로 앞머리를 돌린다.
+            const facing = pose.heading - Math.atan2(v.latSpeed, Math.max(25, car.speed)) * 0.9;
+            const h = 16, turnPull = angle(facing - v.heading) * h * h - v.turn * 2 * h;
+            v.turn += turnPull * dt;
+            v.heading = angle(v.heading + v.turn * dt);
+            const ease = Math.min(1, dt * 9);
+            v.slope += (pose.slope - v.slope) * ease;
+            const push = (car.speed - v.speed) / dt;
+            v.speed = car.speed;
+            v.pitch += (Math.max(-0.014, Math.min(0.03, -push * 0.0005)) - v.pitch) * Math.min(1, dt * 6);
+            v.roll += (Math.max(-0.045, Math.min(0.045, v.turn * car.speed * 0.0006)) - v.roll) * Math.min(1, dt * 6);
+            this.line.sample(car.progress, v.lat, pose);
+        }
+        pose.heading = v.heading;
+        pose.slope = v.slope;
+        pose.roll = v.roll;
+        pose.pitch = v.pitch;
+        pose.steer = Math.max(-1, Math.min(1, -v.turn * 1.1)); // 앞바퀴가 꺾인 정도
     }
 
     wantsPit(car, finishDistance) {
@@ -191,7 +235,7 @@ export class AIRacers {
         // 본선의 차들이 보기에는 오른쪽 멀리 있다가 합류할 때 다가온다.
         const left = lane.length - pit.d;
         car.lateral = left < 150 ? 4 + 26 * left / 150 : Math.min(30, 3 + pit.d * 0.15);
-        if (left <= 0.5) { car.pit = null; car.lane = car.lateral = 4; }
+        if (left <= 0.5) { car.pit = null; car.lane = car.lateral = 4; car.side = 0; }
     }
 
     /** 지금부터 약 40 앞까지 가장 좁은 곳의 [왼쪽, 오른쪽] 여유 */
@@ -260,11 +304,12 @@ export class AIRacers {
     }
 
     /** 도로 안에서만 옆으로 민다. 밀지 못하고 남은 거리를 돌려준다. */
-    shift(car, amount) {
+    shift(car, amount, seen = false) {
         if (car.pit) return amount;
         const { 3: left, 4: right } = this.line.points[this.line.indexAt(this.line.wrap(car.progress))];
         const from = car.lateral;
         car.lateral = Math.max(Math.min(from, -left - 2), Math.min(Math.max(from, right + 2), from + amount));
+        if (seen && car.view) car.view.lat += car.lateral - from; // 플레이어와 닿았을 때는 보이는 위치도 바로 밀린다
         return amount - (car.lateral - from);
     }
 
@@ -306,14 +351,14 @@ export class AIRacers {
                 result.nx = hit.nx;
                 result.nz = hit.nz;
                 const theirs = Math.min(SHOVE * trait.shove, depth * (trait.shove > 1 ? 0.8 : 0.5));
-                const moved = theirs - Math.abs(this.shift(car, -Math.sign(across) * theirs));
+                const moved = theirs - Math.abs(this.shift(car, -Math.sign(across) * theirs, true));
                 mine -= moved * Math.abs(across); // 비스듬히 닿으면 옆으로 민 만큼 다 벌어지지는 않는다
             }
             if (mine > 0) {
                 if (move(hit.nx * mine, hit.nz * mine)) { body.x += hit.nx * mine; body.z += hit.nz * mine; }
                 else {
                     // 벽에 끼면 상대가 비켜나고, 상대도 더 갈 곳이 없으면 앞이나 뒤로 빠진다.
-                    const rest = Math.abs(this.shift(car, -across * mine));
+                    const rest = Math.abs(this.shift(car, -across * mine, true));
                     if (rest > 0.01) car.progress -= (along < 0 ? -1 : 1) * Math.min(rest, 0.6);
                 }
             }
@@ -328,6 +373,8 @@ export class AIRacers {
         return d > this.line.length / 2 ? d - this.line.length : d;
     }
 }
+
+const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** { 이름: 확률 } 중 하나 */
 function pick(odds) {

@@ -2762,7 +2762,7 @@
                 const car = rivalCars[i];
                 if (!car) return;
                 car.position.set(c.pose.x, c.pose.y + PLAYER_HEIGHT_ABOVE_TRACK, c.pose.z);
-                car.rotation.set(-Math.atan(c.pose.slope), c.pose.heading, 0, 'YXZ');
+                car.rotation.set(-Math.atan(c.pose.slope) + c.pose.pitch, c.pose.heading, c.pose.roll, 'YXZ');
             });
         }
 
@@ -4073,7 +4073,7 @@
             if (start) {
                 const target = menuScene.drive(dt);
                 placeCars(menuScene.racers.cars);
-                rivalLooks.forEach((look, i) => look.update(dt, { speed: menuScene.racers.cars[i].speed }));
+                rivalLooks.forEach((look, i) => look.update(dt, { speed: menuScene.racers.cars[i].speed, steer: menuScene.racers.cars[i].pose.steer }));
                 followShadow(target);
             } else {
                 menuScene.showroom(dt, player.position, Math.min(388, window.innerWidth * 0.33) / window.innerWidth);
@@ -4208,7 +4208,7 @@
                     playerLook.studio = 0;
                     playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0 });
                 }
-                if (racers) rivalLooks.forEach((look, i) => look.update(dt, { speed: racers.cars[i].speed }));
+                if (racers) rivalLooks.forEach((look, i) => look.update(dt, { speed: racers.cars[i].speed, steer: racers.cars[i].pose.steer }));
                 tyreEffects.render(dt);
                 resolution.frame(dt);
                 updateHUD();
