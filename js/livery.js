@@ -9,7 +9,7 @@ export const DECAL = { sideHeight: SIDE_H, topHalf: TOP_Z };
  */
 const LIVERY = {
     kysman: { number: '7', ink: '#ffffff', edge: '#06337a', side: [['PITWALL', 0.1, 0.118, 0.034, '#ffffff', 0.2], ['LATE BRAKE CLUB', 0.09, 0.083, 0.013, '#bcd4f7', 0.2]], numberSide: [0.2, 0.172, 0.062], numberTop: [-0.362, 0.05], roundel: '#ffffff', topInk: '#0b3f96' },
-    redBlack: { number: '66', ink: '#ffffff', edge: '#c40c14', side: [['TURN TEN', 0.115, 0.1, 0.026, '#ffffff', 0.2], ['GRAVEL TRAP', 0.115, 0.077, 0.0115, '#ff4a42', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
+    redBlack: { number: '66', ink: '#ffffff', edge: '#c40c14', side: [['TURN TEN', 0.15, 0.081, 0.021, '#ffffff', 0.2], ['GRAVEL TRAP', 0.137, 0.062, 0.0095, '#ffffff', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.188, 0.036], topInk: '#101114', topEdge: '#ffffff' },
     white: { number: '23', topInk: '#ffffff', ink: '#0d0f13', edge: '#12a79f', side: [['SECTOR PURPLE', 0.105, 0.1, 0.021, '#0d0f13', 0.21], ['FULL SEND', 0.105, 0.077, 0.012, '#0b8f88', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
     green: { number: '41', ink: '#0d1408', edge: '#ffffff', side: [['BOX BOX BOX', 0.11, 0.1, 0.023, '#0d1408', 0.2], ['LATE BRAKE CLUB', 0.11, 0.077, 0.0115, '#ffffff', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
     tcrWhite: { number: '92', ink: '#0d0f13', edge: '#d8232a', side: [['PITWALL RADIO', 0.03, 0.062, 0.021, '#0d0f13', 0.26]], numberSide: [0.03, 0.118, 0.07], numberTop: [-0.33, 0.075] },
@@ -67,7 +67,7 @@ export function createDecals(id) {
         g.fill();
     }
     g.scale(1, 1.5); // 비스듬히 보이는 면이라 길게 늘인다
-    write(g, livery.number, 0, 0, ts * W, livery.topInk || livery.ink, 0, livery.roundel ? null : livery.edge);
+    write(g, livery.number, 0, 0, ts * W, livery.topInk || livery.ink, 0, livery.roundel ? null : livery.topEdge || livery.edge);
     g.restore();
     const map = new THREE.CanvasTexture(canvas);
     map.encoding = THREE.LinearEncoding; // 셰이더에서 직접 편다

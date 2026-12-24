@@ -20,6 +20,7 @@ python -m http.server 5401
 - 예선: 차고에서 레이스를 시작하면 한 바퀴를 혼자 달려 출발 순서를 정한다(`beginEvent` → `finishQualifying` → `startRace`). AI 기록은 `simulateQualifying()`이 실제 주행 규칙으로 계산한다
 - `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
 - `js/i18n.js`: 화면 언어(영어 기본, 한국어). 영어 원문이 열쇠라서 새 문구는 `t('English')`로 쓰고 `KO`에 번역을 더한다. 태그가 섞인 문장은 `data-t`와 `KO_HTML`. `?lang=ko`로 바로 한국어로 열 수 있다
+- `js/race-car.js`: 새 방식의 차(지금은 redBlack). 모델 `assets/Cars/opt/wave.bin`은 `tools/build-car.mjs`가 Meshy 원본(CC BY 4.0, 저장소에는 없음)을 다듬고 부품을 붙여 만든다
 - `js/cockpit.js`, `js/speed-feel.js`: 조종석(핸들·헤일로, 화면 위에 겹쳐 그림)과 고개 쏠림·떨림·공기 줄기. 시점 위치는 `index.html`의 `MOUNTS`. 움직임 줄이기 설정에서는 떨림을 끈다
 - `js/rear-view.js`: 조종석 거울(작은 화면에 몇 프레임마다 한 번 그림)과 `B`를 누르는 동안의 뒤돌아보기
 - `js/weather.js`: 비(흐린 하늘, 빗줄기, 물보라, 카메라 물방울). 젖은 노면은 `track-look.js`의 `WET`. 젖음은 0~1 값이라 서서히 바꿀 수 있다. 타임어택은 늘 맑다

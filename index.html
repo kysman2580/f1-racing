@@ -1266,6 +1266,7 @@
     import { dressCar } from './js/car-look.js';
     import { enhanceTrack } from './js/track-look.js';
     import { wearRoad } from './js/road-wear.js';
+    import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
@@ -1502,7 +1503,7 @@
             const center = box.getCenter(new THREE.Vector3());
             const size = box.getSize(new THREE.Vector3());
             // clone()이 userData를 통째로 복사하므로 열거되지 않게 둔다.
-            Object.defineProperty(gltfScene.userData, 'look', { value: dressCar(gltfScene, vehicleId, { lite: IS_TOUCH || rival, rival }), configurable: true });
+            Object.defineProperty(gltfScene.userData, 'look', { value: (gltfScene.userData.parts ? dressRaceCar : dressCar)(gltfScene, vehicleId, { lite: IS_TOUCH || rival, rival }), configurable: true });
             gltfScene.position.sub(center);
             const maxDim = Math.max(size.x, size.y, size.z);
             if (maxDim <= 0) return gltfScene;
@@ -2027,7 +2028,7 @@
             default:  "assets/Cars/opt/kysman.glb",
             kysman:   "assets/Cars/opt/kysman.glb",
             tcrWhite: "assets/Cars/opt/tcrWhite.glb",
-            redBlack: "assets/Cars/opt/redBlack.glb",
+            redBlack: "assets/Cars/opt/wave.bin",
             white:    "assets/Cars/opt/white.glb",
             green:    "assets/Cars/opt/green.glb"
         };
@@ -2192,7 +2193,8 @@
             const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE[id]) ?? PLAYER_CAR_SIZE;
             const token = ++carLoadToken;
             return new Promise((resolve, reject) => {
-                loader.load(path, (gltf) => {
+                const load = path.endsWith('.bin') ? (url, done, progress, fail) => loadRaceCar(IS_TOUCH ? url.replace('/opt/', '/opt/m/') : url).then(scene => done({ scene })).catch(fail) : loader.load.bind(loader);
+                load(path, (gltf) => {
                     // 그 사이 다른 차를 골랐으면 늦게 도착한 모델은 버린다.
                     if (token !== carLoadToken) return resolve(false);
                     for (const child of [...player.children]) if (child !== brakeLight && child !== flame) player.remove(child);

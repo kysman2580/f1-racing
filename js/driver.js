@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** 조종석에 앉은 드라이버의 헬멧 [앞으로, 위로, 크기] */
-const SEAT = { default: [0.1, 0.9, 0.25], kysman: [0.12, 1.02, 0.28] };
+const SEAT = { default: [0.1, 0.9, 0.25], kysman: [0.12, 1.02, 0.28], redBlack: [0.14, 0.84, 0.2] };
 const COLOURS = { kysman: ['#0a62c8', '#f4f6f8'], redBlack: ['#d01219', '#f4f6f8'], white: ['#f4f6f8', '#12a79f'], green: ['#f4f6f8', '#4fae0a'] };
 
 /** 헬멧을 만든다. 일반 차(실내가 안 보이는 차)에는 없다. */
@@ -25,7 +25,7 @@ export function createDriver(id) {
     map.wrapS = THREE.RepeatWrapping;
     map.magFilter = map.minFilter = THREE.LinearFilter;
     map.needsUpdate = true;
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), new THREE.MeshStandardMaterial({ map, roughness: 0.22, metalness: 0.1 }));
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.MeshStandardMaterial({ map, roughness: 0.22, metalness: 0.1 }));
     const [forward, height, size] = SEAT[id] || SEAT.default;
     helmet.scale.set(size * 0.92, size * 1.04, size * 1.1);
     helmet.position.set(0, height, forward);

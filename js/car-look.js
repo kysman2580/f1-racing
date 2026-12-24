@@ -268,7 +268,7 @@ function roundTyres(geometry, front, rear, tyre) {
 
 let shadowTexture = null;
 /** 차 바로 아래의 부드러운 그림자. 바퀴 네 곳이 조금 더 진하다. */
-function contactShadow() {
+export function contactShadow() {
     if (!shadowTexture) {
         const canvas = document.createElement('canvas');
         canvas.width = 64;
