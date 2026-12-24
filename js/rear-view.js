@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+/** 거울에서는 알아보기 어려운 건물과 철조망 기둥 */
+const SKIP = /bldg|bldn|brkhs|tent|fncposts|gurder|concrt|mtla/i;
 const SKY = new THREE.Color(0x9cc3e6);
 const _offset = new THREE.Vector3(), _clear = new THREE.Color();
 
@@ -28,6 +30,11 @@ export class RearView {
         const { renderer } = this, shadows = renderer.shadowMap.autoUpdate, alpha = renderer.getClearAlpha(), background = scene.background;
         renderer.getClearColor(_clear);
         this.place(this.mirror, car, 1.35, 0.6);
+        if (!this.skipped?.length) {
+            this.skipped = [];
+            scene.traverse(m => { if (m.isMesh && !Array.isArray(m.material) && SKIP.test(m.material.name)) this.skipped.push(m); });
+        }
+        for (const m of this.skipped) m.visible = false;
         car.visible = false;
         scene.background = null;
         renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 그대로 쓴다
@@ -39,6 +46,7 @@ export class RearView {
         renderer.shadowMap.autoUpdate = shadows;
         scene.background = background;
         car.visible = true;
+        for (const m of this.skipped) m.visible = true;
     }
 
     /** 뒷날개 위에서 뒤를 본다. */

@@ -1,8 +1,29 @@
 import * as THREE from 'three';
 
 const LEDS = 12;
-const _wrist = new THREE.Vector3(), _along = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const _wrist = new THREE.Vector3(), _along = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _color = new THREE.Color();
 const LED_ON = ['#27e36b', '#27e36b', '#27e36b', '#27e36b', '#27e36b', '#ff3b30', '#ff3b30', '#ff3b30', '#ff3b30', '#3f7bff', '#3f7bff', '#3f7bff'];
+
+/** 움직이지 않는 부품을 재질별로 한 덩어리로 합쳐 그리는 횟수를 줄인다. keep은 그대로 둔다. */
+function mergeParts(group, keep = []) {
+    group.updateMatrixWorld(true);
+    const inverse = group.matrixWorld.clone().invert(), byMaterial = new Map();
+    group.traverse(m => { if (m.isMesh && !keep.includes(m)) byMaterial.set(m.material, [...(byMaterial.get(m.material) || []), m]); });
+    for (const [material, meshes] of byMaterial) {
+        const position = [], normal = [], uv = [];
+        for (const mesh of meshes) {
+            const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+            g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
+            position.push(...g.attributes.position.array);
+            normal.push(...g.attributes.normal.array);
+            uv.push(...g.attributes.uv.array);
+            mesh.parent.remove(mesh);
+        }
+        const merged = new THREE.BufferGeometry();
+        for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2]]) merged.setAttribute(name, new THREE.BufferAttribute(new Float32Array(data), size));
+        group.add(new THREE.Mesh(merged, material));
+    }
+}
 
 /**
  * 조종석: 핸들, 손, 헤일로. 세상과 따로 그려 위에 겹치므로 카메라의 near 값이나 차 모델에 영향을 받지 않는다.
@@ -26,6 +47,8 @@ export class Cockpit {
         this.scene.add(this.body);
         this.formula = this.buildFormula();
         this.coupe = this.buildCoupe();
+        mergeParts(this.formula);
+        mergeParts(this.coupe);
         this.body.add(this.formula, this.coupe);
         this.sleeve = new THREE.MeshStandardMaterial({ color: 0x0e121c, roughness: 0.9 });
         this.arms = [];
@@ -105,12 +128,12 @@ export class Cockpit {
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.098, 0.0575), new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false }));
         screen.position.set(0, 0.012, 0.0052);
         wheel.add(screen);
-        this.leds = Array.from({ length: LEDS }, (_, i) => {
-            const led = new THREE.Mesh(new THREE.CircleGeometry(0.0034, 12), new THREE.MeshBasicMaterial({ color: 0x20242b, toneMapped: false }));
-            led.position.set((i - (LEDS - 1) / 2) * 0.0098, 0.051, 0.0052);
-            wheel.add(led);
-            return led;
-        });
+        this.leds = new THREE.InstancedMesh(new THREE.CircleGeometry(0.0034, 12), new THREE.MeshBasicMaterial({ toneMapped: false }), LEDS);
+        for (let i = 0; i < LEDS; i++) {
+            this.leds.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - (LEDS - 1) / 2) * 0.0098, 0.051, 0.0052));
+            this.leds.setColorAt(i, _color.set('#20242b'));
+        }
+        wheel.add(this.leds);
         // 버튼과 다이얼
         const knob = (x, y, color, radius = 0.0068) => {
             const b = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.008, 16), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
@@ -142,6 +165,7 @@ export class Cockpit {
             this.scene.add(arm);
             this.arms.push({ arm, wrist: new THREE.Vector3(side * 0.17, -0.02, 0.035), elbow: new THREE.Vector3(side * 0.24, -0.5, -0.12) });
         }
+        mergeParts(wheel, [this.leds, screen]);
         this.scene.add(wheel);
     }
 
@@ -168,7 +192,8 @@ export class Cockpit {
         const lit = rpm > 0.985 && Math.floor(time * 14) % 2 ? 0 : Math.round(Math.max(0, (rpm - 0.35) / 0.63) * LEDS);
         if (lit !== this.lit) {
             this.lit = lit;
-            this.leds.forEach((led, i) => led.material.color.set(i < lit ? LED_ON[i] : '#20242b'));
+            for (let i = 0; i < LEDS; i++) this.leds.setColorAt(i, _color.set(i < lit ? LED_ON[i] : '#20242b'));
+            this.leds.instanceColor.needsUpdate = true;
         }
         const text = [gear, speed, Math.round(ers * 25), boost, position].join();
         if (text === this.last) return;

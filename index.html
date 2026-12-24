@@ -2758,12 +2758,16 @@
         function placeRivals() {
             if (racers) placeCars(racers.cars);
         }
+        const shadowCenter = new THREE.Vector3(); // 지금 화면의 중심이 되는 차
         function placeCars(cars) {
             cars.forEach((c, i) => {
                 const car = rivalCars[i];
                 if (!car) return;
                 car.position.set(c.pose.x, c.pose.y + PLAYER_HEIGHT_ABOVE_TRACK, c.pose.z);
                 car.rotation.set(-Math.atan(c.pose.slope) + c.pose.pitch, c.pose.heading, c.pose.roll, 'YXZ');
+                // 멀리 있는 차는 바닥 그림자만으로 충분하다. 그림자를 다시 그리는 비용이 크다.
+                const near = car.position.distanceToSquared(shadowCenter) < 45 * 45;
+                if (car.userData.near !== near) { car.userData.near = near; car.traverse(m => { if (m.isMesh && m.geometry.attributes.aWheel) m.castShadow = near; }); }
             });
         }
 
@@ -4093,6 +4097,7 @@
         // 그림자는 보고 있는 차 주변만 선명하게 만든다.
         function followShadow(at) {
             directionalLight.target.position.copy(at).round();
+            shadowCenter.copy(at);
             directionalLight.position.copy(directionalLight.target.position).addScaledVector(SUN_DIRECTION, 130);
         }
 
