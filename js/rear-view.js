@@ -16,6 +16,7 @@ export class RearView {
         // 가까운 뒤차가 중요하므로 멀리 있는 산과 하늘은 그리지 않는다.
         this.mirror = new THREE.PerspectiveCamera(15, 5.8, 0.5, 1100);
         this.behind = new THREE.PerspectiveCamera(66, 1, 0.5, 90000);
+        this.behind.layers.enable(1);
     }
 
     /** 모델은 +z가 앞이고 카메라는 -z를 보므로, 차와 같은 방향이면 뒤를 본다. */
@@ -38,7 +39,7 @@ export class RearView {
         car.visible = false;
         scene.background = null;
         renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 그대로 쓴다
-        renderer.setClearColor(SKY, 1);
+        renderer.setClearColor(scene.fog.near < 200 ? scene.fog.color : SKY, 1);
         renderer.setRenderTarget(this.target);
         renderer.render(scene, this.mirror);
         renderer.setRenderTarget(null);

@@ -39,6 +39,7 @@ const KO = {
     // 차고
     'Back': '뒤로', 'Top speed': '최고 속도', 'Cornering': '코너링', 'Acceleration': '가속',
     'Mode': '모드', 'Race vs AI': 'AI 레이스', 'Time Attack': '타임어택', 'Easy': '쉬움', 'Normal': '보통', 'Hard': '어려움', 'Laps': '랩 수',
+    'Weather': '날씨', 'Clear': '맑음', 'Rain': '비',
     'Qualifying': '예선', 'On': '켬', 'Off': '끔', 'Start on': '시작 타이어', 'Soft': '소프트', 'Medium': '미디엄', 'Throttle': '가속', 'Auto': '자동', 'Pedal': '페달',
     'Gears': '변속', 'Manual': '수동', 'Racing line': '주행 라인', 'Steering': '조향 감도', 'Low': '낮음', 'High': '높음',
     'Start': '출발', 'Start race': '레이스 시작', 'Free': '무료', 'Unlocked': '사용 가능', 'Not on sale': '판매 안 함', 'Not on sale right now': '지금은 판매하지 않아요',

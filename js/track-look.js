@@ -5,6 +5,9 @@ export const SUN_DIRECTION = new THREE.Vector3(-0.387, 0.47, 0.794).normalize();
 
 const SIZE = 512;
 
+/** 노면이 젖은 정도(0~1). 모든 노면 재질이 함께 쓴다. */
+export const WET = { value: 0 };
+
 /** 잎과 풀은 비스듬히 봐도 번들거리지 않는다. */
 const MATTE = '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);';
 
@@ -79,6 +82,24 @@ const SURFACES = {
         lookRough = 0.62;`,
 };
 
+/** 젖은 노면: 어두워지고, 비스듬히 볼수록 흐린 하늘과 길가의 나무가 비친다. 군데군데 물이 고인다. */
+const WET_COLOUR = `
+        lookPuddle = uWet * smoothstep(0.52, 0.66, texture2D(uDetail, vLook.xz * 0.0085 + 0.3).g * 0.75 + texture2D(uDetail, vLook.zx * 0.043).g * 0.3);
+        diffuseColor.rgb *= 1.0 - uWet * (0.42 + 0.2 * lookPuddle);
+        lookHeight = mix(lookHeight, 0.5, uWet * (0.55 + 0.45 * lookPuddle));`;
+const WET_SHINE = `#include <lights_fragment_end>
+        if (uWet > 0.01) {
+            vec3 toEye = normalize(vViewPosition);
+            vec2 ripple = texture2D(uDetail, vLook.xz * 0.21).rg - 0.5;
+            vec3 surface = normalize(mix(geometry.normal, normalize((viewMatrix * vec4(ripple.x * 0.12, 1.0, ripple.y * 0.12, 0.0)).xyz), 0.75));
+            vec3 mirrored = inverseTransformDirection(reflect(-toEye, surface), viewMatrix);
+            float facing = clamp(dot(surface, toEye), 0.0, 1.0);
+            float strength = (0.07 + 0.93 * pow(1.0 - facing, 4.0)) * mix(0.5, 1.0, lookPuddle);
+            vec3 sky = mix(vec3(0.07, 0.085, 0.08), vec3(0.42, 0.46, 0.5), smoothstep(0.03, 0.26, mirrored.y));
+            reflectedLight.indirectSpecular += sky * strength * uWet;
+            reflectedLight.directSpecular *= 1.0 - 0.96 * uWet; // 흐린 날에는 해가 비치지 않는다
+        }`;
+
 function surfaceOf(name) {
     if (/rmbl/.test(name)) return 'kerb';
     if (/roadroad|roadpit|grassxroad/.test(name)) return 'asphalt';
@@ -91,14 +112,17 @@ function surfaceOf(name) {
 function addDetail(material, kind, detail, bumps) {
     material.onBeforeCompile = shader => {
         shader.uniforms.uDetail = { value: detail };
+        shader.uniforms.uWet = WET;
+        const paved = kind === 'asphalt' || kind === 'kerb';
         shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;')
-            .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + '}')
-            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = lookRough;');
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nuniform float uWet;\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;')
+            .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
+            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');');
         if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
+        if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', WET_SHINE);
         if (bumps) {
             // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

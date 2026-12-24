@@ -56,6 +56,13 @@ export class EngineAudio {
         this.windGain = ctx.createGain();
         this.windGain.gain.value = 0;
         src.connect(this.windFilter).connect(this.windGain).connect(this.master);
+        // 빗소리
+        const rainFilter = ctx.createBiquadFilter();
+        rainFilter.type = 'highpass';
+        rainFilter.frequency.value = 2200;
+        this.rainGain = ctx.createGain();
+        this.rainGain.gain.value = (this.rain || 0) * 0.05;
+        src.connect(rainFilter).connect(this.rainGain).connect(this.master);
         src.start();
     }
 
@@ -73,6 +80,11 @@ export class EngineAudio {
         const rumble = grass ? Math.min(1, speed) * 0.22 : kerb ? Math.min(1, speed) * 0.3 : slip * 0.16;
         this.tyreFilter.frequency.setTargetAtTime(grass ? 220 : kerb ? 110 + 45 * Math.sign(Math.sin(t * 160)) : 1500, t, kerb ? 0.004 : 0.05);
         this.tyreGain.gain.setTargetAtTime(rumble, t, 0.05);
+    }
+
+    setRain(level) {
+        this.rain = level;
+        this.rainGain?.gain.setTargetAtTime(level * 0.05, this.ctx.currentTime, 0.4);
     }
 
     /** 변속: 올릴 때는 짧게 끊기고, 내릴 때는 회전수를 맞추는 소리가 튄다. */
