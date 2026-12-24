@@ -262,6 +262,8 @@ export function dressCar(model, id, { lite }) {
             uniforms.uSteer.value += (-steer * 0.38 - uniforms.uSteer.value) * Math.min(1, dt * 14);
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
+        /** 타이어 옆면 띠 색. null이면 원래 색 */
+        set band(color) { if (tyres.band) uniforms.uBand.value.set(color ?? tyres.band).convertSRGBToLinear(); },
         set studio(value) { uniforms.uStudio.value = value; },
     };
 }

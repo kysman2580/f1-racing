@@ -1027,6 +1027,8 @@
                     <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></fieldset>
                 <fieldset data-option="quali"><legend>Qualifying</legend>
                     <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></fieldset>
+                <fieldset data-option="tyre"><legend>Start on</legend>
+                    <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard">Hard</button></fieldset>
                 <fieldset data-option="gas" class="touch-only"><legend>Throttle</legend>
                     <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></fieldset>
                 <fieldset data-option="gear"><legend>Gears</legend>
@@ -1078,6 +1080,10 @@
             <span class="race-info-label">BEST</span>
             <span class="race-info-value" id="bestLapTime">—</span>
         </div>
+        <div class="race-info-row" id="tyreRow" hidden>
+            <span class="race-info-label">TYRE</span>
+            <span class="race-info-value" id="tyreValue"></span>
+        </div>
     </div>
     <div id="sectorDashboard" class="race-info-panel sector-dashboard">
         <div class="sector-title">SECTOR BEST</div>
@@ -1114,6 +1120,12 @@
     
     <div id="minimapWrap"><canvas id="minimap" width="420" height="340" aria-label="Track map"></canvas></div>
     <div id="raceToast" role="status"></div>
+    <div id="pitPanel" hidden>
+        <b id="pitStatus"></b>
+        <div>
+            <button type="button" data-tyre="soft"><i>S</i>Soft</button><button type="button" data-tyre="medium"><i>M</i>Medium</button><button type="button" data-tyre="hard"><i>H</i>Hard</button>
+        </div>
+    </div>
     <div id="raceFeed">
         <div id="split"><b></b><span></span><em></em></div>
         <div id="radio" role="status"><b>Radio</b><span></span></div>
@@ -1229,6 +1241,8 @@
     import { CollisionGrid } from './js/collision-grid.js';
     import { EngineAudio } from './js/engine-audio.js';
     import { TyreEffects } from './js/effects.js';
+    import { PitLane } from './js/pit-lane.js';
+    import { COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
@@ -1574,6 +1588,8 @@
             start: { x: 1909.4692459009184, z: 1835.2055302532408 },
             end:   { x: 1909.621491001581, z: 1868.2498139538054 }
         };
+        // 피트 레인에서는 벽 너머까지 이어진 결승선을 쓴다. 자동 주행 중에만 인정해 지름길로 쓸 수 없다.
+        const PIT_FINISH_SEGMENT = { start: FINISH_LINE_SEGMENT.start, end: { x: 1909.8, z: 1916 } };
         const splitLines = [
             { id: 'S1', point: { x: -2449.531559541525, z: 1734.8179596580999 }, normal: _norm2(-1, 0) },          // S1 끝
             { id: 'S2', point: { x: -1348.5439309560843, z: -1411.0272020081534 }, normal: _norm2(0, -1) },        // S2 끝
@@ -1716,7 +1732,7 @@
             }
 
             // 피니시 라인 통과 (가로선 선분: 시작~끝 anywhere 넘으면 S3 + 랩 완주)
-            if (checkSegmentCross(prev, carPos, FINISH_LINE_SEGMENT, nowMs, lastCrossTimeFinish)) {
+            if (checkSegmentCross(prev, carPos, pitRun ? PIT_FINISH_SEGMENT : FINISH_LINE_SEGMENT, nowMs, lastCrossTimeFinish)) {
                 if (!hasLeftFinishLine) {
                     // 출발 직후 첫 통과: 랩 시작만 리셋, 기록 안 함
                     lastCrossTimeFinish = nowMs;
@@ -2367,8 +2383,8 @@
 
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
-        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
+        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', tyre: 'medium', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -2389,6 +2405,13 @@
         const guide = new RacingLineGuide(scene, trackLine);
         const ers = new ERS();
         let slipstream = false;
+        const pitLane = new PitLane(trackLine);
+        const longRace = () => raceOptions.mode === 'race' && raceOptions.laps === '5';
+        let tyres = null;           // Tyres (5랩 레이스가 아니면 null)
+        let pitRun = null;          // 피트 레인을 자동으로 달리는 동안의 상태
+        let pitChoice = 'medium';
+        let pitExitUntil = 0;       // 피트에서 나온 직후에는 코스 이탈로 보지 않는다
+        let guideGrip = 1;
         let control = null;         // RaceControl (타임어택이면 null)
         const radio = new TeamRadio(document.getElementById('radio'), () => engineAudio.radio());
         const splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
@@ -2442,6 +2465,69 @@
             splitTimer = setTimeout(() => { el.className = ''; }, 4000);
         }
 
+        function showTyreColor() {
+            if (playerLook) playerLook.band = tyres ? COMPOUNDS[tyres.compound].color : null;
+        }
+
+        function choosePitTyre(compound) {
+            pitChoice = compound;
+            document.querySelectorAll('#pitPanel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tyre === compound)));
+        }
+
+        const lapsLeft = () => Number(raceOptions.laps) - playerProgress / trackLine.length;
+
+        /** 피트 레인에 들어서면 정비를 마치고 나올 때까지 자동으로 달린다. */
+        function enterPits() {
+            const at = pitLane.entryAt(player.position.x, player.position.z);
+            if (!at || playerPhysics.speed <= 0 || Math.sin(playerPhysics.rotation) < 0.3) return;
+            pitRun = pitLane.start({ ...at, speed: playerPhysics.speed * 60, box: 2 });
+            choosePitTyre(Tyres.suggest(lapsLeft()));
+            document.getElementById('pitPanel').hidden = false;
+            document.body.classList.add('pitting');
+        }
+
+        function drivePits(prevX, prevZ) {
+            const before = playerPhysics.speed;
+            const others = racers.cars.filter(c => c.pit);
+            if (pitLane.step(SIM_STEP, pitRun, others.map(c => c.pit))) {
+                tyres.fit(pitChoice);
+                showTyreColor();
+                buzz(60);
+            }
+            const p = pitLane.pose(pitRun);
+            player.position.set(p.x, player.position.y, p.z);
+            playerPhysics.speed = pitRun.speed / 60;
+            playerPhysics.rotation = p.heading;
+            playerPhysics.velocity.set(Math.sin(p.heading), 0, Math.cos(p.heading)).multiplyScalar(playerPhysics.speed);
+            playerPhysics.steerInput = playerPhysics.steerSpeedRatio = driftAmount = hitStrength = 0;
+            playerPhysics.gear = 1 + Math.max(0, F1_GEAR_MAX_SPEED.findIndex(v => v * 0.8 > playerPhysics.speed));
+            pedals.accel = playerPhysics.speed > before;
+            pedals.brake = pitRun.stage === 'stop' || playerPhysics.speed < before;
+            settlePlayer(prevX, prevZ, before);
+            document.getElementById('pitStatus').textContent = pitRun.stage === 'out' ? COMPOUNDS[tyres.compound].label + ' tyres fitted. Go!'
+                : pitRun.stage === 'stop' ? 'Changing tyres  ' + Math.max(0, pitRun.timer).toFixed(1) : 'Pit limiter on. Pick your tyres' + (IS_TOUCH ? '' : ' (1 / 2 / 3)');
+            if (pitRun.stage === 'out' && pitRun.d > pitLane.limitTo) document.getElementById('pitPanel').hidden = true;
+            if (pitRun.d >= pitLane.release) {
+                pitRun = null;
+                pitExitUntil = raceClock + 9;
+                document.body.classList.remove('pitting');
+                showToast('PIT EXIT', 'good', 1200);
+            }
+        }
+
+        /** 타이어 마모와 그에 맞춘 주행 라인 색, 무전 */
+        function updateTyres() {
+            tyres.roll(Math.max(0, playerPhysics.speed) / trackLine.length * (1 + driftAmount * 1.5));
+            if (Math.abs(tyres.grip - guideGrip) > 0.015) {
+                guideGrip = tyres.grip;
+                const stats = drivenStats();
+                guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) * guideGrip });
+            }
+            if (pitRun || raceFinished) return;
+            if (lapsLeft() > 1 && tyres.wear > 0.65) radio.say('box', 'Box this lap for fresh tyres. The pit lane is on the right after the last corner.', { every: 70 });
+            else if (tyres.wear > 1) radio.say('worn', 'The tyres are gone. Be careful in the corners.', { every: 60 });
+        }
+
         /** 상대 차와 닿으면 서로 밀어내고, 상대 쪽으로 파고드는 속도를 없앤다. */
         function hitRivals() {
             const { velocity } = playerPhysics;
@@ -2492,6 +2578,7 @@
             for (const { type, racer, against } of racers.events) {
                 const gap = racers.gap(playerProgress, racer.progress);
                 if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', racer.name + ' locked up! Go for it!', { urgent: true, every: 8 });
+                else if (type === 'pit' && Math.abs(gap) < 260) radio.say('rivalpit', racer.name + (gap > 0 ? ' ahead' : ' behind') + ' is going into the pits.', { every: 15 });
                 else if (type === 'defend' && against.me) radio.say('blocking', racer.name + ' is covering the inside. Try the outside.', { every: 25 });
             }
             positionHeld = playerPosition === calledPosition ? 0 : positionHeld + dt;
@@ -2608,7 +2695,16 @@
             bodyPitch = bodyRoll = 0;
             _roadUp.set(0, 1, 0);
             contactShift.x = contactShift.z = 0;
-            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid) : null;
+            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid, longRace() ? pitLane : null) : null;
+            tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
+            pitRun = null;
+            pitExitUntil = 0;
+            guideGrip = 1;
+            document.getElementById('pitPanel').hidden = true;
+            document.getElementById('tyreRow').hidden = !tyres;
+            document.body.classList.toggle('tyred', !!tyres);
+            document.body.classList.remove('pitting');
+            showTyreColor();
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
             calledPosition = positionHeld = 0;
             towerOrder.clear();
@@ -2635,7 +2731,7 @@
 
         /** 코스를 벗어나 갇혔을 때 현재 지점의 도로 위로 되돌린다. */
         function returnToTrack() {
-            if (!lightsOutHappened || raceFinished) return;
+            if (!lightsOutHappened || raceFinished || pitRun) return;
             const p = trackLine.sample(playerLoc.s);
             player.position.set(p.x, p.y + PLAYER_HEIGHT_ABOVE_TRACK, p.z);
             playerPhysics.rotation = p.heading;
@@ -2674,7 +2770,9 @@
 
             if (racers && lightsOutHappened) {
                 racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true }, Number(raceOptions.laps) * trackLine.length);
-                hitRivals();
+                racers.pitGuests = pitRun ? [pitRun] : [];
+                if (!pitRun) hitRivals();
+                if (tyres) updateTyres();
                 for (const c of racers.cars) if (c.lockup > 0.01) tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading);
                 placeRivals();
             }
@@ -2702,8 +2800,8 @@
             wrongWayTime = wrong ? wrongWayTime + dt : 0;
             if (wrongWayTime > 1) { showToast('WRONG WAY', 'bad', 700); wrongWayTime = 0.5; }
 
-            document.body.classList.toggle('offtrack', Math.abs(playerLoc.lateral) > 20);
-            const offTrack = Math.abs(playerLoc.lateral) > 28 && Math.abs(playerPhysics.speed) < 0.6;
+            document.body.classList.toggle('offtrack', Math.abs(playerLoc.lateral) > 20 && !pitRun && raceClock > pitExitUntil);
+            const offTrack = !pitRun && Math.abs(playerLoc.lateral) > 28 && Math.abs(playerPhysics.speed) < 0.6;
             stuckTime = offTrack ? stuckTime + dt : 0;
             if (stuckTime > 2) { showToast(IS_TOUCH ? 'Tap “Back to track”' : 'Press T to return to the track'); stuckTime = 0; }
 
@@ -3201,7 +3299,7 @@
                 const name = set.dataset.option;
                 const sync = () => {
                     document.querySelectorAll('.race-options fieldset').forEach(f => {
-                        f.classList.toggle('off', ['level', 'laps', 'quali'].includes(f.dataset.option) && raceOptions.mode !== 'race');
+                        f.classList.toggle('off', raceOptions.mode !== 'race' && ['level', 'laps', 'quali'].includes(f.dataset.option) || f.dataset.option === 'tyre' && !longRace());
                         f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(raceOptions[f.dataset.option] === b.dataset.value)));
                     });
                 };
@@ -3375,6 +3473,7 @@
             else if (e.code === 'KeyC') cycleCamera();
             else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast('Racing line ' + (guide.enabled ? 'on' : 'off')); }
             else if (e.code === 'KeyT') returnToTrack();
+            else if (pitRun && /^(Digit|Numpad)[123]$/.test(e.code)) choosePitTyre(['soft', 'medium', 'hard'][e.code.slice(-1) - 1]);
         });
         const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack() });
         /** 터치 입력을 게임패드와 같은 모양으로 합친다. 자동 가속은 소등 후 브레이크를 밟지 않는 동안 켜진다. */
@@ -3572,6 +3671,10 @@
             // 상대 차에 밀린 거리까지 이어서 재야 그 사이에 넘은 결승선을 놓치지 않는다.
             const prevX = player.position.x - contactShift.x, prevZ = player.position.z - contactShift.z;
             contactShift.x = contactShift.z = 0;
+            if (pitRun) return drivePits(prevX, prevZ);
+            if (tyres && !raceFinished && lightsOutHappened) enterPits();
+            const tyreGrip = tyres ? tyres.grip : 1;
+
             const now = simMs;
             const pad = withTouch(readGamepad());
             // 완주 후에는 조작을 끊고 차를 세운다.
@@ -3625,7 +3728,7 @@
                 if (playerPhysics.speed >= 0) {
                     playerPhysics.gear = Math.max(1, playerPhysics.gear);
                     const speedRatio = Math.max(0, 1 - currentSpeed / Math.max(0.01, maxSpeed));
-                    const acceleration = F1_REAL_ACCEL_BASE * boostAccel * vStats.accelMultiplier * Math.pow(speedRatio, F1_REAL_ACCEL_TAPER);
+                    const acceleration = F1_REAL_ACCEL_BASE * boostAccel * tyreGrip * vStats.accelMultiplier * Math.pow(speedRatio, F1_REAL_ACCEL_TAPER);
                     const stallRatio = (Math.abs(playerPhysics.speed) < F1_STALL_SPEED) ? F1_STALL_ACCEL_RATIO : 1;
                     // 부스트가 끝나 한계를 넘긴 속도는 뚝 끊지 않고 서서히 줄인다.
                     playerPhysics.speed = currentSpeed > maxSpeed
@@ -3639,7 +3742,7 @@
                     // 전진 중 브레이크: 고속일수록 제동력 비슷하게, 점진적으로 멈춤
                     // 다운포스 때문에 고속일수록 강하게 듣는다.
                     const brakeRatio = Math.min(1, playerPhysics.speed / 3);
-                    const brakeDecel = F1_REAL_BRAKE_FORCE * (0.85 + 0.55 * brakeRatio * brakeRatio);
+                    const brakeDecel = F1_REAL_BRAKE_FORCE * tyreGrip * (0.85 + 0.55 * brakeRatio * brakeRatio);
                     playerPhysics.speed = Math.max(0, playerPhysics.speed - brakeDecel);
                 } else {
                     // 후진: ↓ 누르면 서서히 후진
@@ -3673,7 +3776,7 @@
             const turn = F1_TURN_BASE * Math.max(F1_SPEED_STEER_HIGH, steerBySpeed);
             const wantsDrift = keyBrake && !onGrass && playerPhysics.speed > 1 && Math.abs(playerPhysics.steerInput) > 0.4;
             driftAmount += ((wantsDrift ? 1 : 0) - driftAmount) * (wantsDrift ? 0.12 : 0.05);
-            const vehicleTurn = corneringTurn(vStats) * (1 + 0.35 * driftAmount);
+            const vehicleTurn = corneringTurn(vStats) * tyreGrip * (1 + 0.35 * driftAmount);
             playerPhysics.rotation -= turn * vehicleTurn * steerSpeedRatio * reverseSteer * playerPhysics.steerInput;
 
             playerPhysics.steeringAngle = Math.abs(playerPhysics.steerInput) * F1_REAL_MAX_STEER_DEG;
@@ -3717,6 +3820,11 @@
                     slideAlongWall(hitObstacle);
                 }
             }
+            settlePlayer(prevX, prevZ, currentSpeed);
+        }
+
+        /** 옮긴 자리에서 노면 높이와 기울기를 맞추고 랩 타임을 잰다. */
+        function settlePlayer(prevX, prevZ, speedBefore) {
             player.rotation.set(0, playerPhysics.rotation, 0);
             player.position.x = Math.max(-MAP_BOUNDARY, Math.min(MAP_BOUNDARY, player.position.x));
             player.position.z = Math.max(-MAP_BOUNDARY, Math.min(MAP_BOUNDARY, player.position.z));
@@ -3728,7 +3836,7 @@
                 if (surfaceHit.normal.y > 0.7) _roadUp.lerp(surfaceHit.normal, 0.15).normalize();
             }
             // 노면 경사에 맞춰 차체를 기울인다 (보이는 모습만, 물리에는 영향 없음)
-            player.quaternion.setFromUnitVectors(_axisY, _roadUp).multiply(_yaw.setFromAxisAngle(_axisY, playerPhysics.rotation)).multiply(updateBodyLean(playerPhysics.speed - currentSpeed));
+            player.quaternion.setFromUnitVectors(_axisY, _roadUp).multiply(_yaw.setFromAxisAngle(_axisY, playerPhysics.rotation)).multiply(updateBodyLean(playerPhysics.speed - speedBefore));
             // 출발(움직이기 시작)할 때부터 시간 시작
             if (gameStarted && raceStartTime === null && Math.abs(playerPhysics.speed) >= DEPART_SPEED_THRESHOLD) {
                 raceStartTime = simMs;
@@ -3847,6 +3955,11 @@
                 gapEl.className = delta === null ? '' : delta < 0 ? 'ahead' : 'behind';
                 _hudLastGap = gapStr;
             }
+            if (tyres) {
+                const { label, color } = COMPOUNDS[tyres.compound], text = label[0] + ' ' + Math.max(0, Math.round((1 - tyres.wear) * 100)) + '%';
+                const el = document.getElementById('tyreValue');
+                if (el.textContent !== text) { el.textContent = text; el.style.color = color; }
+            }
             const ersBar = document.getElementById('ersBar');
             ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';
             ersBar.classList.toggle('active', ers.active);
@@ -3888,6 +4001,8 @@
                 });
             }
         }
+
+        for (const b of document.querySelectorAll('#pitPanel button')) b.addEventListener('pointerdown', () => choosePitTyre(b.dataset.tyre));
 
         const menuScene = new MenuScene(trackLine, camera);
         let menuMode = null;        // 'start' | 'garage' | null(주행 중)
@@ -4012,7 +4127,7 @@
             if (!racers) { if (el.firstChild) el.replaceChildren(); return; }
             el.replaceChildren(...standings.map((r, i) => {
                 const gap = i ? control.gap(standings[0], r) : null;
-                const li = towerRow(i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)], r.name, i === 0 ? 'Leader' : gap === null ? '' : '+' + gap.toFixed(1));
+                const li = towerRow(i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)], r.name, r.pit || (r.me && pitRun) ? 'PIT' : i === 0 ? 'Leader' : gap === null ? '' : '+' + gap.toFixed(1));
                 if (r.me) li.className = 'me';
                 // 휴대폰에서는 내 앞뒤 차만 보인다.
                 else if (Math.abs(i - Math.max(1, Math.min(standings.length - 2, playerPosition - 1))) > 1) li.className = 'far';
@@ -4075,7 +4190,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = {
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get quali() { return quali; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, pitLane, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

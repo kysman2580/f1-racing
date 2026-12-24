@@ -3,6 +3,8 @@
 //   dive:   앞차 안쪽으로 늦게 브레이크를 밟고 들어간다
 //   mistake: 브레이크가 너무 늦어 바깥으로 밀려난다. 뒤에서 압박하면 더 자주 나온다
 import { HALF_LENGTH, halfWidthOf, overlap } from './car-contact.js';
+import { PIT_ENTRY_S } from './pit-lane.js';
+import { Tyres } from './tyres.js';
 
 const LEVELS = {
     easy: { top: 157, corner: 0.70, accel: 33, errors: 1.6 },
@@ -30,9 +32,12 @@ export const GRID_GAP = 16;
 
 export class AIRacers {
     /** grid: 출발 순서대로 적은 이름 목록. 플레이어는 'me'. 없으면 AI는 무작위, 플레이어는 맨 뒤 */
-    constructor(line, level, grid = [...shuffle(AI_NAMES), 'me']) {
+    /** pitLane을 주면 타이어가 닳고 피트에 들어간다. */
+    constructor(line, level, grid = [...shuffle(AI_NAMES), 'me'], pitLane = null) {
         this.line = line;
+        this.pitLane = pitLane;
         this.events = [];
+        this.pitGuests = []; // 피트에 있는 플레이어
         this.corners = findCorners(line);
         const base = LEVELS[level] || LEVELS.normal;
         const mySlot = grid.indexOf('me');
@@ -58,6 +63,10 @@ export class AIRacers {
                 speed: 0,
                 reaction: 0.15 + Math.random() * 0.35,
                 finishTime: null,
+                tyres: pitLane && new Tyres(pick({ soft: 0.35, medium: 0.45, hard: 0.2 })),
+                patience: 0.62 + Math.random() * 0.25, // 이만큼 닳으면 피트에 들어간다
+                box: i < 2 ? i : i + 1,  // 2번 칸은 플레이어 자리
+                pit: null,
                 overtake: 0, // 남은 추월 모드(초)
                 pose: {},
             };
@@ -71,8 +80,11 @@ export class AIRacers {
         this.events = [];
         for (const car of this.cars) {
             if (raceTime < car.reaction) continue;
+            if (car.pit) { this.drivePits(car, dt); continue; }
             const s = this.line.wrap(car.progress);
+            if (car.tyres && s >= PIT_ENTRY_S && s < PIT_ENTRY_S + 20 && this.wantsPit(car, finishDistance)) { this.enterPits(car); continue; }
             const i = this.line.indexAt(s);
+            const grip = car.tyres ? car.tyres.grip : 1;
             const [left, right] = this.roomAhead(i);
             this.planCorner(car, s, raceTime, others);
             const { corner, plan } = car, inside = corner ? corner.side : 0;
@@ -82,6 +94,7 @@ export class AIRacers {
             let target = car.profile[delay ? this.line.indexAt(this.line.wrap(s - delay)) : i];
             if (inCorner && plan === 'mistake') target *= 0.8;
             else if (inCorner && plan === 'defend') target *= 0.97;
+            if (target < car.top * 0.99) target *= grip;
             // 추월 모드는 직선에서만 쓴다.
             const straight = target >= car.top * 0.99, boosting = straight && car.overtake > 0;
             const towed = straight && others.some(o => { const gap = this.gap(car.progress, o.progress); return gap > 6 && gap < 48 && Math.abs(o.lateral - car.lateral) < 4; });
@@ -130,7 +143,7 @@ export class AIRacers {
             car.lateral += Math.max(-maxSide, Math.min(maxSide, car.lane - car.lateral));
 
             if (car.finishTime !== null) target = Math.min(target, 90);
-            if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
+            if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * grip * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
             else {
                 if (plan === 'mistake' && !car.lockup && car.speed > target + 8) {
                     car.lockup = 0.9;
@@ -140,11 +153,45 @@ export class AIRacers {
             }
             if (car.lockup > 0) car.lockup = Math.max(0.001, car.lockup - dt);
             car.progress += car.speed * dt;
+            car.tyres?.roll(car.speed * dt / this.line.length);
 
             if (car.finishTime === null && car.progress >= finishDistance) car.finishTime = raceTime;
         }
         this.separate(dt);
-        for (const car of this.cars) this.line.sample(car.progress, car.lateral, car.pose);
+        for (const car of this.cars) this.place(car);
+    }
+
+    place(car) {
+        if (car.pit) this.pitLane.pose(car.pit, car.pose);
+        else this.line.sample(car.progress, car.lateral, car.pose);
+    }
+
+    wantsPit(car, finishDistance) {
+        const lapsLeft = (finishDistance - car.progress) / this.line.length;
+        // 마지막 바퀴를 앞두고는 완전히 닳았을 때만 들어간다.
+        if (car.finishTime !== null || lapsLeft < 0.9 || car.tyres.wear < (lapsLeft < 1.5 ? 1.15 : car.patience)) return false;
+        car.next = Tyres.suggest(lapsLeft);
+        return true;
+    }
+
+    enterPits(car) {
+        const d = this.line.wrap(car.progress) - PIT_ENTRY_S;
+        car.pit = this.pitLane.start({ d, lateral: car.lateral - 3, speed: car.speed, box: car.box });
+        car.pit.progress = car.progress - d;
+        car.corner = car.plan = null;
+        car.lockup = 0;
+        this.events.push({ type: 'pit', racer: car });
+    }
+
+    drivePits(car, dt) {
+        const { pit } = car, lane = this.pitLane;
+        if (lane.step(dt, pit, [...this.cars.map(c => c.pit).filter(Boolean), ...this.pitGuests], { top: car.top * 0.75, accel: car.accel })) car.tyres.fit(car.next);
+        car.speed = pit.speed;
+        car.progress = pit.progress + lane.progress(pit.d);
+        // 본선의 차들이 보기에는 오른쪽 멀리 있다가 합류할 때 다가온다.
+        const left = lane.length - pit.d;
+        car.lateral = left < 150 ? 4 + 26 * left / 150 : Math.min(30, 3 + pit.d * 0.15);
+        if (left <= 0.5) { car.pit = null; car.lane = car.lateral = 4; }
     }
 
     /** 지금부터 약 40 앞까지 가장 좁은 곳의 [왼쪽, 오른쪽] 여유 */
@@ -195,6 +242,7 @@ export class AIRacers {
         for (let i = 1; i < this.cars.length; i++) {
             for (let j = 0; j < i; j++) {
                 const a = this.cars[i], b = this.cars[j];
+                if (a.pit || b.pit) continue;
                 const gap = this.gap(a.progress, b.progress), side = a.lateral - b.lateral;
                 const deepLong = HALF_LENGTH * 2 - Math.abs(gap), deepSide = a.halfWidth + b.halfWidth + 0.1 - Math.abs(side);
                 if (deepLong <= 0 || deepSide <= 0) continue;
@@ -213,6 +261,7 @@ export class AIRacers {
 
     /** 도로 안에서만 옆으로 민다. 밀지 못하고 남은 거리를 돌려준다. */
     shift(car, amount) {
+        if (car.pit) return amount;
         const { 3: left, 4: right } = this.line.points[this.line.indexAt(this.line.wrap(car.progress))];
         const from = car.lateral;
         car.lateral = Math.max(Math.min(from, -left - 2), Math.min(Math.max(from, right + 2), from + amount));
@@ -268,7 +317,7 @@ export class AIRacers {
                     if (rest > 0.01) car.progress -= (along < 0 ? -1 : 1) * Math.min(rest, 0.6);
                 }
             }
-            this.line.sample(car.progress, car.lateral, car.pose);
+            this.place(car);
         }
         return result;
     }
@@ -278,6 +327,13 @@ export class AIRacers {
         const d = this.line.wrap(b - a);
         return d > this.line.length / 2 ? d - this.line.length : d;
     }
+}
+
+/** { 이름: 확률 } 중 하나 */
+function pick(odds) {
+    let r = Math.random();
+    for (const k in odds) if ((r -= odds[k]) < 0) return k;
+    return Object.keys(odds)[0];
 }
 
 function shuffle(list) {

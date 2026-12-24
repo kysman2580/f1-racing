@@ -68,6 +68,10 @@ body.touch .f1-dashboard-footer span { font-size: 12px; }
 body.touch #minimapWrap { left: auto; right: calc(12px + env(safe-area-inset-right)); top: 48px; bottom: auto; opacity: 0.85; }
 body.touch #minimap { width: 88px; height: 71px; }
 body.touch #raceToast { top: 32%; font-size: 18px; padding: 7px 16px; }
+body.touch.tyred .race-info-panel .race-info-row:nth-child(3) { display: none; }
+body.touch.pitting #tSteer, body.touch.pitting #tPedals { visibility: hidden; }
+body.touch #pitPanel { top: auto; bottom: 14px; padding: 8px 12px; }
+body.touch #pitPanel > b { font-size: 14px; margin-bottom: 6px; }
 body.touch #raceFeed { top: 62px; right: auto; left: 50%; transform: translateX(-50%); align-items: center; gap: 4px; width: max-content; }
 body.touch #split { padding: 3px 10px; font-size: 14px; gap: 8px; border-right-width: 4px; }
 body.touch #split:not(.show), body.touch #radio:not(.show) { display: none; }

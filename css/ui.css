@@ -143,6 +143,15 @@ body.racing .race-info-panel, body.racing #hud, body.racing #minimapWrap, body.r
 #tower i { height: 15px; display: block; }
 #tower .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tower .g { font-weight: 400; font-size: 14px; }
+#tyreRow[hidden], #pitPanel[hidden] { display: none; }
+body.tyred:not(.touch) #tower { top: 240px; }
+#pitPanel { position: fixed; left: 50%; top: 29%; transform: translateX(-50%); z-index: 120; background: var(--panel); color: #fff; border-radius: 6px; padding: 14px 18px; text-align: center; }
+#pitPanel > b { display: block; font-size: 18px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+#pitPanel > div { display: flex; gap: 8px; justify-content: center; }
+#pitPanel button { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 4px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+#pitPanel button[aria-pressed="true"] { background: #fff; color: #0b0d11; }
+#pitPanel i { font-style: normal; width: 26px; height: 26px; line-height: 20px; border-radius: 50%; border: 3px solid; background: #15171c; }
+#pitPanel [data-tyre="soft"] i { color: #ff4238; } #pitPanel [data-tyre="medium"] i { color: #ffd23f; } #pitPanel [data-tyre="hard"] i { color: #f2f4f7; }
 #tower li.up span:first-child { color: #5fe39a; }
 #tower li.down span:first-child { color: #ff7a6b; }
 #tower li.me.up span:first-child { color: #0a8f4a; }
