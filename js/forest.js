@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+
+const CELL = 1700;  // 화면 밖의 숲을 건너뛰려고 나누는 구역 크기
+
+/**
+ * 높이 1, 폭 1인 나무 한 그루. 사진 판자를 여러 각도로 세우되 한 축에 모이지 않게 조금씩 어긋나게 한다.
+ * 어느 쪽에서 봐도 십자 모양이 드러나지 않고 가지가 겹쳐 부피가 생긴다.
+ */
+function treeGeometry(cards) {
+    const position = [], normal = [], uv = [], color = [], index = [];
+    for (let c = 0; c < cards; c++) {
+        const a = c / cards * Math.PI + 0.2, x = Math.cos(a), z = Math.sin(a), off = (c % 2 ? 1 : -1) * 0.05 * (1 + c % 3 * 0.5), base = position.length / 3, flip = c % 2;
+        for (const [side, y] of [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1]]) {
+            // 위로 갈수록 어긋난 거리를 줄여 꼭대기는 한 점에 모은다
+            const shift = off * (1 - y);
+            position.push(x * side - z * shift, y, z * side + x * shift);
+            normal.push(x * side * 0.8, 0.85, z * side * 0.8);
+            uv.push(flip ? 0.5 - side : side + 0.5, y);
+            const shade = 0.72 + 0.28 * y;
+            color.push(shade, shade, shade);
+        }
+        index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+    g.setIndex(index);
+    return g;
+}
+
+/** 판자로 된 나무 메시에서 나무마다 밑동 위치와 키를 읽는다. */
+function readTrees(meshes) {
+    const trees = [], grid = new Map(), v = new THREE.Vector3();
+    meshes.forEach((mesh, kind) => {
+        const { position } = mesh.geometry.attributes, { index } = mesh.geometry, n = position.count;
+        const parent = Int32Array.from({ length: n }, (_, i) => i);
+        const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+        const spot = new Map();
+        for (let i = 0; i < n; i++) {
+            const key = position.getX(i).toFixed(3) + ',' + position.getY(i).toFixed(3) + ',' + position.getZ(i).toFixed(3);
+            if (spot.has(key)) parent[find(i)] = find(spot.get(key)); else spot.set(key, i);
+        }
+        const count = index ? index.count : n, at = i => index ? index.getX(i) : i;
+        for (let t = 0; t < count; t += 3) for (const k of [1, 2]) parent[find(at(t + k))] = find(at(t));
+        const cards = new Map();
+        for (let i = 0; i < n; i++) {
+            v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+            const root = find(i);
+            if (!cards.has(root)) cards.set(root, new THREE.Box3());
+            cards.get(root).expandByPoint(v);
+        }
+        for (const box of cards.values()) {
+            const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2, height = box.max.y - box.min.y;
+            if (height < 4) continue;
+            // 십자로 겹친 두 장은 한 그루다
+            const cx = Math.round(x / 4), cz = Math.round(z / 4);
+            let same = null;
+            for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const o of grid.get((cx + a) + ',' + (cz + b)) || []) if (Math.hypot(o.x - x, o.z - z) < 3.4) same = o;
+            if (same) { same.wide = Math.max(same.wide, box.max.x - box.min.x, box.max.z - box.min.z); same.y = Math.min(same.y, box.min.y); same.height = Math.max(same.height, height); continue; }
+            const tree = { kind, x, y: box.min.y, z, height, wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) };
+            const key = cx + ',' + cz;
+            grid.set(key, [...(grid.get(key) || []), tree]);
+            trees.push(tree);
+        }
+    });
+    return trees;
+}
+
+/** 판자 나무를 입체 전나무로 바꾼다. 원래 메시는 숨긴다. */
+export function plantForest(meshes, lite) {
+    const trees = readTrees(meshes), group = new THREE.Group(), cells = new Map();
+    for (const t of trees) {
+        const key = t.kind + ',' + Math.floor(t.x / CELL) + ',' + Math.floor(t.z / CELL);
+        cells.set(key, [...(cells.get(key) || []), t]);
+    }
+    const geometry = treeGeometry(lite ? 3 : 5);
+    // 원본 메시가 쓰던 두 가지 나무 사진을 그대로 쓴다
+    const materials = meshes.map(m => {
+        const material = new THREE.MeshLambertMaterial({ map: m.material.map, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.75, 1.7, 1.42) });
+        // 뒷면도 앞면처럼 빛을 받게 해 판자마다 밝기가 튀지 않게 한다
+        material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\n#ifdef DOUBLE_SIDED\nvLightBack = vLightFront;\nvIndirectBack = vIndirectFront;\n#endif'); };
+        return material;
+    });
+    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
+    for (const list of cells.values()) {
+        const mesh = new THREE.InstancedMesh(geometry, materials[list[0].kind], list.length), box = new THREE.Box3();
+        list.forEach((t, i) => {
+            const r = Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1, q = (r * 17.3) % 1;
+            const tall = t.height * (0.94 + r * 0.16), wide = Math.min(tall * 1.15, Math.max(tall * 0.46, t.wide)) * (1 + q * 0.18);
+            matrix.compose(at.set(t.x, t.y - tall * 0.02, t.z), turn.setFromAxisAngle(up, r * 6.28), size.set(wide, tall, wide));
+            mesh.setMatrixAt(i, matrix);
+            mesh.setColorAt(i, tint.setRGB(0.84 + q * 0.26, 0.86 + r * 0.22, 0.84 + q * 0.16));
+            box.expandByPoint(at).expandByPoint(at.setY(t.y + tall));
+        });
+        // 구역 전체가 화면 밖이면 그리지 않도록 경계를 직접 정한다
+        const own = geometry.clone();
+        own.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+        own.boundingSphere.radius += 12;
+        mesh.geometry = own;
+        mesh.castShadow = !lite;
+        group.add(mesh);
+    }
+    for (const m of meshes) m.visible = false;
+    group.userData.count = trees.length;
+    return group;
+}

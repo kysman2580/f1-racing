@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { plantForest } from './forest.js';
 
 /** 하늘 사진(skybox.glb) 속 해의 방향. 햇빛과 그림자를 여기에 맞춘다. */
 export const SUN_DIRECTION = new THREE.Vector3(-0.387, 0.47, 0.794).normalize();
@@ -59,10 +60,14 @@ const SURFACES = {
     // 아스팔트: 자갈 알갱이와 넓은 얼룩. 매끈한 곳은 햇빛을 조금 반사한다.
     asphalt: `
         vec3 fine = texture2D(uDetail, vLook.xz * 0.33).rgb;
+        vec3 mid = texture2D(uDetail, vLook.xz * 0.061 + 0.4).rgb;
         vec3 wide = texture2D(uDetail, vLook.zx * 0.012).rgb;
-        lookHeight = fine.r * 0.6 + fine.b * 0.4;
-        diffuseColor.rgb *= 0.9 + (lookHeight - 0.5) * 0.5 + (wide.g - 0.5) * 0.38;
-        lookRough = 0.98 - fine.b * 0.08 - wide.g * 0.12;`,
+        lookHeight = fine.r * 0.45 + fine.b * 0.55;
+        diffuseColor.rgb *= 0.93 + (lookHeight - 0.5) * 0.2 + (mid.b - 0.5) * 0.1 + (wide.g - 0.5) * 0.42;
+        // 새로 덧댄 어두운 아스팔트
+        float patched = smoothstep(0.6, 0.63, texture2D(uDetail, vLook.xz * vec2(0.0041, 0.0067) + 0.17).g);
+        diffuseColor.rgb *= 1.0 - patched * 0.13;
+        lookRough = 0.93 - fine.b * 0.06 - wide.g * 0.14 - patched * 0.05;`,
     // 잔디: 풀결, 밝고 어두운 무리, 군데군데 마른 색
     grass: `
         vec3 fine = texture2D(uDetail, vLook.xz * vec2(0.42, 0.23)).rgb;
@@ -70,6 +75,7 @@ const SURFACES = {
         vec3 wide = texture2D(uDetail, vLook.zx * 0.006).rgb;
         lookHeight = fine.r * 0.7 + mid.b * 0.3;
         diffuseColor.rgb *= 0.92 + (fine.r - 0.5) * 0.9 + (mid.g - 0.5) * 0.45;
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.8) * vec3(0.9, 0.86, 0.84); // 형광빛을 뺀다
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.32, 1.14, 0.72), smoothstep(0.45, 0.8, wide.g) * 0.55);
         lookRough = 1.0;`,
     // 자갈밭, 흙 언덕, 콘크리트
@@ -144,7 +150,7 @@ function addDetail(material, kind, detail, bumps) {
             .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;`)
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');');
         if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
@@ -155,13 +161,12 @@ function addDetail(material, kind, detail, bumps) {
             // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
                 {
-                    float fade = 1.0 - smoothstep(12.0, 55.0, length(vViewPosition));
+                    // 질감에서 직접 기울기를 잰다. 화면 픽셀 차이(dFdx)로 재면 2x2칸씩 뭉쳐 모래알처럼 자글거린다.
+                    float fade = 1.0 - smoothstep(10.0, 60.0, length(vViewPosition));
                     if (fade > 0.0) {
-                        vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
-                        vec3 lookA = cross(py, normal), lookB = cross(normal, px);
-                        float det = dot(px, lookA);
-                        vec3 slope = sign(det) * (dFdx(lookHeight) * lookA + dFdy(lookHeight) * lookB);
-                        normal = normalize(abs(det) * normal - slope * fade * ${kind === 'grass' ? '0.16' : '0.07'});
+                        float here = lookGrain(vLook.xz);
+                        vec2 slope = vec2(lookGrain(vLook.xz + vec2(0.03, 0.0)) - here, lookGrain(vLook.xz + vec2(0.0, 0.03)) - here);
+                        normal = normalize(normal - (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * fade * ${kind === 'grass' ? '1.1' : '0.55'} * (1.0 - uWet * (0.55 + 0.45 * lookPuddle)));
                     }
                 }`);
         }
@@ -240,10 +245,10 @@ export function enhanceTrack(root, line, { anisotropy, lite }) {
         const kind = surfaceOf(name);
         if (kind) addDetail(m, kind, detail, !lite);
         if (/grdrl/.test(name)) { m.metalness = 0.55; m.roughness = 0.42; reflective.push([m, 1]); }
-        else if (/mtla|segwide/.test(name)) { m.metalness = 0.4; m.roughness = 0.5; reflective.push([m, 0.8]); }
+        else if (/mtla/.test(name)) { m.metalness = 0.4; m.roughness = 0.5; reflective.push([m, 0.8]); }
         else if (/bld|wall/.test(name) && !/pine|twall/.test(name)) { m.roughness = 0.8; reflective.push([m, 0.35]); }
         else if (!kind) m.roughness = 1;
-        if (/pine/.test(name)) {
+        if (/pine|segwide/.test(name)) {
             // 반투명 대신 잘라내기로 그려, 겹칠 때 생기는 얼룩을 없앤다.
             m.transparent = false;
             m.depthWrite = true;
@@ -256,9 +261,13 @@ export function enhanceTrack(root, line, { anisotropy, lite }) {
         }
         m.needsUpdate = true;
     });
+    const pines = [];
+    root.traverse(m => { if (m.isMesh && /pinepine|segwide/i.test(m.material.name)) pines.push(m); });
+    const forest = plantForest(pines, lite);
     const rubber = createRubber(line);
     return {
         rubber,
+        forest,
         /** 하늘 환경맵이 준비되면 금속과 건물에 비친다. */
         setEnvironment(envMap) {
             for (const [m, intensity] of reflective) { m.envMap = envMap; m.envMapIntensity = intensity; m.needsUpdate = true; }

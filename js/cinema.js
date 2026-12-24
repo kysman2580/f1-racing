@@ -20,8 +20,8 @@ export class Cinema {
             void main() { vec3 c = texture2D(map, vUv).rgb * 0.227; 
                 c += (texture2D(map, vUv + uStep * 1.385).rgb + texture2D(map, vUv - uStep * 1.385).rgb) * 0.316;
                 c += (texture2D(map, vUv + uStep * 3.231).rgb + texture2D(map, vUv - uStep * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`);
-        this.finish = pass({ map: { value: null }, uGlow: { value: null }, uWide: { value: null }, uSpeed: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uKeep: { value: 0 } }, `
-            varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uSpeed, uTime, uNight, uKeep;
+        this.finish = pass({ map: { value: null }, uGlow: { value: null }, uWide: { value: null }, uSpeed: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uKeep: { value: 0 }, uFair: { value: 0 } }, `
+            varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uSpeed, uTime, uNight, uKeep, uFair;
             float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
             void main() {
                 vec2 out2 = vUv - vec2(0.5, 0.54);
@@ -35,13 +35,15 @@ export class Cinema {
                     c = sum / 8.0;
                 }`}
                 vec3 glow = texture2D(uGlow, vUv).rgb, wide = texture2D(uWide, vUv).rgb;
-                c = 1.0 - (1.0 - c) * (1.0 - glow * mix(0.35, 0.75, uNight)) * (1.0 - wide * mix(0.3, 0.9, uNight));
+                c = 1.0 - (1.0 - c) * (1.0 - glow * mix(0.35, 0.75, uNight) * (1.0 - 0.45 * uFair)) * (1.0 - wide * mix(0.3, 0.9, uNight));
                 float l = dot(c, vec3(0.299, 0.587, 0.114));
-                c = mix(vec3(l), c, mix(0.9, 0.82, uNight));                    // 색을 조금 뺀다
+                c = mix(vec3(l), c, mix(mix(0.9, 0.94, uFair), 0.82, uNight));                    // 색을 조금 뺀다
+                // 맑은 날: 밝은 곳은 따뜻하게, 그늘은 푸르게
+                c += (vec3(0.022, 0.008, -0.02) * l + vec3(-0.012, -0.001, 0.014) * (1.0 - l)) * uFair;
                 c += (vec3(-0.012, 0.004, 0.016) * (1.0 - l)) * uNight;            // 어두운 곳은 차갑게
                 c = mix(c, c * c * (3.0 - 2.0 * c), 0.35 + 0.15 * uNight);            // 대비
-                c *= 1.0 - dot(out2, out2) * mix(0.35, 0.75, uNight);
-                c += (hash(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * 0.028;
+                c *= 1.0 - dot(out2, out2) * mix(0.35, 0.75, uNight) * (1.0 - 0.25 * uFair);
+                c += (hash(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * mix(0.028, 0.012, uFair);
                 gl_FragColor = vec4(c, 1.0);
             }`);
     }
@@ -74,9 +76,10 @@ export class Cinema {
     }
 
     /** speed: 0~1, night: 0~1, keep: 아래쪽에 내 차가 보이는 시점이면 1 */
-    end({ speed, night, keep, time }) {
+    end({ speed, night, fair, keep, time }) {
         const { near, wide, bright, blur, finish } = this;
         bright.uniforms.map.value = this.target.texture;
+        bright.uniforms.uCut.value = 0.6 + 0.27 * fair;
         this.draw(bright, near[0]);
         for (const [pair, from] of [[near, near[0]], [wide, near[0]]]) {
             let source = from;
@@ -96,6 +99,7 @@ export class Cinema {
         u.uWide.value = wide[0].texture;
         u.uSpeed.value = speed;
         u.uNight.value = night;
+        u.uFair.value = fair;
         u.uKeep.value = keep;
         u.uTime.value = time;
         this.draw(finish, null);
