@@ -1454,11 +1454,11 @@
         const F1_DOWNFORCE = 0.012;            // 속도당 그립 보너스 (고속 안정)
         const F1_TURN_BASE = 0.040;            // 저속 시 최대 조향률 (커브에서 잘 꺾이도록)
         // 키보드 조향 반응 (1/60초마다 목표에 다가가는 비율)
-        const STEER_IN_LOW = 0.17;             // 저속에서 꺾을 때
-        const STEER_IN_HIGH = 0.06;            // 300 km/h에서 꺾을 때 (톡톡 눌러 미세 조정)
-        const STEER_RETURN = 0.24;             // 키를 떼거나 반대로 꺾을 때
+        const STEER_IN_LOW = 13;               // 저속에서 꺾는 빠르기 (클수록 빨리 붙는다)
+        const STEER_IN_HIGH = 6.5;             // 300 km/h에서 (톡톡 눌러 미세 조정)
+        const STEER_BACK = 17;                 // 놓거나 반대로 꺾을 때
         const STEER_PAD = 0.35;                // 게임패드 스틱은 이미 아날로그라 거의 그대로 따른다
-        const STEER_SENSITIVITY = { low: 0.65, normal: 1, high: 1.6 };
+        const STEER_SENSITIVITY = { low: 0.7, normal: 1, high: 1.5 };
         const F1_SPEED_STEER_LOW = 1.12;       // 저속(커브) 시 조향 100% 이상
         const F1_SPEED_STEER_HIGH = 0.42;      // 고속(직선) 시 조향 42% (핸들 무거움)
         const F1_STALL_SPEED = 0.02;           // 이하면 런치 보정만 (너무 크면 출발이 답답함)
@@ -2708,6 +2708,7 @@
             _roadUp.set(0, 1, 0);
             contactShift.x = contactShift.z = 0;
             feel.reset();
+            playerPhysics.steerInput = steerSpeed = 0;
             setWeather(raceOptions.mode === 'race' && raceOptions.weather === 'rain' ? 1 : 0);
             cockpit.setVehicle({ kysman: 0x0a62c8, redBlack: 0xb3060c, green: 0x5cc40a }[selectedVehicleId] ?? 0xdfe3e8, selectedVehicleId === 'tcrWhite');
             passing.clear();
@@ -3676,13 +3677,16 @@
             camera.lookAt(cameraLookTarget);
         }
 
-        function steerResponse(target, keyboard, speed) {
-            if (!keyboard) return STEER_PAD;
-            const current = playerPhysics.steerInput;
-            if (target === 0 || target * current < 0) return STEER_RETURN;
-            const fast = Math.min(1, speed / 3);
-            return Math.min(0.4, (STEER_IN_LOW + (STEER_IN_HIGH - STEER_IN_LOW) * fast) * STEER_SENSITIVITY[raceOptions.steer]);
+        function turnWheel(target, keyboard, speed) {
+            const now = playerPhysics.steerInput;
+            if (!keyboard) { steerSpeed = 0; return now + (target - now) * STEER_PAD; }
+            // 키보드는 누름/뗌뿐이라 바로 따라가면 홱 꺾인다. 손으로 돌리듯 천천히 시작해 부드럽게 붙인다(임계 감쇠).
+            const fast = Math.min(1, speed / 3), returning = target === 0 || target * now < 0;
+            const quick = returning ? STEER_BACK : (STEER_IN_LOW + (STEER_IN_HIGH - STEER_IN_LOW) * fast) * STEER_SENSITIVITY[raceOptions.steer];
+            steerSpeed += ((target - now) * quick * quick - 2 * quick * steerSpeed) * SIM_STEP;
+            return Math.max(-1, Math.min(1, now + steerSpeed * SIM_STEP));
         }
+        let steerSpeed = 0;
         // 가속·제동·코너링에 따른 차체 쏠림 (보이는 모습만)
         let bodyPitch = 0, bodyRoll = 0;
         const _lean = new THREE.Quaternion(), _leanEuler = new THREE.Euler();
@@ -3835,7 +3839,7 @@
             const reverseSteer = playerPhysics.speed < 0 ? -1 : 1;
             const keySteer = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
             const rawSteer = keySteer !== 0 ? keySteer : pad.steer;
-            playerPhysics.steerInput += (rawSteer - playerPhysics.steerInput) * steerResponse(rawSteer, keySteer !== 0 || pad.steer === 0, absSpeed);
+            playerPhysics.steerInput = turnWheel(rawSteer, keySteer !== 0 || pad.steer === 0, absSpeed);
             if (Math.abs(playerPhysics.steerInput) < 0.005) playerPhysics.steerInput = 0;
 
             const globalSpeedRatio = Math.min(1, absSpeed / Math.max(0.01, vehicleMaxSpeedInternal));

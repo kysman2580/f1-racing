@@ -177,7 +177,7 @@ export class Cockpit {
 
     /** state: { steer, rpm(0~1), gear, speed, ers(0~1), boost, position }, sway: { x, y, roll } 고개 쏠림 */
     update({ steer, rpm, gear, speed, ers, boost, position }, sway, time) {
-        this.wheel.rotation.set(-0.36, 0, -steer * 0.95, 'XYZ');
+        this.wheel.rotation.set(-0.36, 0, -steer * 0.8, 'XYZ');
         // 고개가 쏠리면 조종석은 반대로 움직여 보인다.
         this.body.position.set(-sway.x, -sway.y, 0);
         this.wheel.position.set(-sway.x, -0.212 - sway.y, -0.53);

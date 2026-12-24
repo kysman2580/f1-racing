@@ -43,7 +43,7 @@ export class SpeedFeel {
         ease('z', -brake * 0.09, 0.1);           // 제동하면 앞으로 쏠린다
         ease('y', Math.min(0, brake) * 0.022, 0.12);
         ease('x', -steer * ratio * 0.035, 0.08); // 코너 바깥으로
-        ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.13, 0.06); // 시선은 코너 안쪽으로
+        ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.075, 0.045); // 시선은 코너 안쪽으로
         ease('roll', steer * ratio * 0.035, 0.07);
         const strength = 0.004 * ratio ** 3 + (boost ? 0.0035 : 0) + 0.024 * rough * Math.min(1, ratio * 2.5) + 0.05 * this.impact;
         const t = this.time * (rough > 0 ? 95 : 62);
