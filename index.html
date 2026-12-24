@@ -2713,7 +2713,6 @@
             _roadUp.set(0, 1, 0);
             contactShift.x = contactShift.z = 0;
             feel.reset();
-            brakeLight.position.set(0, selectedVehicleId === 'tcrWhite' ? 0.95 : 0.55, selectedVehicleId === 'tcrWhite' ? -4.5 : -4.1);
             playerPhysics.steerInput = steerSpeed = 0;
             setWeather(raceOptions.mode === 'race' && raceOptions.weather !== 'clear' ? 1 : 0, raceOptions.mode === 'race' && raceOptions.weather === 'night' ? 1 : 0);
             cockpit.setVehicle({ kysman: 0x0a62c8, redBlack: 0xb3060c, green: 0x5cc40a }[selectedVehicleId] ?? 0xdfe3e8, selectedVehicleId === 'tcrWhite');
@@ -3577,8 +3576,8 @@
         // [앞으로, 위로, 고개 숙임]
         const MOUNTS = {
             // 앞바퀴(높이 약 1.2)보다 눈이 높아야 노면이 보인다
-            Cockpit: { default: [0.75, 1.42, -0.07], kysman: [0.7, 1.42, -0.06], tcrWhite: [2.1, 1.5, -0.06] },
-            'T-cam': { default: [-0.5, 1.76, -0.32], kysman: [-0.72, 1.95, -0.27], tcrWhite: [1.0, 2.15, -0.09] },
+            Cockpit: { default: [0.75, 1.42, -0.07], kysman: [0.7, 1.42, -0.06], tcrWhite: [1.5, 1.2, -0.04] },
+            'T-cam': { default: [-0.5, 1.76, -0.32], kysman: [-0.72, 1.95, -0.27], tcrWhite: [0.4, 2.1, -0.1] },
         };
         let cameraMode = 0;
         try { cameraMode = Math.max(0, CAMERA_MODES.indexOf(localStorage.getItem('f1_camera'))); } catch (e) {}

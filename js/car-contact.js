@@ -2,7 +2,7 @@
 
 export const HALF_LENGTH = 4;
 /** 바퀴까지 포함한 차 폭의 절반 */
-const HALF_WIDTH = { kysman: 2.5, tcrWhite: 2.05 };
+const HALF_WIDTH = { kysman: 2.5, tcrWhite: 1.86 };
 export const halfWidthOf = id => HALF_WIDTH[id] ?? 1.6;
 
 /**

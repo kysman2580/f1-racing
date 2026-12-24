@@ -10,7 +10,7 @@ const WHEELS = {
     redBlack: FORMULA,
     white: FORMULA,
     green: FORMULA,
-    tcrWhite: { front: [-0.2862, 0.0881, 0.0881, 0.1918], rear: [0.3563, 0.0881, 0.0881, 0.1932] },
+    tcrWhite: { front: [-0.278, 0.08, 0.08, 0.147], rear: [0.281, 0.08, 0.08, 0.139] },
 };
 
 /**
@@ -22,7 +22,7 @@ const TYRES = {
     redBlack: { limit: 1.12, tyre: 0.71, band: 0xb80a10, rim: 0x17181b, rimMix: 0.6 },
     white: { limit: 1.12, tyre: 0.71, band: 0x109a94, rim: 0x17181b, rimMix: 0.6 },
     green: { limit: 1.12, tyre: 0.66, band: 0x66bd10, rim: 0x17181b, rimMix: 0.8 },
-    tcrWhite: { limit: 1.02, tyre: 0.785, band: 0x000000, rim: 0x17181b, rimMix: 0 },
+    tcrWhite: { limit: 0.93, halo: 1.07, tyre: 0.79, band: 0x000000, rim: 0x000000, rimMix: 0 },
 };
 
 /**
@@ -34,8 +34,7 @@ const PAINT = {
     redBlack: { accent: 0xb3060c, light: 0xe9edf2, dark: 0x0f1013 },
     white: { light: 0xeef0f2, dark: 0x0f1013 },
     green: { accent: 0x5cc40a, light: 0xe9edf2, dark: 0x0f1013 },
-    // 부품마다 색과 재질이 정해져 있는 모델이라 다시 칠하지 않는다
-    tcrWhite: { light: 0xeef0f2, dark: 0x0f1013, plain: true },
+    tcrWhite: { light: 0xeef0f2, dark: 0x0f1013 },
 };
 
 const VERTEX_HEAD = `
@@ -60,7 +59,7 @@ vec3 turnWheel(vec3 v) {
 }`;
 
 const FRAGMENT_HEAD = `
-uniform float uHeat, uStudio, uTyre, uRimMix, uEdge, uPlain;
+uniform float uHeat, uStudio, uTyre, uRimMix, uEdge;
 uniform vec3 uBand, uRim, uAccent, uLight, uDark;
 uniform float uAccentMix;
 varying vec4 vWheel;`;
@@ -85,16 +84,15 @@ vec3 lookFlat = mix(uDark, uLight * (0.82 + 0.18 * smoothstep(0.3, 0.8, lookGrey
 float lookMiddle = smoothstep(0.05, 0.1, lookMax) * (1.0 - smoothstep(0.2, 0.34, lookMax));
 lookFlat = mix(lookFlat, vec3(lookGrey), lookMiddle * 0.7);
 lookFlat = mix(lookFlat, mix(diffuseColor.rgb, uAccent, uAccentMix), lookColour);
-float lookRepaint = lookPaint * (1.0 - uPlain);
-diffuseColor.rgb = mix(diffuseColor.rgb, lookFlat, lookRepaint);
+diffuseColor.rgb = mix(diffuseColor.rgb, lookFlat, lookPaint);
 float lookSolid = lookPaint * max(lookColour * uAccentMix, lookBright);
 
 // 휠: 원본의 명암만 남기고 한 가지 금속 색으로
 diffuseColor.rgb = mix(diffuseColor.rgb, uRim * (0.55 + lookGrey * 0.8), lookHub * uRimMix);
 // 색 도장은 금속 펄, 흰색은 유광, 검은 부분은 반광 카본
 float lookPearl = lookColour * uAccentMix;
-metalnessFactor = mix(metalnessFactor, mix(mix(0.4, 0.1, lookBright), 0.62, lookPearl), lookRepaint);
-roughnessFactor = mix(roughnessFactor, mix(mix(0.4, 0.3, lookBright), 0.27, lookPearl), lookRepaint);
+metalnessFactor = mix(metalnessFactor, mix(mix(0.4, 0.1, lookBright), 0.62, lookPearl), lookPaint);
+roughnessFactor = mix(roughnessFactor, mix(mix(0.4, 0.3, lookBright), 0.27, lookPearl), lookPaint);
 roughnessFactor = mix(roughnessFactor, 0.34, lookHub * uRimMix);
 
 // 타이어: 검은 고무. 접지면은 조금 닳아 밝고, 옆면에는 두 토막으로 끊긴 색 띠가 있다.
@@ -293,7 +291,7 @@ function contactShadow() {
 export function dressCar(model, id, { lite, rival = false }) {
     const wheels = WHEELS[id] || FORMULA;
     const uniforms = { uFront: { value: new THREE.Vector4() }, uRear: { value: new THREE.Vector4() }, uSpin: { value: 0 }, uSteer: { value: 0 }, uHeat: { value: 0 }, uStudio: { value: 0 },
-        uEdge: { value: 2 }, uPlain: { value: PAINT[id]?.plain ? 1 : 0 }, uTyre: { value: 0.71 }, uRimMix: { value: 0 }, uBand: { value: new THREE.Color() }, uRim: { value: new THREE.Color() },
+        uEdge: { value: 2 }, uTyre: { value: 0.71 }, uRimMix: { value: 0 }, uBand: { value: new THREE.Color() }, uRim: { value: new THREE.Color() },
         uAccent: { value: new THREE.Color() }, uAccentMix: { value: 0 }, uLight: { value: new THREE.Color() }, uDark: { value: new THREE.Color() } };
     const paint = PAINT[id] || PAINT.white;
     uniforms.uAccentMix.value = paint.accent === undefined ? 0 : 1;
@@ -315,14 +313,7 @@ export function dressCar(model, id, { lite, rival = false }) {
         const front = place(wheels.front), rear = place(wheels.rear);
         uniforms.uFront.value.fromArray(front);
         uniforms.uRear.value.fromArray(rear);
-        const marked = mesh.geometry.attributes._wheel;
-        if (marked) {
-            // 바퀴가 따로 나뉜 모델은 어느 바퀴인지 미리 적혀 있다
-            const id = new Float32Array(marked.count * 2);
-            for (let i = 0; i < marked.count; i++) id[i * 2] = id[i * 2 + 1] = Math.round(marked.getX(i));
-            mesh.geometry.setAttribute('aWheel', new THREE.BufferAttribute(id, 2));
-            mesh.geometry.deleteAttribute('_wheel');
-        } else separateWheels(mesh.geometry, front, rear, tyres.limit, tyres.halo || tyres.limit);
+        separateWheels(mesh.geometry, front, rear, tyres.limit, tyres.halo || tyres.limit);
         if (rival) {
             if (id === 'kysman') smoothNormals(mesh.geometry);
             roundTyres(mesh.geometry, front, rear, tyres.tyre);
@@ -367,7 +358,7 @@ export function dressCar(model, id, { lite, rival = false }) {
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
         /** 타이어 옆면 띠 색. null이면 원래 색 */
-        set band(color) { uniforms.uBand.value.set(color ?? tyres.band).convertSRGBToLinear(); },
+        set band(color) { if (tyres.band) uniforms.uBand.value.set(color ?? tyres.band).convertSRGBToLinear(); },
         set studio(value) { uniforms.uStudio.value = value; },
     };
 }
