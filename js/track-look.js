@@ -7,6 +7,11 @@ const SIZE = 512;
 
 /** 노면이 젖은 정도(0~1). 모든 노면 재질이 함께 쓴다. */
 export const WET = { value: 0 };
+/** 밤(0~1)과, 노면에 비칠 불빛. 앞의 LAMP_COUNT개는 조명탑, 나머지는 앞차의 빨간 등 */
+export const NIGHT = { value: 0 };
+export const LAMP_COUNT = 6;
+const LIGHT_COUNT = LAMP_COUNT + 2;
+export const LIGHTS = { at: { value: Array.from({ length: LIGHT_COUNT }, () => new THREE.Vector3(0, -1e4, 0)) }, colour: { value: Array.from({ length: LIGHT_COUNT }, () => new THREE.Color(0, 0, 0)) } };
 
 /** 잎과 풀은 비스듬히 봐도 번들거리지 않는다. */
 const MATTE = '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);';
@@ -96,8 +101,26 @@ const WET_SHINE = `#include <lights_fragment_end>
             float facing = clamp(dot(surface, toEye), 0.0, 1.0);
             float strength = (0.07 + 0.93 * pow(1.0 - facing, 4.0)) * mix(0.5, 1.0, lookPuddle);
             vec3 sky = mix(vec3(0.07, 0.085, 0.08), vec3(0.42, 0.46, 0.5), smoothstep(0.03, 0.26, mirrored.y));
-            reflectedLight.indirectSpecular += sky * strength * uWet;
+            reflectedLight.indirectSpecular += sky * strength * uWet * mix(1.0, 0.3, uNight);
+            if (uNight > 0.01) {
+                // 젖은 노면에 세로로 길게 늘어지는 불빛
+                vec2 way = normalize(mirrored.xz);
+                for (int i = 0; i < ${LIGHT_COUNT}; i++) {
+                    vec3 to = uLightAt[i] - vLook;
+                    float far = length(to);
+                    to /= far;
+                    float across = 1.0 - dot(way, normalize(to.xz)), along = mirrored.y - to.y;
+                    float streak = exp(-across * 1500.0) * exp(-along * along * (along > 0.0 ? 9.0 : 26.0)) + 0.35 * exp(-across * 160.0) * exp(-along * along * 14.0);
+                    reflectedLight.indirectSpecular += uLightColour[i] * streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uNight / (1.0 + far * 0.012);
+                }
+            }
             reflectedLight.directSpecular *= 1.0 - 0.96 * uWet; // 흐린 날에는 해가 비치지 않는다
+        }`;
+
+const POOLS = `if (uNight > 0.01) for (int i = 0; i < ${LAMP_COUNT}; i++) {
+            vec3 to = uLightAt[i] - vLook;
+            float flat2 = dot(to.xz, to.xz);
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * uLightColour[i] * uNight * 0.17 / (1.0 + flat2 * 0.0022);
         }`;
 
 function surfaceOf(name) {
@@ -113,16 +136,21 @@ function addDetail(material, kind, detail, bumps) {
     material.onBeforeCompile = shader => {
         shader.uniforms.uDetail = { value: detail };
         shader.uniforms.uWet = WET;
+        shader.uniforms.uNight = NIGHT;
+        shader.uniforms.uLightAt = LIGHTS.at;
+        shader.uniforms.uLightColour = LIGHTS.colour;
         const paved = kind === 'asphalt' || kind === 'kerb';
         shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vLook;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nuniform float uWet;\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;')
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLook;\nuniform sampler2D uDetail;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;`)
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');');
         if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
         if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', WET_SHINE);
+        // 조명탑 아래만 둥글게 밝다
+        shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', POOLS + '\n#include <aomap_fragment>');
         if (bumps) {
             // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

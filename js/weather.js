@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { WET } from './track-look.js';
+import { LAMP_COUNT, LIGHTS, NIGHT, WET } from './track-look.js';
 
 const CLEAR = { fog: 0xa8c4d6, near: 500, far: 4000, sun: 1.35, sunColor: 0xfff0d6, sky: 0xa9c8ea, ground: 0x5c5a45, ambient: 0.85, exposure: 1.1 };
 const STORM = { fog: 0x8b959c, near: 25, far: 1050, sun: 0.16, sunColor: 0xdde6ee, sky: 0xa9b4bd, ground: 0x4c5054, ambient: 0.92, exposure: 1.0 };
+const DARK = { fog: 0x474e55, near: 0, far: 560, sun: 0.85, sunColor: 0xeef4ff, sky: 0x7c8894, ground: 0x34373b, ambient: 0.62, exposure: 1.06 };
+const LAMP_GAP = 62, LAMP_HEIGHT = 17;
 const FALL = 46;          // 빗방울이 떨어지는 속도 (단위/초)
 const BOX = [46, 26, 46]; // 카메라를 둘러싼, 비를 그리는 상자
 
@@ -13,24 +15,83 @@ float cloud(vec2 p) { return noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.28 + nois
 
 /** 비: 흐린 하늘, 빗줄기, 물보라, 카메라에 맺힌 물방울. wet(0~1)이 바뀌면 전부 따라 바뀐다. */
 export class Weather {
-    constructor({ scene, sun, ambient, renderer, lite }) {
-        Object.assign(this, { scene, sun, ambient, renderer });
-        this.wet = 0;
+    constructor({ scene, sun, ambient, renderer, line, lite }) {
+        Object.assign(this, { scene, sun, ambient, renderer, line });
+        this.wet = this.night = 0;
+        this.lightDirection = null; // 밤에는 가까운 조명탑 쪽에서 빛이 온다
         this.time = 0;
         this.group = new THREE.Group();
         this.group.visible = false;
         scene.add(this.group);
         this.buildSky();
         this.buildRain(lite ? 420 : 1100);
-        this.buildSpray(lite ? 170 : 460);
+        this.buildSpray(lite ? 190 : 640);
         this.buildLens(lite ? 26 : 44);
+        this.buildLamps();
+    }
+
+    /** 코스를 따라 양쪽에 번갈아 선 조명탑 */
+    buildLamps() {
+        const { line } = this, count = Math.floor(line.length / LAMP_GAP), p = {};
+        this.lampGap = line.length / count;
+        this.lamps = Array.from({ length: count }, (_, i) => {
+            const side = i % 2 ? 1 : -1;
+            line.sample(i * this.lampGap, 0, p);
+            const lateral = side * ((side > 0 ? p.right : p.left) + 13);
+            line.sample(i * this.lampGap, lateral, p);
+            return new THREE.Vector3(p.x, p.y + LAMP_HEIGHT, p.z);
+        });
+        this.lampGroup = new THREE.Group();
+        this.lampGroup.visible = false;
+        this.group.add(this.lampGroup);
+        const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.22, LAMP_HEIGHT, 6), new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.6, metalness: 0.5 }), count);
+        const place = new THREE.Matrix4();
+        this.lamps.forEach((l, i) => pole.setMatrixAt(i, place.makeTranslation(l.x, l.y - LAMP_HEIGHT / 2, l.z)));
+        pole.frustumCulled = false;
+        const geometry = new THREE.BufferGeometry().setFromPoints(this.lamps);
+        const glow = new THREE.Points(geometry, new THREE.ShaderMaterial({
+            uniforms: { uScale: { value: 500 } },
+            vertexShader: 'uniform float uScale; varying float vFar; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; vFar = -v.z; gl_PointSize = clamp(9.0 * uScale / max(1.0, -v.z), 7.0, 260.0); }',
+            // 네 개짜리 투광등과 비에 번진 빛무리
+            fragmentShader: `varying float vFar; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p);
+                vec2 q = abs(p) - vec2(0.085, 0.045); float bulbs = smoothstep(0.075, 0.035, length(q * vec2(1.0, 1.25)));
+                float halo = pow(max(0.0, 1.0 - r), 3.2) * 0.75 + exp(-r * r * 60.0);
+                gl_FragColor = vec4(vec3(0.93, 0.97, 1.0) * (bulbs + halo) * exp(-vFar * 0.0011), 1.0); }`,
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        }));
+        glow.frustumCulled = false;
+        glow.renderOrder = 6;
+        this.glow = glow;
+        this.lampGroup.add(pole, glow);
+    }
+
+    /** s: 내 위치, red: 앞차들의 빨간 등 [{ x, y, z }] */
+    lightUp(s, at, red) {
+        if (this.night < 0.01) { this.lightDirection = null; return; }
+        const n = this.lamps.length, first = Math.floor((s - 45) / this.lampGap), dir = _dir.set(0, 0.35, 0);
+        let strongest = 0;
+        for (let k = 0; k < LAMP_COUNT; k++) {
+            const lamp = this.lamps[((first + k) % n + n) % n];
+            LIGHTS.at.value[k].copy(lamp);
+            LIGHTS.colour.value[k].setRGB(2.0, 2.15, 2.3);
+            const d2 = (lamp.x - at.x) ** 2 + (lamp.z - at.z) ** 2, near = 1 / (1 + d2 * 0.0016);
+            dir.addScaledVector(_to.subVectors(lamp, at).normalize(), near);
+            strongest = Math.max(strongest, near);
+        }
+        for (let k = 0; k < 2; k++) {
+            const r = red[k];
+            LIGHTS.at.value[LAMP_COUNT + k].set(r ? r.x : 0, r ? r.y : -1e4, r ? r.z : 0);
+            LIGHTS.colour.value[LAMP_COUNT + k].setRGB(r ? 2.6 : 0, r ? 0.12 : 0, r ? 0.08 : 0);
+        }
+        this.lightDirection = dir.normalize();
+        this.sun.intensity = DARK.sun * (0.45 + 1.1 * strongest);
     }
 
     buildSky() {
         const material = new THREE.ShaderMaterial({
-            uniforms: { uAmount: { value: 0 }, uTime: { value: 0 } },
+            uniforms: { uAmount: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 } },
             vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-            fragmentShader: `varying vec3 vDir; uniform float uAmount, uTime; ${NOISE}
+            fragmentShader: `varying vec3 vDir; uniform float uAmount, uTime, uNight; ${NOISE}
                 void main() {
                     vec3 d = normalize(vDir);
                     float up = max(d.y, 0.0);
@@ -38,6 +99,9 @@ export class Weather {
                     float c = cloud(p * 0.9 + uTime * 0.012);
                     vec3 colour = mix(vec3(0.40, 0.44, 0.475), vec3(0.20, 0.225, 0.255), smoothstep(0.3, 0.75, c));
                     colour = mix(vec3(0.262, 0.305, 0.337), colour, smoothstep(0.0, 0.22, up)); // 지평선은 안개색과 잇는다
+                    // 밤: 조명에 아래쪽만 희미하게 밝은 구름
+                    vec3 dark = mix(vec3(0.063, 0.076, 0.09), mix(vec3(0.052, 0.061, 0.072), vec3(0.014, 0.018, 0.024), smoothstep(0.28, 0.72, c)), smoothstep(0.0, 0.42, up));
+                    colour = mix(colour, dark, uNight);
                     gl_FragColor = vec4(colour, uAmount);
                     #include <encodings_fragment>
                 }`,
@@ -50,16 +114,24 @@ export class Weather {
     }
 
     /** 흐린 하늘을 차와 금속에 비칠 환경맵으로 만든다. */
-    environment() {
-        if (!this.envMap) {
+    environment(night) {
+        const key = night ? 'nightMap' : 'envMap';
+        if (!this[key]) {
             const pmrem = new THREE.PMREMGenerator(this.renderer), scene = new THREE.Scene();
             const material = this.dome.material.clone();
             material.uniforms.uAmount.value = 1;
+            material.uniforms.uNight.value = night;
+            // 차체에 비칠 조명탑 불빛
+            if (night) for (let i = 0; i < 10; i++) {
+                const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.6, 10) }));
+                lamp.position.setFromSphericalCoords(40, 0.75 + (i % 3) * 0.2, i * 0.63);
+                scene.add(lamp);
+            }
             scene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), material));
-            this.envMap = pmrem.fromScene(scene, 0, 0.1, 1000).texture;
+            this[key] = pmrem.fromScene(scene, 0, 0.1, 1000).texture;
             pmrem.dispose();
         }
-        return this.envMap;
+        return this[key];
     }
 
     /** 빗줄기: 점마다 정해진 자리를 셰이더에서 떨어뜨리고, 카메라를 둘러싼 상자 안에서 되풀이한다. */
@@ -97,19 +169,21 @@ export class Weather {
         this.nextPuff = 0;
         const geometry = new THREE.BufferGeometry();
         this.sprayAt = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-        this.sprayLook = new THREE.BufferAttribute(new Float32Array(count * 2), 2);
+        this.sprayLook = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
         geometry.setAttribute('position', this.sprayAt);
         geometry.setAttribute('aLook', this.sprayLook);
         this.spray = new THREE.Points(geometry, new THREE.ShaderMaterial({
-            uniforms: { uScale: { value: 500 } },
-            vertexShader: `attribute vec2 aLook; uniform float uScale; varying float vAlpha;
+            uniforms: { uScale: { value: 500 }, uNight: NIGHT },
+            vertexShader: `attribute vec3 aLook; uniform float uScale; varying float vAlpha, vRed;
                 void main() {
                     vec4 v = modelViewMatrix * vec4(position, 1.0);
                     gl_Position = projectionMatrix * v;
                     gl_PointSize = min(420.0, aLook.x * uScale / max(0.5, -v.z));
+                    vRed = aLook.z;
                     vAlpha = aLook.y * smoothstep(1.5, 9.0, -v.z); // 카메라를 덮는 것은 옅게
                 }`,
-            fragmentShader: `varying float vAlpha; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = vAlpha * pow(max(0.0, 1.0 - r), 1.4); if (a < 0.004) discard; gl_FragColor = vec4(0.74, 0.79, 0.83, a); }`,
+            fragmentShader: `varying float vAlpha, vRed; uniform float uNight; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = vAlpha * pow(max(0.0, 1.0 - r), 1.4); if (a < 0.004) discard;
+                vec3 c = mix(vec3(0.74, 0.79, 0.83), vec3(0.44, 0.475, 0.515), uNight); gl_FragColor = vec4(mix(c, vec3(0.95, 0.16, 0.13), vRed), a); }`,
             transparent: true, depthWrite: false,
         }));
         this.spray.frustumCulled = false;
@@ -142,12 +216,16 @@ export class Weather {
     }
 
     /** wet: 0(맑음) ~ 1(비) */
-    set(wet) {
+    set(wet, night = 0) {
         this.wet = wet;
+        this.night = night;
         WET.value = wet;
+        NIGHT.value = night;
+        this.lampGroup.visible = night > 0.01;
+        this.dome.material.uniforms.uNight.value = night;
         this.group.visible = wet > 0.01;
-        const { scene, sun, ambient, renderer } = this, mix = key => CLEAR[key] + (STORM[key] - CLEAR[key]) * wet;
-        const colour = (target, key) => target.setHex(CLEAR[key]).lerp(_colour.setHex(STORM[key]), wet);
+        const { scene, sun, ambient, renderer } = this, mix = key => { const bad = STORM[key] + (DARK[key] - STORM[key]) * night; return CLEAR[key] + (bad - CLEAR[key]) * wet; };
+        const colour = (target, key) => target.setHex(CLEAR[key]).lerp(_colour.setHex(STORM[key]).lerp(_colour2.setHex(DARK[key]), night), wet);
         colour(scene.fog.color, 'fog');
         scene.fog.near = mix('near');
         scene.fog.far = mix('far');
@@ -181,7 +259,7 @@ export class Weather {
             const distance = Math.hypot(car.x - camera.position.x, car.z - camera.position.z);
             if (car.speed < 18 || distance > 170) continue;
             const strength = Math.min(1, (car.speed - 18) / 95) * this.wet;
-            car.due = (this.due?.get(car.key) || 0) + dt * (car.mine ? 38 : 62) * strength * (distance > 80 ? 0.5 : 1);
+            car.due = (this.due?.get(car.key) || 0) + dt * (car.mine ? 38 : 62 + 26 * this.night) * strength * (distance > 80 ? 0.5 : 1);
             const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
             while (car.due >= 1) {
                 car.due--;
@@ -189,7 +267,7 @@ export class Weather {
                 Object.assign(this.puffs[this.nextPuff], {
                     life: 1, x: car.x - fx * back - fz * side, y: car.y + 0.25, z: car.z - fz * back + fx * side,
                     vx: fx * car.speed * 0.42 + (Math.random() - 0.5) * 5, vy: 2.6 + Math.random() * 4.5 * strength, vz: fz * car.speed * 0.42 + (Math.random() - 0.5) * 5,
-                    size: 1.3 + Math.random(), alpha: (car.mine ? 0.13 : 0.3) * strength,
+                    size: 1.3 + Math.random(), alpha: (car.mine ? 0.13 : 0.3 + 0.08 * this.night) * strength, red: car.mine ? 0 : 0.4 + 0.25 * this.night,
                 });
                 this.nextPuff = (this.nextPuff + 1) % this.puffs.length;
             }
@@ -205,10 +283,10 @@ export class Weather {
             }
             const on = p.life > 0;
             this.sprayAt.setXYZ(i, p.x, on ? p.y : -1e4, p.z);
-            this.sprayLook.setXY(i, p.size + (1 - p.life) * 7.5, on ? p.alpha * Math.min(1, p.life * 1.4) * Math.min(1, (1 - p.life) * 9) : 0);
+            this.sprayLook.setXYZ(i, p.size + (1 - p.life) * 7.5, on ? p.alpha * Math.min(1, p.life * 1.4) * Math.min(1, (1 - p.life) * 9) : 0, on ? p.red * Math.max(0, (p.life - 0.6) / 0.4) : 0);
         });
         this.sprayAt.needsUpdate = this.sprayLook.needsUpdate = true;
-        this.spray.material.uniforms.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360));
+        this.glow.material.uniforms.uScale.value = this.spray.material.uniforms.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360));
     }
 
     /** 차에 붙은 카메라의 유리에 맺힌 물방울. 빨리 달리면 바깥으로 밀려난다. */
@@ -233,4 +311,4 @@ export class Weather {
         this.renderer.autoClear = true;
     }
 }
-const _colour = new THREE.Color();
+const _colour = new THREE.Color(), _colour2 = new THREE.Color(), _dir = new THREE.Vector3(), _to = new THREE.Vector3();

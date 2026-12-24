@@ -30,6 +30,7 @@ export class RearView {
         if (this.frame++ % (this.interval + (slow ? 2 : 0))) return;
         const { renderer } = this, shadows = renderer.shadowMap.autoUpdate, alpha = renderer.getClearAlpha(), background = scene.background;
         renderer.getClearColor(_clear);
+        const before = renderer.getRenderTarget();
         this.place(this.mirror, car, 1.35, 0.6);
         if (!this.skipped?.length) {
             this.skipped = [];
@@ -42,7 +43,7 @@ export class RearView {
         renderer.setClearColor(scene.fog.near < 200 ? scene.fog.color : SKY, 1);
         renderer.setRenderTarget(this.target);
         renderer.render(scene, this.mirror);
-        renderer.setRenderTarget(null);
+        renderer.setRenderTarget(before);
         renderer.setClearColor(_clear, alpha);
         renderer.shadowMap.autoUpdate = shadows;
         scene.background = background;
