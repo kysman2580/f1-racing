@@ -23,6 +23,7 @@ python -m http.server 5401
 - `js/cockpit.js`, `js/speed-feel.js`: 조종석(핸들·헤일로, 화면 위에 겹쳐 그림)과 고개 쏠림·떨림·공기 줄기. 시점 위치는 `index.html`의 `MOUNTS`. 움직임 줄이기 설정에서는 떨림을 끈다
 - `js/rear-view.js`: 조종석 거울(작은 화면에 몇 프레임마다 한 번 그림)과 `B`를 누르는 동안의 뒤돌아보기
 - `js/weather.js`: 비(흐린 하늘, 빗줄기, 물보라, 카메라 물방울). 젖은 노면은 `track-look.js`의 `WET`. 젖음은 0~1 값이라 서서히 바꿀 수 있다. 타임어택은 늘 맑다
+- `assets/Cars/opt/tcrWhite.glb`: Khronos glTF Sample Assets의 Car Concept(CC BY 4.0)를 줄이고 다시 칠한 것. 출처는 `terms.html#credits`. 바퀴 번호가 `_wheel` 속성에 들어 있다
 - `js/car-traits.js`: 차마다 다른 레이스 전용 능력과 느린 차의 성능 보정. 타임어택은 원래 성능(`VEHICLE_STATS`) 그대로이고, 리더보드에는 타임어택 랩만 올릴 수 있다
 - `js/car-contact.js`: 차 크기와 차끼리 겹침 판정. 밀어내기는 `ai-racers.js`의 `contact()`(플레이어)와 `separate()`(AI끼리)
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오.
