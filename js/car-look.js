@@ -160,6 +160,97 @@ function separateWheels(geometry, front, rear, limit, halo) {
     geometry.setIndex(new THREE.BufferAttribute(newIndex, 1));
 }
 
+/** 면을 많이 줄인 모델의 울퉁불퉁한 반사를 편다. 같은 자리의 점을 묶어 이웃과 방향을 섞되, 꺾인 모서리는 남긴다. */
+function smoothNormals(geometry, rounds = 4) {
+    const { position, normal, aWheel } = geometry.attributes, index = geometry.index.array, count = position.count;
+    const spots = new Map(), spot = new Int32Array(count);
+    for (let i = 0; i < count; i++) {
+        const key = [position.getX(i), position.getY(i), position.getZ(i)].map(v => Math.round(v * 5000)).join();
+        if (!spots.has(key)) spots.set(key, spots.size);
+        spot[i] = spots.get(key);
+    }
+    let field = new Float32Array(spots.size * 3);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let t = 0; t < index.length; t += 3) {
+        a.fromBufferAttribute(position, index[t]);
+        b.fromBufferAttribute(position, index[t + 1]).sub(a);
+        c.fromBufferAttribute(position, index[t + 2]).sub(a);
+        b.cross(c); // 길이가 면적에 비례하므로 큰 면이 더 반영된다
+        for (let k = 0; k < 3; k++) { const s = spot[index[t + k]] * 3; field[s] += b.x; field[s + 1] += b.y; field[s + 2] += b.z; }
+    }
+    const unit = f => { for (let i = 0; i < f.length; i += 3) { const l = Math.hypot(f[i], f[i + 1], f[i + 2]) || 1; f[i] /= l; f[i + 1] /= l; f[i + 2] /= l; } };
+    unit(field);
+    for (let r = 0; r < rounds; r++) {
+        const next = field.slice();
+        for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+            const p = spot[index[t + k]] * 3, q = spot[index[t + (k + 1) % 3]] * 3;
+            if (field[p] * field[q] + field[p + 1] * field[q + 1] + field[p + 2] * field[q + 2] < 0.7) continue;
+            for (let d = 0; d < 3; d++) { next[p + d] += field[q + d] * 0.6; next[q + d] += field[p + d] * 0.6; }
+        }
+        unit(next);
+        field = next;
+    }
+    for (let i = 0; i < count; i++) if (!aWheel.getX(i)) normal.setXYZ(i, field[spot[i] * 3], field[spot[i] * 3 + 1], field[spot[i] * 3 + 2]);
+}
+
+/** 타이어 단면: [반지름 비율(1=접지면), 폭 방향 위치(0=안쪽, 1=바깥쪽)]. 휠과 맞닿는 곳은 반지름이 0이다(뒤에서 채운다). */
+const TYRE_PROFILE = [[0, 0.93], [0.35, 0.985], [0.7, 1], [0.9, 0.975], [0.975, 0.925], [1, 0.84], [1, 0.16], [0.975, 0.075], [0.9, 0.025], [0.7, 0], [0.35, 0.015], [0, 0.07], [-0.08, 0.1], [-0.08, 0.9], [0, 0.93]];
+const TYRE_SEGMENTS = 40;
+
+/**
+ * 상대 차의 가벼운 모델은 타이어가 각지고 옆면 띠가 찌그러져 보인다. 타이어 면만 걷어내고 매끈한 원형으로 바꿔 끼운다.
+ * separateWheels 다음에 불러야 한다. tyre: 타이어가 시작되는 반지름 비율
+ */
+function roundTyres(geometry, front, rear, tyre) {
+    const { position, aWheel } = geometry.attributes, index = geometry.index.array, count = position.count;
+    const wheels = [front, rear], radiusAt = (i, [x, y, r]) => Math.hypot(position.getX(i) - x, position.getY(i) - y) / r;
+    const outer = wheels.map((wheel, w) => {
+        const sides = [];
+        for (let i = 0; i < count; i++) if (aWheel.getX(i) === w + 1 && radiusAt(i, wheel) > tyre) sides.push(Math.abs(position.getZ(i)));
+        sides.sort((a, b) => a - b);
+        return sides[Math.floor(sides.length * 0.97)];
+    });
+    const kept = [];
+    for (let t = 0; t < index.length; t += 3) {
+        const face = [index[t], index[t + 1], index[t + 2]], id = aWheel.getY(face[0]);
+        const rubber = id > 0 && face.every(i => aWheel.getY(i) === id) && face.reduce((sum, i) => sum + radiusAt(i, wheels[id - 1]), 0) / 3 > tyre * 1.01;
+        if (!rubber) kept.push(...face);
+    }
+    const points = [], normals = [], ids = [], n = TYRE_PROFILE.length;
+    wheels.forEach(([cx, cy, r, inner], w) => {
+        const width = outer[w] - inner;
+        const ring = TYRE_PROFILE.map(([k, z]) => [r * (tyre + (1 - tyre) * k), inner + width * z]);
+        for (const side of [-1, 1]) {
+            const base = count + points.length / 3;
+            for (let s = 0; s <= TYRE_SEGMENTS; s++) {
+                const a = s / TYRE_SEGMENTS * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+                ring.forEach(([radius, z], j) => {
+                    const before = ring[Math.max(0, j - 1)], after = ring[Math.min(n - 1, j + 1)];
+                    let nr = before[1] - after[1], nz = after[0] - before[0];
+                    const len = Math.hypot(nr, nz) || 1;
+                    nr /= len; nz /= len;
+                    points.push(cx + c * radius, cy + d * radius, z * side);
+                    normals.push(c * nr, d * nr, nz * side);
+                    ids.push(w + 1, w + 1);
+                    if (s === TYRE_SEGMENTS || j === n - 1) return;
+                    const i = base + s * n + j;
+                    const quad = [i, i + 1, i + n, i + 1, i + n + 1, i + n];
+                    if (side < 0) quad.reverse();
+                    kept.push(...quad);
+                });
+            }
+        }
+    });
+    const total = count + points.length / 3, extra = { position: points, normal: normals, aWheel: ids };
+    for (const name of Object.keys(geometry.attributes)) {
+        const old = geometry.attributes[name], array = new Float32Array(total * old.itemSize);
+        for (let i = 0; i < count; i++) for (let k = 0; k < old.itemSize; k++) array[i * old.itemSize + k] = [old.getX, old.getY, old.getZ, old.getW][k].call(old, i);
+        if (extra[name]) array.set(extra[name], count * old.itemSize);
+        geometry.setAttribute(name, new THREE.BufferAttribute(array, old.itemSize));
+    }
+    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(kept), 1));
+}
+
 let shadowTexture = null;
 /** 차 바로 아래의 부드러운 그림자. 바퀴 네 곳이 조금 더 진하다. */
 function contactShadow() {
@@ -197,7 +288,7 @@ function contactShadow() {
  * 차 모델의 재질을 바꾸고 바퀴를 움직이는 조종기를 돌려준다.
  * lite(휴대폰, 상대 차)에서는 투명 코팅을 뺀다.
  */
-export function dressCar(model, id, { lite }) {
+export function dressCar(model, id, { lite, rival = false }) {
     const wheels = WHEELS[id] || FORMULA;
     const uniforms = { uFront: { value: new THREE.Vector4() }, uRear: { value: new THREE.Vector4() }, uSpin: { value: 0 }, uSteer: { value: 0 }, uHeat: { value: 0 }, uStudio: { value: 0 },
         uEdge: { value: 2 }, uTyre: { value: 0.71 }, uRimMix: { value: 0 }, uBand: { value: new THREE.Color() }, uRim: { value: new THREE.Color() },
@@ -223,6 +314,10 @@ export function dressCar(model, id, { lite }) {
         uniforms.uFront.value.fromArray(front);
         uniforms.uRear.value.fromArray(rear);
         separateWheels(mesh.geometry, front, rear, tyres.limit, tyres.halo || tyres.limit);
+        if (rival) {
+            if (id === 'kysman') smoothNormals(mesh.geometry);
+            roundTyres(mesh.geometry, front, rear, tyres.tyre);
+        }
         radius = wheels.rear[2];
 
         let material = mesh.material;

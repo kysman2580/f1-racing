@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+
+const STREAKS = 70;
+
+/** 부드럽게 이어지는 잡음. 프레임마다 튀는 난수와 달리 진동처럼 느껴진다. */
+const wave = (t, seed) => Math.sin(t * 1.0 + seed) * 0.5 + Math.sin(t * 2.31 + seed * 1.7) * 0.3 + Math.sin(t * 4.13 + seed * 2.9) * 0.2;
+
+/** 속도감: 고개 쏠림과 떨림을 계산하고, 옆을 스치는 공기 줄기를 그린다. */
+export class SpeedFeel {
+    constructor(scene) {
+        this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.time = 0;
+        this.sway = { x: 0, y: 0, z: 0, yaw: 0, roll: 0 };
+        this.shake = { x: 0, y: 0 };
+        this.lastSpeed = 0;
+        this.impact = 0;
+        this.points = Array.from({ length: STREAKS }, () => new THREE.Vector3(0, -1e5, 0));
+        this.positions = new THREE.BufferAttribute(new Float32Array(STREAKS * 6), 3);
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', this.positions);
+        this.lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+        this.lines.frustumCulled = false;
+        this.lines.visible = false;
+        scene.add(this.lines);
+    }
+
+    reset() {
+        Object.assign(this.sway, { x: 0, y: 0, z: 0, yaw: 0, roll: 0 });
+        this.lastSpeed = this.impact = 0;
+        this.points.forEach(p => { p.y = -1e5; });
+    }
+
+    /** 시뮬레이션 한 스텝. speed: 0~3.6, steer: -1~1, rough: 연석·잔디의 거칠기 0~1 */
+    step(dt, { speed, steer, rough, boost, hit }) {
+        const s = this.sway, ratio = Math.min(1, Math.abs(speed) / 3.3);
+        const g = (speed - this.lastSpeed) / dt / 1.2; // 대략 -1(급제동) ~ 0.6(가속)
+        this.lastSpeed = speed;
+        this.impact = Math.max(this.impact * 0.88, Math.min(1, hit * 2));
+        if (this.calm) return;
+        this.time += dt;
+        const ease = (key, to, rate) => { s[key] += (to - s[key]) * rate; };
+        const brake = Math.max(-1, Math.min(0.6, g));
+        ease('z', -brake * 0.09, 0.1);           // 제동하면 앞으로 쏠린다
+        ease('y', Math.min(0, brake) * 0.022, 0.12);
+        ease('x', -steer * ratio * 0.035, 0.08); // 코너 바깥으로
+        ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.13, 0.06); // 시선은 코너 안쪽으로
+        ease('roll', steer * ratio * 0.035, 0.07);
+        const strength = 0.004 * ratio ** 3 + (boost ? 0.0035 : 0) + 0.024 * rough * Math.min(1, ratio * 2.5) + 0.05 * this.impact;
+        const t = this.time * (rough > 0 ? 95 : 62);
+        this.shake.x = wave(t, 1.3) * strength;
+        this.shake.y = wave(t, 7.7) * strength * 1.4;
+    }
+
+    /** 화면 한 장. view: { x, y, z, heading }(카메라), speed: 단위/초 */
+    render(dt, camera, heading, speed) {
+        const amount = this.calm ? 0 : Math.max(0, Math.min(1, (speed - 125) / 75));
+        this.lines.visible = amount > 0.01;
+        if (!this.lines.visible) return;
+        this.lines.material.opacity = 0.17 * amount;
+        const fx = Math.sin(heading), fz = Math.cos(heading), length = speed * 0.035, a = this.positions.array;
+        this.points.forEach((p, i) => {
+            const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
+            const ahead = dx * fx + dz * fz;
+            if (ahead < -4 || ahead > 90 || p.y < camera.position.y - 60) {
+                // 화면 가운데는 비우고 가장자리로만 지나가게 한다.
+                const side = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 13), up = -1.5 + Math.random() * 8, far = p.y < -9e4 ? Math.random() * 85 : 55 + Math.random() * 34;
+                p.set(camera.position.x + fx * far - fz * side, camera.position.y + up, camera.position.z + fz * far + fx * side);
+            }
+            a.set([p.x, p.y, p.z, p.x + fx * length, p.y, p.z + fz * length], i * 6);
+        });
+        this.positions.needsUpdate = true;
+    }
+}

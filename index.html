@@ -1245,6 +1245,8 @@
     import { EngineAudio } from './js/engine-audio.js';
     import { TyreEffects } from './js/effects.js';
     import { lang, setLanguage, t, translatePage } from './js/i18n.js';
+    import { Cockpit } from './js/cockpit.js';
+    import { SpeedFeel } from './js/speed-feel.js';
     import { PitLane } from './js/pit-lane.js';
     import { COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
@@ -1508,7 +1510,7 @@
             const center = box.getCenter(new THREE.Vector3());
             const size = box.getSize(new THREE.Vector3());
             // clone()이 userData를 통째로 복사하므로 열거되지 않게 둔다.
-            Object.defineProperty(gltfScene.userData, 'look', { value: dressCar(gltfScene, vehicleId, { lite: IS_TOUCH || rival }), configurable: true });
+            Object.defineProperty(gltfScene.userData, 'look', { value: dressCar(gltfScene, vehicleId, { lite: IS_TOUCH || rival, rival }), configurable: true });
             gltfScene.position.sub(center);
             const maxDim = Math.max(size.x, size.y, size.z);
             if (maxDim <= 0) return gltfScene;
@@ -2701,6 +2703,9 @@
             bodyPitch = bodyRoll = 0;
             _roadUp.set(0, 1, 0);
             contactShift.x = contactShift.z = 0;
+            feel.reset();
+            cockpit.setVehicle({ kysman: 0x0a62c8, redBlack: 0xb3060c, green: 0x5cc40a }[selectedVehicleId] ?? 0xdfe3e8, selectedVehicleId === 'tcrWhite');
+            passing.clear();
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid, longRace() ? pitLane : null) : null;
             tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
             pitRun = null;
@@ -2815,6 +2820,9 @@
         }
 
         const _side = new THREE.Vector3();
+        let roughness = 0;          // 연석 0.6, 잔디 1
+        let lastGear = 1;
+        const passing = new Map();  // 상대 차 → 직전 앞뒤 거리
         function updateFeedback() {
             const speed = Math.abs(playerPhysics.speed);
             const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
@@ -2826,7 +2834,11 @@
             const ground = player.position.y - PLAYER_HEIGHT_ABOVE_TRACK;
             tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: sliding, dust: onGrass && speed > 0.3 });
             const gearMax = playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
-            engineAudio.update({ rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
+            const surface = playerPhysics._lastSurfaceHit?.object.material.name || '';
+            const onKerb = !onGrass && /rmbl/.test(surface);
+            roughness = speed < 0.1 ? 0 : onGrass ? 1 : onKerb ? 0.6 : 0;
+            if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
+            engineAudio.update({ kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
             if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
             flame.visible = ers.active;
@@ -2835,6 +2847,9 @@
             // 가장 가까운 상대 차의 엔진음
             let near = null;
             if (racers) for (const c of racers.cars) {
+                const gap = racers.gap(playerProgress, c.progress), before = passing.get(c);
+                passing.set(c, gap);
+                if (before * gap < 0 && Math.abs(gap) < 6 && Math.abs(c.speed - speed * 60) > 6) engineAudio.whoosh(Math.abs(c.speed - speed * 60) / 60);
                 const d = Math.hypot(c.pose.x - player.position.x, c.pose.z - player.position.z);
                 if (!near || d < near.distance) near = { distance: d, speed: c.speed };
             }
@@ -2904,6 +2919,7 @@
             updatePlayer();
             updateRace(SIM_STEP);
             entityManager.update(SIM_STEP);
+            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength });
             updateCamera();
         }
 
@@ -3532,29 +3548,48 @@
         const CAMERA_BACK_AT_SPEED = 10; // 고속 시 후방 거리
         const CAMERA_HEIGHT_OFFSET = 3.5; // 차량 기준 카메라 높이
         const CAMERA_FOV_BASE = 65;     // 기본 FOV (저속)
-        const CAMERA_FOV_AT_SPEED = 78; // 고속 시 FOV (몰입감)
+        const CAMERA_FOV_AT_SPEED = 83; // 고속 시 FOV (몰입감)
         function getCameraSettings() {
             const c = CAMERA_BY_VEHICLE[selectedVehicleId];
             return c ? { backBase: c.backBase, backAtSpeed: c.backAtSpeed ?? c.backBase + 6, heightOffset: c.heightOffset } : { backBase: CAMERA_BACK_BASE, backAtSpeed: CAMERA_BACK_AT_SPEED, heightOffset: CAMERA_HEIGHT_OFFSET };
         }
         let _cachedCameraSettings = null, _cachedCameraVehicleId = null;
-        const CAMERA_MODES = ['Chase', 'Far', 'Onboard'];
+        const CAMERA_MODES = ['Chase', 'Far', 'Cockpit', 'T-cam'];
+        // [앞으로, 위로, 고개 숙임]
+        const MOUNTS = {
+            Cockpit: { default: [0.35, 0.95, -0.03], kysman: [0.7, 1.42, -0.06], tcrWhite: [1.5, 1.2, -0.04] },
+            'T-cam': { default: [-1.35, 1.95, -0.13], tcrWhite: [0.4, 2.1, -0.1] },
+        };
         let cameraMode = 0;
+        try { cameraMode = Math.max(0, CAMERA_MODES.indexOf(localStorage.getItem('f1_camera'))); } catch (e) {}
+        const cockpit = new Cockpit();
+        const feel = new SpeedFeel(scene);
         function cycleCamera() {
             cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
+            try { localStorage.setItem('f1_camera', CAMERA_MODES[cameraMode]); } catch (e) {}
             showToast(t('Camera: {view}', { view: t(CAMERA_MODES[cameraMode]) }));
         }
-        function updateOnboardCamera() {
-            _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
-            camera.position.copy(player.position).addScaledVector(_camForward, ONBOARD_FORWARD);
-            camera.position.y += ONBOARD_HEIGHT;
-            cameraLookTarget.copy(camera.position).addScaledVector(_camForward, 40);
-            cameraLookTarget.y -= 2;
-            camera.lookAt(cameraLookTarget);
+        /** 차에 붙은 카메라(조종석, T캠). 차체의 기울기를 그대로 따라가고 고개 쏠림과 떨림을 더한다. */
+        const _mount = new THREE.Vector3(), _gaze = new THREE.Quaternion(), _gazeEuler = new THREE.Euler();
+        function updateMountedCamera(view) {
+            const { sway, shake } = feel, head = view === 'Cockpit' ? 1 : 0.35;
+            const [forward, height, pitch] = MOUNTS[view][selectedVehicleId] || MOUNTS[view].default;
+            _mount.set(-sway.x * head * 2, height + sway.y * head * 2 + shake.y * head, forward + sway.z * head * 2).applyQuaternion(player.quaternion);
+            camera.position.copy(player.position).add(_mount);
+            // 모델은 +z가 앞이고 카메라는 -z를 보므로 반 바퀴 돌린다.
+            _gazeEuler.set(pitch + shake.y * 0.35, Math.PI - sway.yaw * head + shake.x * 0.35, sway.roll * head, 'YXZ');
+            camera.quaternion.copy(player.quaternion).multiply(_gaze.setFromEuler(_gazeEuler));
+            const ratio = Math.min(1, Math.abs(playerPhysics.speed) / 3.3);
+            setFov((view === 'Cockpit' ? 66 : 62) + ratio * ratio * 13 + (ers.active ? 4 : 0));
         }
-        const ONBOARD_FORWARD = 0.4, ONBOARD_HEIGHT = 2.1;
+        function setFov(target) {
+            const delta = target - camera.fov;
+            if (Math.abs(delta) < 1e-3) return;
+            camera.fov += delta * 0.08;
+            camera.updateProjectionMatrix();
+        }
         function updateCamera() {
-            if (cameraMode === 2) return updateOnboardCamera();
+            if (cameraMode >= 2) return updateMountedCamera(CAMERA_MODES[cameraMode]);
             if (_cachedCameraVehicleId !== selectedVehicleId) {
                 _cachedCameraSettings = getCameraSettings();
                 _cachedCameraVehicleId = selectedVehicleId;
@@ -3586,15 +3621,11 @@
             _camDesiredLook.y = Math.max(_camDesiredLook.y, player.position.y + 0.8);
             cameraLookTarget.lerp(_camDesiredLook, 0.08);
             // 고속에서 미세한 진동으로 속도감을 준다.
-            const buzz = Math.max(0, speedRatio - 0.6) * (ers.active ? 0.12 : 0.06);
-            cameraLookTarget.y += (Math.random() - 0.5) * buzz;
             camera.lookAt(cameraLookTarget);
-            const targetFov = (ers.active ? 5 : 0) + CAMERA_FOV_BASE + speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE);
-            const fovDelta = targetFov - camera.fov;
-            if (Math.abs(fovDelta) > 1e-4) {
-                camera.fov += fovDelta * 0.08;
-                camera.updateProjectionMatrix();
-            }
+            camera.rotateX(feel.shake.y * 0.3);
+            camera.rotateY(feel.shake.x * 0.3);
+            camera.rotateZ(-feel.sway.roll * 0.5);
+            setFov((ers.active ? 6 : 0) + CAMERA_FOV_BASE + speedRatio * speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE));
         }
 
         function snapCameraToStartView() {
@@ -4195,7 +4226,18 @@
             }
 
             if (!gameStarted) updateMenu(dt);
+            const driving = gameStarted && !menuMode, inCockpit = driving && CAMERA_MODES[cameraMode] === 'Cockpit';
+            if (driving) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60);
+            else feel.lines.visible = false;
             renderer.render(scene, camera);
+            if (inCockpit) {
+                cockpit.update({
+                    steer: playerPhysics.steerInput, rpm: Math.min(1, Math.abs(playerPhysics.speed) / (playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX)),
+                    gear: playerPhysics.gear === 0 ? 'R' : playerPhysics.gear, speed: Math.round(Math.abs(playerPhysics.speed * 100)),
+                    ers: ers.overtake > 0 ? 1 : ers.charge, boost: ers.active, position: racers ? playerPosition : '-',
+                }, feel.sway, now / 1000);
+                cockpit.render(renderer, camera.aspect, 62 + (camera.fov - 66) * 0.35, feel.sway.roll * 0.4);
+            }
         }
 
         let _resizeTimeout = 0;
