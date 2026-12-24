@@ -63,19 +63,23 @@ export class TyreEffects {
         }
     }
 
+    /** 뒷바퀴 한쪽에서 연기 한 덩이 (매 스텝 불러도 60%만 나온다) */
+    smoke(x, groundY, z, rotation, color = 0xe5e7eb) {
+        if (Math.random() >= 0.6) return;
+        const fx = Math.sin(rotation), fz = Math.cos(rotation), side = Math.random() < 0.5 ? -1.6 : 1.6;
+        const p = this.puffs[this.nextPuff];
+        this.nextPuff = (this.nextPuff + 1) % SMOKE;
+        p.life = 1;
+        p.sprite.visible = true;
+        p.sprite.material.color.setHex(color);
+        p.sprite.position.set(x - fx * 2.6 - fz * side, groundY + 0.6, z - fz * 2.6 + fx * side);
+    }
+
     /** groundY: 노면 높이, rotation: 차 방향 */
     step(x, groundY, z, rotation, { smoke, mark, dust }) {
         const fx = Math.sin(rotation), fz = Math.cos(rotation), rx = -fz, rz = fx;
         const wheels = [-1.6, 1.6].map(side => [x - fx * 2.6 + rx * side, z - fz * 2.6 + rz * side]);
-        if ((smoke || dust) && Math.random() < 0.6) {
-            const [wx, wz] = wheels[Math.random() < 0.5 ? 0 : 1];
-            const p = this.puffs[this.nextPuff];
-            this.nextPuff = (this.nextPuff + 1) % SMOKE;
-            p.life = 1;
-            p.sprite.visible = true;
-            p.sprite.material.color.setHex(dust ? 0x9c8a62 : 0xe5e7eb);
-            p.sprite.position.set(wx, groundY + 0.6, wz);
-        }
+        if (smoke || dust) this.smoke(x, groundY, z, rotation, dust ? 0x9c8a62 : 0xe5e7eb);
         if (mark) {
             const edge = wheels.map(([wx, wz]) => [wx - rx * 0.4, groundY + 0.06, wz - rz * 0.4, wx + rx * 0.4, groundY + 0.06, wz + rz * 0.4]);
             if (this.last) {

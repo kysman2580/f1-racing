@@ -1,35 +1,59 @@
-// AI 상대 차량. 레이싱 라인을 따라가며 앞차를 피하거나 속도를 맞춘다.
+// AI 상대 차량. 레이싱 라인을 따라 달리면서 코너마다 한 번씩 작전을 정한다.
+//   defend: 뒤차가 붙으면 코너 안쪽을 막는다 (코너가 조금 느려진다)
+//   dive:   앞차 안쪽으로 늦게 브레이크를 밟고 들어간다
+//   mistake: 브레이크가 너무 늦어 바깥으로 밀려난다. 뒤에서 압박하면 더 자주 나온다
 import { HALF_LENGTH, halfWidthOf, overlap } from './car-contact.js';
 
 const LEVELS = {
-    easy: { top: 148, corner: 0.62, accel: 30 },
-    normal: { top: 164, corner: 0.76, accel: 36 },
-    hard: { top: 184, corner: 0.9, accel: 44 },
+    easy: { top: 148, corner: 0.62, accel: 30, errors: 1.6 },
+    normal: { top: 164, corner: 0.76, accel: 36, errors: 1 },
+    hard: { top: 184, corner: 0.9, accel: 44, errors: 0.5 },
 };
 const BRAKE = 70;
 const CAR_LENGTH = 8.5;
 const SHOVE = 0.12;    // 옆에서 밀 때 상대가 한 스텝에 밀려나는 거리
 const SIDE_ROOM = 0.7; // 나란히 달릴 때 남기는 틈
 const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'kysman'];
-export const AI_NAMES = ['VOLT', 'NOVA', 'BLAZE', 'ORION', 'PIXEL'];
+/** pace: 기본 실력, attack·defend: 코너마다 시도할 확률, errors: 코너마다 실수할 확률 */
+const DRIVERS = {
+    VOLT: { pace: 0.984, attack: 0.5, defend: 0.5, errors: 0.012 },   // 빠르고 고르다
+    NOVA: { pace: 0.980, attack: 0.95, defend: 0.4, errors: 0.03 },   // 공격형
+    BLAZE: { pace: 0.984, attack: 0.8, defend: 0.3, errors: 0.055 },  // 빠르지만 실수가 잦다
+    ORION: { pace: 0.974, attack: 0.35, defend: 0.95, errors: 0.015 }, // 길을 잘 막는다
+    PIXEL: { pace: 0.972, attack: 0.5, defend: 0.5, errors: 0.008 },  // 실수가 거의 없다
+};
+export const AI_NAMES = Object.keys(DRIVERS);
+const TIGHT_RADIUS = 210;  // 이보다 급하면 작전을 거는 코너로 본다
+const DIVE_DELAY = 9;      // 늦게 브레이크를 밟는 거리
+const MISTAKE_DELAY = 24;
 export const GRID_GAP = 16;
 
 export class AIRacers {
     constructor(line, level) {
         this.line = line;
+        this.events = [];
+        this.corners = findCorners(line);
         const base = LEVELS[level] || LEVELS.normal;
+        const grid = AI_NAMES.map((_, i) => i);
+        for (let i = grid.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [grid[i], grid[j]] = [grid[j], grid[i]]; }
         this.cars = AI_NAMES.map((name, i) => {
             // 매 판 컨디션이 조금씩 달라 순위가 고정되지 않는다.
-            const skill = 1 - i * 0.014 - Math.random() * 0.02;
+            const traits = DRIVERS[name], skill = traits.pace + (Math.random() - 0.5) * 0.02, slot = grid[i];
             return {
                 name,
+                attack: traits.attack,
+                defend: traits.defend,
+                errors: traits.errors * base.errors,
+                corner: null,  // 지금 작전을 정한 코너
+                plan: null,
+                lockup: 0,     // 타이어가 잠겨 연기가 나는 시간(초)
                 halfWidth: halfWidthOf(AI_CARS[i]),
                 top: base.top * skill,
-                accel: base.accel * (1 - i * 0.02),
+                accel: base.accel * skill,
                 profile: line.speedProfile({ top: base.top * skill, corner: base.corner * skill, brake: BRAKE }),
                 // 출발선 앞쪽에 지그재그로 서고, 플레이어는 맨 뒤에서 출발한다.
-                progress: (AI_NAMES.length - i) * GRID_GAP,
-                lateral: i % 2 ? -5 : 5,
+                progress: (AI_NAMES.length - slot) * GRID_GAP,
+                lateral: slot % 2 ? -5 : 5,
                 lane: 0,
                 speed: 0,
                 reaction: 0.15 + Math.random() * 0.35,
@@ -44,52 +68,126 @@ export class AIRacers {
     /** player: { progress, lateral, speed, halfWidth } (속도는 단위/초) */
     step(dt, raceTime, player, finishDistance) {
         const others = [...this.cars, player];
+        this.events = [];
         for (const car of this.cars) {
             if (raceTime < car.reaction) continue;
             const s = this.line.wrap(car.progress);
             const i = this.line.indexAt(s);
-            let target = car.profile[i];
-            const [, , , left, right] = this.line.points[i];
+            const [left, right] = this.roomAhead(i);
+            this.planCorner(car, s, raceTime, others);
+            const { corner, plan } = car, inside = corner ? corner.side : 0;
+            const inCorner = !!corner && this.line.wrap(s - corner.start) < corner.length;
+            // 늦게 브레이크를 밟는 것은 조금 뒤 지점의 목표 속도를 쓰는 것과 같다.
+            const delay = plan === 'mistake' ? MISTAKE_DELAY : plan === 'dive' ? DIVE_DELAY : 0;
+            let target = car.profile[delay ? this.line.indexAt(this.line.wrap(s - delay)) : i];
+            if (inCorner && plan === 'mistake') target *= 0.8;
+            else if (inCorner && plan === 'defend') target *= 0.97;
             // 추월 모드는 직선에서만 쓴다.
-            const boosting = car.overtake > 0 && target >= car.top * 0.99;
-            const top = car.top * (boosting ? 1.05 : 1);
-            if (boosting) { target = top; car.overtake -= dt; }
+            const straight = target >= car.top * 0.99, boosting = straight && car.overtake > 0;
+            const towed = straight && others.some(o => { const gap = this.gap(car.progress, o.progress); return gap > 6 && gap < 48 && Math.abs(o.lateral - car.lateral) < 4; });
+            const top = car.top * (1 + (boosting ? 0.05 : 0) + (towed ? 0.04 : 0));
+            if (straight) target = top;
+            if (boosting) car.overtake -= dt;
 
             // 앞차 처리
-            let wanted = 0, laneMin = -left, laneMax = right;
+            let wanted = 0, laneMin = -left, laneMax = right, nearest = Infinity, beside = false;
+            if (plan === 'defend') wanted = inside * Math.min(4.5, (inside > 0 ? right : left) * 0.6);
+            else if (plan === 'mistake' && inCorner) wanted = -inside * (inside > 0 ? left : right);
             for (const o of others) {
                 if (o === car) continue;
                 const gap = this.gap(car.progress, o.progress);
                 const width = car.halfWidth + o.halfWidth;
                 // 옆에 나란히 있는 차 쪽으로는 파고들지 않는다.
-                if (Math.abs(gap) < CAR_LENGTH + 1 && Math.abs(car.lateral - o.lateral) > width * 0.6) {
-                    if (car.lateral > o.lateral) laneMin = Math.max(laneMin, o.lateral + width + SIDE_ROOM);
-                    else laneMax = Math.min(laneMax, o.lateral - width - SIDE_ROOM);
+                const apart = Math.abs(car.lateral - o.lateral);
+                if (Math.abs(gap) < CAR_LENGTH + 1 && (apart > width * 0.6 || Math.abs(gap) < HALF_LENGTH * 2 - 0.5)) {
+                    // 도로가 좁아져 상대가 곧 밀려올 자리까지 계산한다.
+                    if (car.lateral > o.lateral) laneMin = Math.max(laneMin, Math.max(o.lateral, -left) + width + SIDE_ROOM);
+                    else laneMax = Math.min(laneMax, Math.min(o.lateral, right) - width - SIDE_ROOM);
+                    beside = true;
                 }
-                if (gap <= 0 || gap > 14 + car.speed * 0.5) continue;
+                if (gap <= 0 || gap > 14 + car.speed * 0.8) continue;
                 const side = car.lateral - o.lateral;
-                if (o.speed < car.speed + 6 && Math.abs(side) < width + 2) {
+                if (plan !== 'mistake' && gap < nearest && o.speed < car.speed + 6 && Math.abs(side) < width + 2) {
+                    nearest = gap;
                     const goRight = o.lateral + width + 2.5, goLeft = o.lateral - width - 2.5;
                     const canRight = goRight <= right, canLeft = goLeft >= -left;
-                    if (canRight && (side >= 0 || !canLeft)) wanted = goRight;
+                    // 코너가 다가오면 안쪽을 노리고, 아니면 가까운 쪽으로 비킨다.
+                    const preferRight = inside && !inCorner ? inside > 0 : side >= 0;
+                    if (canRight && (preferRight || !canLeft)) wanted = goRight;
                     else if (canLeft) wanted = goLeft;
                 }
-                if (Math.abs(side) < width && gap < CAR_LENGTH + 4 + car.speed * 0.08) target = Math.min(target, o.speed * 0.97);
+                if (Math.abs(side) < width) {
+                    // 앞차에 닿기 전에 속도를 맞출 수 있을 만큼만 낸다.
+                    const room = gap - CAR_LENGTH - 2;
+                    target = Math.min(target, room > 0 ? Math.sqrt(o.speed ** 2 + 2 * BRAKE * 0.7 * room) : o.speed * 0.95);
+                }
             }
-            car.lane += (Math.max(-left, Math.min(right, Math.max(laneMin, Math.min(laneMax, wanted)))) - car.lane) * Math.min(1, dt * 2);
+            // 옆 차가 비켜 주기 전에는 연석을 밟더라도 안으로 밀고 들어가지 않는다.
+            const lo = Math.min(-left, Math.max(car.lateral, laneMax)), hi = Math.max(right, Math.min(car.lateral, laneMin));
+            car.lane += (Math.max(lo, Math.min(hi, Math.max(laneMin, Math.min(laneMax, wanted)))) - car.lane) * Math.min(1, dt * (beside ? 6 : 2));
             // 멈춰 선 차 뒤에 갇히지 않도록 느릴 때도 조금은 옆으로 움직인다.
             const maxSide = Math.max(1.5, Math.min(9, car.speed * 0.12)) * dt;
             car.lateral += Math.max(-maxSide, Math.min(maxSide, car.lane - car.lateral));
 
             if (car.finishTime !== null) target = Math.min(target, 90);
             if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
-            else car.speed = Math.max(target, car.speed - BRAKE * dt);
+            else {
+                if (plan === 'mistake' && !car.lockup && car.speed > target + 8) {
+                    car.lockup = 0.9;
+                    this.events.push({ type: 'mistake', racer: car });
+                }
+                car.speed = Math.max(target, car.speed - BRAKE * dt);
+            }
+            if (car.lockup > 0) car.lockup = Math.max(0.001, car.lockup - dt);
             car.progress += car.speed * dt;
 
             if (car.finishTime === null && car.progress >= finishDistance) car.finishTime = raceTime;
         }
         this.separate(dt);
         for (const car of this.cars) this.line.sample(car.progress, car.lateral, car.pose);
+    }
+
+    /** 지금부터 약 40 앞까지 가장 좁은 곳의 [왼쪽, 오른쪽] 여유 */
+    roomAhead(i) {
+        let left = Infinity, right = Infinity;
+        for (let k = 0; k < 4; k++) {
+            const p = this.line.points[(i + k) % this.line.count];
+            left = Math.min(left, p[3]);
+            right = Math.min(right, p[4]);
+        }
+        return [left, right];
+    }
+
+    /** 코너에 다가갈 때 한 번만 작전을 정하고, 코너를 빠져나가면 푼다. */
+    planCorner(car, s, raceTime, others) {
+        if (car.corner) {
+            const past = this.line.wrap(s - car.corner.start);
+            if (past > car.corner.length && past < this.line.length / 2) { car.corner = car.plan = null; car.lockup = 0; }
+            // 막으려는 쪽에 뒤차가 이미 들어와 있으면 비워 둔다.
+            else if (car.plan === 'defend' && others.some(o => {
+                const gap = this.gap(car.progress, o.progress);
+                return o !== car && gap < 0 && gap > -16 && (o.lateral - car.lateral) * car.corner.side > 2;
+            })) car.plan = null;
+            return;
+        }
+        const corner = this.corners.find(c => this.line.wrap(c.start - s) < 25 + car.speed * 1.1);
+        if (!corner || car.finishTime !== null) return;
+        car.corner = corner;
+        if (raceTime < 12) return; // 출발 직후 뭉쳐 있을 때는 얌전히
+        let ahead = Infinity, behind = null, close = Infinity;
+        for (const o of others) {
+            if (o === car) continue;
+            const gap = this.gap(car.progress, o.progress);
+            if (gap > 0) ahead = Math.min(ahead, gap);
+            else if (-gap < close) { close = -gap; behind = o; }
+        }
+        const pressed = close < 10 + car.speed * 0.45;
+        if (Math.random() < car.errors * (pressed ? 1.8 : 1)) car.plan = 'mistake';
+        else if (ahead < 12 + car.speed * 0.2 && Math.random() < car.attack) car.plan = 'dive';
+        else if (pressed && Math.random() < car.defend) {
+            car.plan = 'defend';
+            this.events.push({ type: 'defend', racer: car, against: behind });
+        }
     }
 
     /** AI끼리 겹치면 얕은 쪽으로 떼어 놓는다. */
@@ -101,7 +199,7 @@ export class AIRacers {
                 const deepLong = HALF_LENGTH * 2 - Math.abs(gap), deepSide = a.halfWidth + b.halfWidth + 0.1 - Math.abs(side);
                 if (deepLong <= 0 || deepSide <= 0) continue;
                 if (deepSide < deepLong) {
-                    const push = Math.min(deepSide, 6 * dt) / 2 * (side < 0 ? -1 : 1);
+                    const push = Math.min(deepSide, 12 * dt) / 2 * (side < 0 ? -1 : 1);
                     const rest = this.shift(a, push);
                     this.shift(b, -push - rest);
                 } else {
@@ -172,6 +270,25 @@ export class AIRacers {
         const d = this.line.wrap(b - a);
         return d > this.line.length / 2 ? d - this.line.length : d;
     }
+}
+
+/** 급한 코너들: { start, length, side } (side는 안쪽 방향, 오른쪽이 1) */
+function findCorners(line) {
+    const n = line.count, corners = [], a = {}, b = {};
+    const bend = i => {
+        line.sample(line.dist[i] - 18, 0, a);
+        line.sample(line.dist[i] + 18, 0, b);
+        const turn = b.heading - a.heading;
+        return -Math.atan2(Math.sin(turn), Math.cos(turn)) / 36;
+    };
+    let current = null;
+    for (let i = 0; i < n; i++) {
+        const k = bend(i), side = Math.abs(k) > 1 / TIGHT_RADIUS ? Math.sign(k) : 0;
+        if (!side) continue;
+        if (current && side === current.side && line.dist[i] - current.end < 30) current.end = line.dist[i];
+        else corners.push(current = { start: line.dist[i], end: line.dist[i], side });
+    }
+    return corners.map(c => ({ start: c.start, length: c.end - c.start + 12, side: c.side })).filter(c => c.length > 30);
 }
 
 /** 완주한 차는 완주 순서대로, 나머지는 진행 거리순 */

@@ -2491,6 +2491,12 @@
                     if (e.granted && e.behindMe) radio.say('defend', racer.name + ' behind has overtake mode. Defend!', { urgent: true });
                 }
             }
+            // 바로 앞뒤 차의 작전과 실수
+            for (const { type, racer, against } of racers.events) {
+                const gap = racers.gap(playerProgress, racer.progress);
+                if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', racer.name + ' locked up! Go for it!', { urgent: true, every: 8 });
+                else if (type === 'defend' && against.me) radio.say('blocking', racer.name + ' is covering the inside. Try the outside.', { every: 25 });
+            }
             positionHeld = playerPosition === calledPosition ? 0 : positionHeld + dt;
             if (raceClock > 4 && positionHeld > 1.5) {
                 const gained = calledPosition && playerPosition < calledPosition;
@@ -2620,8 +2626,9 @@
             });
 
             if (racers && lightsOutHappened) {
-                racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId) }, Number(raceOptions.laps) * trackLine.length);
+                racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true }, Number(raceOptions.laps) * trackLine.length);
                 hitRivals();
+                for (const c of racers.cars) if (c.lockup > 0.01) tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading);
                 placeRivals();
             }
             if (racers) {
