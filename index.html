@@ -2877,7 +2877,7 @@
             const onKerb = !onGrass && /rmbl/.test(surface);
             roughness = speed < 0.1 ? 0 : onGrass ? 1 : onKerb ? 0.6 : 0;
             if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
-            engineAudio.update({ tow, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
+            engineAudio.update({ tow, gear: playerPhysics.gear, boost: ers.active, launch: !!lights && lights.step >= 3 && !lightsOutHappened, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
             if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
             // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
@@ -2895,16 +2895,16 @@
             flame.visible = ers.active;
             if (ers.active) flame.scale.set(0.9 + Math.random() * 0.5, 0.7 + Math.random() * 0.4, 1);
             brakeLight.material.opacity = pedals.brake ? 0.95 : 0.25;
-            // 가장 가까운 상대 차의 엔진음
-            let near = null;
+            // 가까운 상대 차들의 엔진음
+            const heard = [];
             if (racers) for (const c of racers.cars) {
                 const gap = racers.gap(playerProgress, c.progress), before = passing.get(c);
                 passing.set(c, gap);
                 if (before * gap < 0 && Math.abs(gap) < 6 && Math.abs(c.speed - speed * 60) > 6) engineAudio.whoosh(Math.abs(c.speed - speed * 60) / 60);
-                const d = Math.hypot(c.pose.x - player.position.x, c.pose.z - player.position.z);
-                if (!near || d < near.distance) near = { distance: d, speed: c.speed };
+                const dx = c.pose.x - player.position.x, dz = c.pose.z - player.position.z;
+                heard.push({ car: c, x: -(dx * _side.x + dz * _side.z), z: dx * -_side.z + dz * _side.x, speed: c.speed / 60 });
             }
-            engineAudio.rival(near);
+            engineAudio.others(heard, SIM_STEP);
         }
 
         function onLapComplete(lapTime) {
@@ -3017,7 +3017,7 @@
             engineAudio.start();
             bgmCrowd.loop = true;
             bgmCrowd.volume = 0.3;
-            bgmRace.volume = 0.3;
+            bgmRace.volume = 0.12; // 실제 경기장 녹음은 멀리서 들리는 배경으로만
             // 휴대폰에서는 데이터를 아끼려고 엔진음만 쓴다.
             if (IS_TOUCH) return;
             bgmCrowd.play().catch(() => {});

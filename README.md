@@ -36,7 +36,8 @@ python -m http.server 5401
 - `js/shadow-casters.js`: 서킷 그림자를 구역마다 합쳐 그리기 호출을 줄인다
 - `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
 - `js/collision-grid.js`: 바닥·벽 충돌 검사
-- `js/ghost.js`, `js/minimap.js`, `js/effects.js`, `js/engine-audio.js`: 고스트, 미니맵, 연기·스키드 마크, 엔진음
+- `js/ghost.js`, `js/minimap.js`, `js/effects.js`: 고스트, 미니맵, 연기·스키드 마크
+- `js/engine-voice.js`, `js/engine-audio.js`: V6 터보 엔진음 합성(오디오 스레드), 바람·타이어·상대 차·울림 섞기
 - `assets/Cars/opt/`, `assets/map/scene.glb`: 실제로 불러오는 경량 모델. `assets/Cars/kysman/`과 `assets/map/scene.gltf`·`textures/`는 원본 보관용
 
 물리와 랩 타임은 모니터 주사율과 무관하게 1/60초 간격으로 계산합니다.

@@ -1,4 +1,9 @@
-// 회전수에 따라 변하는 엔진음과 타이어·충돌음 (Web Audio 합성)
+// 엔진음(engine-voice.js)과 바람·타이어·충돌음을 섞어 낸다 (Web Audio 합성)
+import { gearFor, gearRatio } from './engine-voice.js';
+
+const METRES = 0.463; // 게임 거리 1 = 0.463 m (속도 60 = 100 km/h)
+const RIVALS = 2;     // 엔진음을 내는 가까운 상대 차 수
+
 export class EngineAudio {
     constructor() { this.ctx = null; this.muted = false; }
 
@@ -8,35 +13,25 @@ export class EngineAudio {
         this.ctx.resume();
     }
 
-    build() {
-        const ctx = this.ctx = new AudioContext();
+    build(ctx = new AudioContext()) {
+        this.ctx = ctx;
         this.master = ctx.createGain();
         this.master.gain.value = this.muted ? 0 : 1;
-        this.master.connect(ctx.destination);
+        // 여러 소리가 겹쳐도 찢어지지 않게 마지막에 눌러 준다
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -9;
+        limiter.knee.value = 8;
+        limiter.ratio.value = 8;
+        limiter.attack.value = 0.004;
+        limiter.release.value = 0.16;
+        this.master.connect(limiter).connect(ctx.destination);
 
         this.engineGain = ctx.createGain();
         this.engineGain.gain.value = 0;
-        this.filter = ctx.createBiquadFilter();
-        this.filter.type = 'lowpass';
-        this.filter.connect(this.engineGain).connect(this.master);
-        this.oscs = [['sawtooth', 1, 0.5], ['sawtooth', 1.505, 0.3], ['square', 0.5, 0.35]].map(([type, ratio, level]) => {
-            const osc = ctx.createOscillator(), gain = ctx.createGain();
-            osc.type = type;
-            gain.gain.value = level;
-            osc.connect(gain).connect(this.filter);
-            osc.start();
-            return { osc, ratio };
-        });
-
-        this.rivalOsc = ctx.createOscillator();
-        this.rivalOsc.type = 'sawtooth';
-        const rivalFilter = ctx.createBiquadFilter();
-        rivalFilter.type = 'lowpass';
-        rivalFilter.frequency.value = 1100;
-        this.rivalGain = ctx.createGain();
-        this.rivalGain.gain.value = 0;
-        this.rivalOsc.connect(rivalFilter).connect(this.rivalGain).connect(this.master);
-        this.rivalOsc.start();
+        this.engineGain.connect(this.master);
+        this.build3d();
+        ctx.audioWorklet.addModule(new URL('./engine-voice.js', import.meta.url))
+            .then(() => this.startEngines()).catch(error => console.warn('engine sound unavailable', error));
 
         this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = this.noise.getChannelData(0);
@@ -66,14 +61,53 @@ export class EngineAudio {
         src.start();
     }
 
+    /** 관중석과 방호벽에 부딪혀 돌아오는 울림, 그리고 상대 차마다 거리·방향을 입히는 길 */
+    build3d() {
+        const { ctx } = this, length = Math.floor(ctx.sampleRate * 0.9);
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        for (let side = 0; side < 2; side++) {
+            const data = impulse.getChannelData(side);
+            let soft = 0;
+            for (let i = Math.floor(ctx.sampleRate * (0.018 + side * 0.006)); i < length; i++) {
+                soft += (Math.random() * 2 - 1 - soft) * 0.3;
+                data[i] = soft * Math.exp(-i / ctx.sampleRate * 7);
+            }
+        }
+        const echo = ctx.createConvolver();
+        echo.buffer = impulse;
+        this.echo = ctx.createGain();
+        this.echo.gain.value = 0.16;
+        this.echo.connect(echo).connect(this.master);
+        this.engineGain.connect(this.echo);
+        this.rivals = Array.from({ length: RIVALS }, () => {
+            const far = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
+            far.type = 'lowpass';
+            far.frequency.value = 800;
+            gain.gain.value = 0;
+            far.connect(gain).connect(pan).connect(this.master);
+            pan.connect(this.echo);
+            return { far, gain, pan, car: null, gear: 1, distance: 0 };
+        });
+    }
+
+    startEngines() {
+        const voice = seed => new AudioWorkletNode(this.ctx, 'engine-voice', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { seed } });
+        this.engine = voice(1);
+        this.engine.connect(this.engineGain);
+        this.rivals.forEach((r, i) => { r.voice = voice(i + 2); r.voice.connect(r.far); });
+    }
+
+    drive(node, values) {
+        if (node) for (const name in values) node.parameters.get(name).value = values[name];
+    }
+
     /** rpm, slip: 0~1. inside: 차에 붙은 시점(바람과 엔진이 더 크게 들린다) */
-    update({ rpm, throttle, slip, grass, speed, kerb = false, inside = false, tow = 0 }) {
+    update({ rpm, throttle, slip, grass, speed, gear = 1, boost = false, kerb = false, inside = false, tow = 0, launch = false }) {
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
-        const freq = 70 + rpm * 330;
-        for (const { osc, ratio } of this.oscs) osc.frequency.setTargetAtTime(freq * ratio, t, 0.03);
-        this.filter.frequency.setTargetAtTime(500 + rpm * 2600 + (throttle ? 900 : 0), t, 0.05);
-        this.engineGain.gain.setTargetAtTime((throttle ? 0.13 : 0.07) * (inside ? 1.2 : 1), t, 0.06);
+        this.drive(this.engine, { ratio: rpm, throttle: Number(throttle), speed, gear, boost: Number(boost), inside: Number(inside), launch: Number(launch) });
+        this.launch = Number(launch);
+        this.engineGain.gain.setTargetAtTime(inside ? 0.25 : 0.21, t, 0.06);
         const wind = Math.min(1, speed / 3.3);
         this.windFilter.frequency.setTargetAtTime((350 + wind * 900) * (1 - 0.45 * tow), t, 0.1);
         this.windGain.gain.setTargetAtTime(wind ** 2.4 * (inside ? 0.16 : 0.07) * (1 - 0.75 * tow), t, 0.1);
@@ -87,15 +121,8 @@ export class EngineAudio {
         this.rainGain?.gain.setTargetAtTime(level * 0.05, this.ctx.currentTime, 0.4);
     }
 
-    /** 변속: 올릴 때는 짧게 끊기고, 내릴 때는 회전수를 맞추는 소리가 튄다. */
-    shift(up) {
-        if (!this.ctx) return;
-        const t = this.ctx.currentTime, { gain } = this.engineGain;
-        gain.cancelScheduledValues(t);
-        gain.setTargetAtTime(up ? 0.015 : 0.17, t, 0.008);
-        gain.setTargetAtTime(0.13, t + (up ? 0.045 : 0.07), 0.02);
-        this.burst(up ? 0.1 : 0.14, up ? 900 : 420, 0.07);
-    }
+    /** 변속할 때 차체를 치는 소리 (엔진이 끊기고 튀는 소리는 engine-voice.js가 낸다) */
+    shift(up) { this.burst(up ? 0.12 : 0.09, up ? 190 : 260, 0.06); }
 
     /** 옆 차를 지나칠 때 */
     whoosh(strength) { this.burst(Math.min(0.3, 0.1 + strength * 0.25), 700, 0.35, 0.1); }
@@ -115,13 +142,37 @@ export class EngineAudio {
         src.stop(t + attack + seconds);
     }
 
-    /** 가장 가까운 상대 차 { distance, speed } 또는 null */
-    rival(near) {
+    /** 상대 차들 [{ car, x, z, speed }]. x, z: 듣는 사람 기준 오른쪽·앞쪽 거리, speed: 100 km/h 단위 */
+    others(cars, dt) {
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
-        const level = near ? Math.max(0, 1 - near.distance / 70) ** 2 * 0.12 : 0;
-        this.rivalGain.gain.setTargetAtTime(level, t, 0.08);
-        if (near) this.rivalOsc.frequency.setTargetAtTime(90 + near.speed * 1.5, t, 0.08);
+        for (const c of cars) c.distance = Math.hypot(c.x, c.z);
+        const near = cars.filter(c => c.distance < 130).sort((a, b) => a.distance - b.distance).slice(0, RIVALS);
+        // 소리가 이 차 저 차로 튀지 않게, 이미 맡은 차는 계속 맡는다
+        for (const r of this.rivals) if (!near.some(c => c.car === r.car)) r.car = null;
+        for (const c of near) {
+            let r = this.rivals.find(r => r.car === c.car);
+            if (!r) {
+                r = this.rivals.find(r => !r.car);
+                r.car = c.car;
+                r.distance = c.distance;
+                r.gear = gearFor(c.speed, 1);
+                r.last = c.speed;
+                r.push = 1;
+            }
+            const closing = (r.distance - c.distance) / dt * METRES; // m/s. 다가오면 높게, 멀어지면 낮게
+            const change = c.speed - r.last;
+            if (Math.abs(change) > 0.0005) r.push += ((change > 0 ? 1 : 0) - r.push) * 0.2;
+            r.distance = c.distance;
+            r.last = c.speed;
+            r.gear = gearFor(c.speed, r.gear);
+            this.drive(r.voice, { ratio: gearRatio(c.speed, r.gear), throttle: r.push, speed: c.speed, gear: r.gear, launch: this.launch || 0 });
+            r.voice?.parameters.get('pitch').setTargetAtTime(Math.max(0.8, Math.min(1.25, 343 / (343 - Math.max(-85, Math.min(68, closing))))), t, 0.05);
+            r.gain.gain.setTargetAtTime(0.23 * Math.max(0, 1 - c.distance / 130) / (1 + c.distance / 14), t, 0.05);
+            r.far.frequency.setTargetAtTime(1100 + 9000 / (1 + c.distance / 14), t, 0.05);
+            r.pan.pan.setTargetAtTime(0.8 * c.x / Math.max(9, c.distance), t, 0.05);
+        }
+        for (const r of this.rivals) if (!r.car) r.gain.gain.setTargetAtTime(0, t, 0.06);
     }
 
     /** 무전이 열리는 짧은 두 음 */
