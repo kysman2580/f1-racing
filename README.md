@@ -17,6 +17,7 @@ python -m http.server 5401
 - `js/track-path.js`: 서킷 도로 메시에서 계산한 레이싱 라인 (AI, 미니맵, 순위 계산에 사용)
 - `js/track-line.js`, `js/ai-racers.js`: 경로 계산과 AI 상대 (난이도 수치는 `ai-racers.js`의 `LEVELS`, 드라이버 성격은 `DRIVERS`)
 - `css/ui.css`, `js/menu-scene.js`: 메뉴와 주행 화면 디자인, 첫 화면 배경과 차량 쇼룸 카메라
+- 예선: 차고에서 레이스를 시작하면 한 바퀴를 혼자 달려 출발 순서를 정한다(`beginEvent` → `finishQualifying` → `startRace`). AI 기록은 `simulateQualifying()`이 실제 주행 규칙으로 계산한다
 - `js/car-contact.js`: 차 크기와 차끼리 겹침 판정. 밀어내기는 `ai-racers.js`의 `contact()`(플레이어)와 `separate()`(AI끼리)
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오. 추월 모드를 쓴 랩은 리더보드 기록에서 뺀다
 - `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 서킷만 가벼운 `scene-m.glb`를 불러오고, 차는 PC와 같은 모델을 쓴다

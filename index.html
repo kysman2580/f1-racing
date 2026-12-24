@@ -1024,6 +1024,8 @@
                     <button type="button" data-value="easy">Easy</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="hard">Hard</button></fieldset>
                 <fieldset data-option="laps"><legend>Laps</legend>
                     <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></fieldset>
+                <fieldset data-option="quali"><legend>Qualifying</legend>
+                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></fieldset>
                 <fieldset data-option="gas" class="touch-only"><legend>Throttle</legend>
                     <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></fieldset>
                 <fieldset data-option="gear"><legend>Gears</legend>
@@ -1127,6 +1129,7 @@
             <div class="menu-actions">
                 <button type="button" class="main" id="pauseResumeBtn">Resume</button>
                 <button type="button" id="pauseRestartBtn">Restart</button>
+                <button type="button" id="pauseSkipBtn" hidden>Skip qualifying</button>
                 <button type="button" id="pauseViewBtn" class="touch-only">Change view</button>
                 <button type="button" id="pauseSubmitBtn" class="touch-only">Submit best lap</button>
                 <button type="button" id="pauseExitBtn">Change vehicle / mode</button>
@@ -1141,6 +1144,7 @@
             <table class="result-table"><tbody id="resultRows"></tbody></table>
             <div class="menu-actions">
                 <button type="button" class="main" id="resultAgainBtn">Race again</button>
+                <button type="button" id="resultRetryBtn" hidden>Qualify again</button>
                 <button type="button" id="resultSubmitBtn">Submit best lap</button>
                 <button type="button" id="resultExitBtn">Change vehicle / mode</button>
             </div>
@@ -1217,7 +1221,7 @@
 
     import { TRACK_PATH } from './js/track-path.js';
     import { TrackLine } from './js/track-line.js';
-    import { AIRacers, rankRacers } from './js/ai-racers.js';
+    import { AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
     import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
     import { CollisionGrid } from './js/collision-grid.js';
@@ -2360,6 +2364,7 @@
                 } else {
                     setAllF1Lights(false);
                     lightsOutHappened = true; // 이 시점부터 출발 허용
+                    if (quali) showToast('QUALIFYING  One lap sets your grid position', '', 4000);
                 }
                 lights.step++;
             }
@@ -2371,8 +2376,8 @@
 
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
-        const raceOptions = { mode: 'race', level: 'normal', laps: '3', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
+        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -2404,6 +2409,8 @@
         let racers = null;          // AIRacers (타임어택이면 null)
         let raceClock = 0;          // 소등 후 경과 시간(초)
         let raceFinished = false;
+        let quali = null;           // 예선 중이면 { rivals: AI 기록, sectors: 구간별 최고 }
+        let grid;                   // 예선으로 정한 출발 순서 (없으면 맨 뒤)
         let raceId = 0;             // 재시작할 때마다 증가. 이전 판의 타이머를 무시하는 데 쓴다.
         let playerLoc = { index: -1, s: 0, lateral: 0 };
         let playerProgress = 0;
@@ -2433,8 +2440,8 @@
         let splitTimer = 0;
         /** 방금 끝난 섹터 시간. 보라=전체 1위, 초록=내 최고, 노랑=내 최고보다 느림 */
         function showSplit(sector, time, best) {
-            const rival = control ? control.bestSectors[sector] : null;
-            const reference = control ? rival ?? best : best;
+            const rival = control ? control.bestSectors[sector] : quali ? quali.sectors[sector] : null;
+            const reference = control || quali ? rival ?? best : best;
             const improved = best == null || time < best;
             const el = document.getElementById('split');
             el.children[0].textContent = 'S' + (sector + 1);
@@ -2527,12 +2534,61 @@
         }
         function openPause() {
             if (!gameStarted || gameOver || raceFinished || document.querySelector('.modal-overlay:not(.hidden)')) return;
+            document.getElementById('pauseSkipBtn').hidden = !quali;
             document.getElementById('pauseModal').classList.remove('hidden');
             setPaused(true);
         }
         function closePause() {
             document.getElementById('pauseModal').classList.add('hidden');
             setPaused(false);
+        }
+
+        /** 차고에서 출발: 레이스면 예선부터 */
+        function beginEvent() {
+            grid = undefined;
+            quali = null;
+            if (raceOptions.mode === 'race' && raceOptions.quali === 'on') {
+                const rivals = simulateQualifying(trackLine, raceOptions.level, splitPositions).sort((a, b) => a.time - b.time);
+                quali = { rivals, sectors: [0, 1, 2].map(i => Math.min(...rivals.map(r => r.sectors[i]))) };
+            }
+            runF1LightsSequence();
+        }
+
+        function startRace() {
+            quali = null;
+            runF1LightsSequence();
+        }
+
+        function finishQualifying(time) {
+            raceFinished = true;
+            const rows = [...quali.rivals, { me: true, name: playerNickname || 'YOU', time }].sort((a, b) => a.time - b.time);
+            grid = rows.map(r => r.me ? 'me' : r.name);
+            const place = grid.indexOf('me') + 1;
+            showResult({
+                title: place === 1 ? 'Pole position!' : 'You start P' + place,
+                desc: 'Your lap ' + formatTime(time) + (place === 1 ? '' : ' · Pole ' + rows[0].name + ' ' + formatTime(rows[0].time)),
+                rows: rows.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(r.time) : '+' + (r.time - rows[0].time).toFixed(2) + 's'] })),
+                next: 'Start race',
+            });
+        }
+
+        function showResult({ title, desc, rows, next }) {
+            document.getElementById('resultTitle').textContent = title;
+            document.getElementById('resultDesc').textContent = desc;
+            document.getElementById('resultAgainBtn').textContent = next;
+            document.getElementById('resultRetryBtn').hidden = !quali;
+            document.getElementById('split').className = '';
+            document.getElementById('resultRows').replaceChildren(...rows.map(({ me, cells }) => {
+                const tr = document.createElement('tr');
+                if (me) tr.className = 'me';
+                tr.append(...cells.map(text => {
+                    const td = document.createElement('td');
+                    td.textContent = text;
+                    return td;
+                }));
+                return tr;
+            }));
+            document.getElementById('resultModal').classList.remove('hidden');
         }
 
         function resetRace() {
@@ -2560,7 +2616,7 @@
             bodyPitch = bodyRoll = 0;
             _roadUp.set(0, 1, 0);
             contactShift.x = contactShift.z = 0;
-            racers = raceOptions.mode === 'race' ? new AIRacers(trackLine, raceOptions.level) : null;
+            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid) : null;
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
             sectorBoosted = lapBoosted = false;
             calledPosition = positionHeld = 0;
@@ -2697,6 +2753,7 @@
                 return;
             }
             const record = ghost.finishLap(lapTime);
+            if (quali) { if (!raceFinished) finishQualifying(lapTime); return; }
             showToast((record ? 'NEW BEST LAP  ' : 'LAP  ') + formatTime(lapTime), record ? 'good' : '', 3000);
         }
 
@@ -2708,23 +2765,13 @@
             // 아직 달리는 차는 지금까지의 평균 속도로 도착 시간을 추정한다.
             const timeOf = r => r.finishTime !== null ? r.finishTime : raceClock + (total - r.progress) / Math.max(1, r.progress / raceClock);
             const winner = timeOf(standings[0]);
-            document.getElementById('split').className = '';
             radio.reset();
-            document.getElementById('resultTitle').textContent = playerPosition === 1 ? '🏆 You win!' : 'Finished P' + playerPosition;
-            document.getElementById('resultDesc').textContent = 'Your best lap ' + formatTime(control.myBestLap) + (control.fastest ? ' · Fastest ' + control.fastest.name + ' ' + formatTime(control.fastest.time) : '');
-            const rows = document.getElementById('resultRows');
-            rows.textContent = '';
-            standings.forEach((r, i) => {
-                const tr = document.createElement('tr');
-                if (r.me) tr.className = 'me';
-                for (const text of ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's']) {
-                    const td = document.createElement('td');
-                    td.textContent = text;
-                    tr.appendChild(td);
-                }
-                rows.appendChild(tr);
+            showResult({
+                title: playerPosition === 1 ? '🏆 You win!' : 'Finished P' + playerPosition,
+                desc: 'Your best lap ' + formatTime(control.myBestLap) + (control.fastest ? ' · Fastest ' + control.fastest.name + ' ' + formatTime(control.fastest.time) : ''),
+                rows: standings.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
+                next: 'Race again',
             });
-            document.getElementById('resultModal').classList.remove('hidden');
         }
 
         // 고정 간격 시뮬레이션 사이를 보간해 고주사율 화면에서도 부드럽게 보인다.
@@ -2993,7 +3040,9 @@
             document.getElementById('pauseViewBtn').addEventListener('click', function () { closePause(); cycleCamera(); });
             document.getElementById('pauseSubmitBtn').addEventListener('click', function () { closePause(); raceEndBtn.click(); });
             document.getElementById('pauseExitBtn').addEventListener('click', exitToGarage);
-            document.getElementById('resultAgainBtn').addEventListener('click', runF1LightsSequence);
+            document.getElementById('resultAgainBtn').addEventListener('click', startRace);
+            document.getElementById('resultRetryBtn').addEventListener('click', runF1LightsSequence);
+            document.getElementById('pauseSkipBtn').addEventListener('click', startRace);
             document.getElementById('resultSubmitBtn').addEventListener('click', function () { raceEndBtn.click(); });
             document.getElementById('resultExitBtn').addEventListener('click', exitToGarage);
             if (endRaceSubmitBtn) endRaceSubmitBtn.addEventListener('click', async function () {
@@ -3157,7 +3206,7 @@
                 const name = set.dataset.option;
                 const sync = () => {
                     document.querySelectorAll('.race-options fieldset').forEach(f => {
-                        f.classList.toggle('off', ['level', 'laps'].includes(f.dataset.option) && raceOptions.mode !== 'race');
+                        f.classList.toggle('off', ['level', 'laps', 'quali'].includes(f.dataset.option) && raceOptions.mode !== 'race');
                         f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(raceOptions[f.dataset.option] === b.dataset.value)));
                     });
                 };
@@ -3181,7 +3230,7 @@
                 const wanted = selectedVehicleId;
                 if (loadedVehicleId === selectedVehicleId) {
                     hideVehicleSelectScreen();
-                    runF1LightsSequence();
+                    beginEvent();
                     return;
                 }
                 const origText = btn.textContent;
@@ -3193,7 +3242,7 @@
                         if (!ok || wanted !== selectedVehicleId) return;
                         loadedVehicleId = selectedVehicleId;
                         hideVehicleSelectScreen();
-                        runF1LightsSequence();
+                        beginEvent();
                     })
                     .catch((err) => {
                         btn.disabled = false;
@@ -3748,7 +3797,7 @@
             const totalSec = survivalTime;
             const totalStr = Math.floor(totalSec / 60) + ':' + (Math.floor(totalSec % 60)).toString().padStart(2, '0');
             if (_hudTotalTime && _hudLastTotalTime !== totalStr) { _hudTotalTime.textContent = totalStr; _hudLastTotalTime = totalStr; }
-            const lapStr = racers ? Math.min(lapCount, Number(raceOptions.laps)) + '/' + raceOptions.laps : String(lapCount);
+            const lapStr = racers ? Math.min(lapCount, Number(raceOptions.laps)) + '/' + raceOptions.laps : quali ? 'Quali' : String(lapCount);
             if (_hudLapCount && _hudLastLapCount !== lapStr) { _hudLapCount.textContent = lapStr; _hudLastLapCount = lapStr; }
             const currLapSec = survivalTime - lapStartSessionTime;
             const currLapStr = formatLapTime(currLapSec);
@@ -3933,15 +3982,37 @@
             }).catch(() => { note.textContent = 'The leaderboard is not available right now.'; });
         }
 
+        function towerRow(place, color, name, value) {
+            const li = document.createElement('li');
+            for (const [tag, cls, text] of [['span', '', place], ['i', '', ''], ['span', 'n', name], ['span', 'g', value]]) {
+                const cell = document.createElement(tag);
+                cell.className = cls;
+                cell.textContent = text;
+                if (tag === 'i') cell.style.background = color;
+                li.appendChild(cell);
+            }
+            return li;
+        }
+
         /** 왼쪽 순위표: 선두와의 시간 차 */
         function updateTower(dt) {
             towerTime += dt;
             if (towerTime < 0.25) return;
             towerTime = 0;
             const el = document.getElementById('tower');
+            if (quali) {
+                // 예선: 상대 기록과 아직 비어 있는 내 자리
+                el.replaceChildren(...[...quali.rivals, { me: true, name: playerNickname || 'YOU' }].map((r, i) => {
+                    const li = towerRow(r.me ? '–' : i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[AI_NAMES.indexOf(r.name)], r.name, r.time ? formatTime(r.time) : '');
+                    li.className = r.me ? 'me' : i ? 'far' : '';
+                    return li;
+                }));
+                return;
+            }
             if (!racers) { if (el.firstChild) el.replaceChildren(); return; }
             el.replaceChildren(...standings.map((r, i) => {
-                const li = document.createElement('li');
+                const gap = i ? control.gap(standings[0], r) : null;
+                const li = towerRow(i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)], r.name, i === 0 ? 'Leader' : gap === null ? '' : '+' + gap.toFixed(1));
                 if (r.me) li.className = 'me';
                 // 휴대폰에서는 내 앞뒤 차만 보인다.
                 else if (Math.abs(i - Math.max(1, Math.min(standings.length - 2, playerPosition - 1))) > 1) li.className = 'far';
@@ -3952,15 +4023,6 @@
                 towerOrder.set(key, seen);
                 if (seen.moved) li.classList.add(seen.moved);
                 if (control.fastest?.key === key) li.classList.add('fastest');
-                const gap = i ? control.gap(standings[0], r) : null;
-                const color = r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)];
-                for (const [tag, cls, text] of [['span', '', i + 1], ['i', '', ''], ['span', 'n', r.name], ['span', 'g', i === 0 ? 'Leader' : gap === null ? '' : '+' + gap.toFixed(1)]]) {
-                    const cell = document.createElement(tag);
-                    cell.className = cls;
-                    cell.textContent = text;
-                    if (tag === 'i') cell.style.background = color;
-                    li.appendChild(cell);
-                }
                 return li;
             }));
         }
@@ -4013,7 +4075,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = {
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get slipstream() { return slipstream; }, get control() { return control; }, get quali() { return quali; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

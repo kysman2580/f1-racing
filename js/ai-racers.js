@@ -29,16 +29,16 @@ const MISTAKE_DELAY = 24;
 export const GRID_GAP = 16;
 
 export class AIRacers {
-    constructor(line, level) {
+    /** grid: 출발 순서대로 적은 이름 목록. 플레이어는 'me'. 없으면 AI는 무작위, 플레이어는 맨 뒤 */
+    constructor(line, level, grid = [...shuffle(AI_NAMES), 'me']) {
         this.line = line;
         this.events = [];
         this.corners = findCorners(line);
         const base = LEVELS[level] || LEVELS.normal;
-        const grid = AI_NAMES.map((_, i) => i);
-        for (let i = grid.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [grid[i], grid[j]] = [grid[j], grid[i]]; }
+        const mySlot = grid.indexOf('me');
         this.cars = AI_NAMES.map((name, i) => {
             // 매 판 컨디션이 조금씩 달라 순위가 고정되지 않는다.
-            const traits = DRIVERS[name], skill = traits.pace + (Math.random() - 0.5) * 0.02, slot = grid[i];
+            const traits = DRIVERS[name], skill = traits.pace + (Math.random() - 0.5) * 0.02, ahead = mySlot - grid.indexOf(name);
             return {
                 name,
                 attack: traits.attack,
@@ -51,9 +51,9 @@ export class AIRacers {
                 top: base.top * skill,
                 accel: base.accel * skill,
                 profile: line.speedProfile({ top: base.top * skill, corner: base.corner * skill, brake: BRAKE }),
-                // 출발선 앞쪽에 지그재그로 서고, 플레이어는 맨 뒤에서 출발한다.
-                progress: (AI_NAMES.length - slot) * GRID_GAP,
-                lateral: slot % 2 ? -5 : 5,
+                // 플레이어는 늘 같은 자리에서 출발하고, AI가 순서에 맞춰 그 앞뒤에 지그재그로 선다.
+                progress: ahead * GRID_GAP,
+                lateral: ahead % 2 ? 5 : -5,
                 lane: 0,
                 speed: 0,
                 reaction: 0.15 + Math.random() * 0.35,
@@ -270,6 +270,29 @@ export class AIRacers {
         const d = this.line.wrap(b - a);
         return d > this.line.length / 2 ? d - this.line.length : d;
     }
+}
+
+function shuffle(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+}
+
+/** AI가 한 대씩 혼자 달린 예선 기록: [{ name, time, sectors }]. splits: S1·S2가 끝나는 위치 */
+export function simulateQualifying(line, level, splits) {
+    const dt = 1 / 30, nobody = { progress: -1e6, lateral: 1e3, speed: 0, halfWidth: 0 };
+    return AI_NAMES.map((name, i) => {
+        const solo = new AIRacers(line, level), car = solo.cars[i], marks = [];
+        solo.cars = [car];
+        Object.assign(car, { progress: 0, lateral: 0, reaction: 0 });
+        const cuts = [...splits, line.length];
+        for (let t = dt; marks.length < 3; t += dt) {
+            solo.step(dt, t, nobody, Infinity);
+            const cut = cuts[marks.length];
+            if (car.progress >= cut) marks.push(t - (car.progress - cut) / car.speed);
+        }
+        return { name, time: marks[2], sectors: [marks[0], marks[1] - marks[0], marks[2] - marks[1]] };
+    });
 }
 
 /** 급한 코너들: { start, length, side } (side는 안쪽 방향, 오른쪽이 1) */
