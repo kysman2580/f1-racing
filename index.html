@@ -920,7 +920,7 @@
                     <p data-t="ers"><kbd>Shift</kbd> or <kbd>E</kbd> ERS boost. Braking recharges the battery.</p>
                     <p data-t="gear"><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
                     <p>Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.</p>
-                    <p data-t="keys"><kbd>C</kbd> Camera · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
+                    <p data-t="keys"><kbd>C</kbd> Camera · <kbd>B</kbd> Look back (hold) · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
                     <p data-t="phone"><b>Phone</b>: slide your left thumb to steer. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
                     <p data-t="pad">Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
@@ -1133,7 +1133,7 @@
         <div id="split"><b></b><span></span><em></em></div>
         <div id="radio" role="status"><b>Radio</b><span></span></div>
     </div>
-    <div id="keyHint">Shift/E ERS · Space Upshift · C Camera · L Line · T Back to track · R Restart · M Mute · Esc Pause</div>
+    <div id="keyHint">Shift/E ERS · Space Upshift · C Camera · L Line · B Look back · T Back to track · R Restart · M Mute · Esc Pause</div>
 
     <div id="pauseModal" class="modal-overlay hidden">
         <div class="modal-box">
@@ -1246,6 +1246,7 @@
     import { TyreEffects } from './js/effects.js';
     import { lang, setLanguage, t, translatePage } from './js/i18n.js';
     import { Cockpit } from './js/cockpit.js';
+    import { RearView } from './js/rear-view.js';
     import { SpeedFeel } from './js/speed-feel.js';
     import { PitLane } from './js/pit-lane.js';
     import { COMPOUNDS, Tyres } from './js/tyres.js';
@@ -3518,9 +3519,11 @@
             openPause();
         });
         let padStartHeld = false;
+        let padBack = false; // 게임패드 LB: 뒤돌아보기
         function readGamepad() {
             const pads = navigator.getGamepads ? navigator.getGamepads() : [];
             const pad = Array.from(pads).find(p => p && p.connected && p.mapping === 'standard');
+            padBack = !!pad && pad.buttons[4].pressed;
             if (!pad) return { accel: false, brake: false, shift: false, ers: false, steer: 0 };
             const start = pad.buttons[9].pressed;
             if (start && !padStartHeld) openPause();
@@ -3563,7 +3566,8 @@
         };
         let cameraMode = 0;
         try { cameraMode = Math.max(0, CAMERA_MODES.indexOf(localStorage.getItem('f1_camera'))); } catch (e) {}
-        const cockpit = new Cockpit();
+        const rearView = new RearView(renderer, IS_TOUCH);
+        const cockpit = new Cockpit(rearView.target.texture);
         const feel = new SpeedFeel(scene);
         function cycleCamera() {
             cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
@@ -4230,8 +4234,13 @@
             const driving = gameStarted && !menuMode, inCockpit = driving && CAMERA_MODES[cameraMode] === 'Cockpit';
             if (driving) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60);
             else feel.lines.visible = false;
-            renderer.render(scene, camera);
-            if (inCockpit) {
+            const lookingBack = driving && !paused && !!(keys['keyb'] || keys['b'] || touch.back || padBack);
+            if (lookingBack) rearView.renderBehind(scene, player, camera.aspect);
+            else {
+                if (inCockpit) rearView.renderMirror(scene, player, renderer.getPixelRatio() < 0.85);
+                renderer.render(scene, camera);
+            }
+            if (inCockpit && !lookingBack) {
                 cockpit.update({
                     steer: playerPhysics.steerInput, rpm: Math.min(1, Math.abs(playerPhysics.speed) / (playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX)),
                     gear: playerPhysics.gear === 0 ? 'R' : playerPhysics.gear, speed: Math.round(Math.abs(playerPhysics.speed * 100)),

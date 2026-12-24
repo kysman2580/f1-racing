@@ -9,7 +9,9 @@ const LED_ON = ['#27e36b', '#27e36b', '#27e36b', '#27e36b', '#27e36b', '#ff3b30'
  * 눈이 원점이고 -z가 앞이다. 단위는 대략 미터.
  */
 export class Cockpit {
-    constructor() {
+    /** mirrorTexture: 뒤쪽을 찍은 화면 */
+    constructor(mirrorTexture) {
+        this.mirrorMaterial = new THREE.MeshBasicMaterial({ map: mirrorTexture, toneMapped: false });
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(62, 1, 0.02, 10);
         this.scene.add(new THREE.HemisphereLight(0xdfeaff, 0x33302c, 0.34));
@@ -37,25 +39,30 @@ export class Cockpit {
         return new THREE.Mesh(new THREE.TubeGeometry(curve, 48, radius, 10, closed), material);
     }
 
+    /** 뒤쪽 화면을 비추는 거울. from~to: 화면의 가로 범위(좌우가 뒤집혀 있다) */
+    glass(width, height, from, to) {
+        const geometry = new THREE.PlaneGeometry(width, height), uv = geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, from + (to - from) * uv.getX(i));
+        return new THREE.Mesh(geometry, this.mirrorMaterial);
+    }
+
     buildFormula() {
         const g = new THREE.Group();
         // 헤일로: 눈높이보다 조금 위를 도는 고리와 가운데 기둥
         g.add(this.tube([[-0.36, 0.1, 0.25], [-0.36, 0.17, -0.1], [-0.27, 0.205, -0.42], [0, 0.215, -0.6], [0.27, 0.205, -0.42], [0.36, 0.17, -0.1], [0.36, 0.1, 0.25]], 0.026, this.carbon));
-        const pillar = this.tube([[0, 0.205, -0.6], [0, 0.02, -0.74], [0, -0.26, -0.98]], 0.0075, new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.5, transparent: true, opacity: 0.45, depthWrite: false }));
-        // 두 눈으로 보면 기둥 뒤가 비쳐 보이므로, 앞차와 주행 라인이 가리지 않게 반투명으로 둔다.
-        g.add(pillar);
+        // 실제로는 가운데 기둥이 있지만, 화면에서는 두 눈으로 볼 때처럼 비쳐 보이지 않고 앞을 가려 뺐다.
         // 콕핏 테두리와 앞쪽 덮개
         g.add(this.tube([[-0.4, -0.2, 0.2], [-0.41, -0.235, -0.25], [-0.31, -0.262, -0.68], [0, -0.27, -0.86], [0.31, -0.262, -0.68], [0.41, -0.235, -0.25], [0.4, -0.2, 0.2]], 0.045, this.matte));
         for (const side of [-1, 1]) {
             const mirror = new THREE.Group();
-            const shell = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.062, 0.035), this.paint);
+            const shell = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.096, 0.035), this.paint);
             const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.13, 6), this.carbon);
             stalk.position.set(-side * 0.05, -0.08, 0);
             stalk.rotation.z = side * 0.5;
-            const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.046), new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: 0.12, metalness: 0.9 }));
+            const glass = this.glass(0.232, 0.08, side < 0 ? 1 : 0.5, side < 0 ? 0.5 : 0);
             glass.position.z = 0.0185;
             mirror.add(shell, stalk, glass);
-            mirror.position.set(side * 0.6, -0.17, -0.72);
+            mirror.position.set(side * 0.6, -0.15, -0.72);
             mirror.rotation.y = -side * 0.35;
             g.add(mirror);
         }
@@ -71,6 +78,13 @@ export class Cockpit {
         dash.rotation.z = Math.PI / 2;
         dash.position.set(0, -0.44, -0.86);
         g.add(roof, dash);
+        const mirror = new THREE.Group();
+        const shell = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.092, 0.03), this.matte);
+        const glass = this.glass(0.384, 0.076, 1, 0);
+        glass.position.z = 0.016;
+        mirror.add(shell, glass);
+        mirror.position.set(0, 0.235, -0.66);
+        g.add(mirror);
         return g;
     }
 

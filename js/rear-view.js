@@ -1,0 +1,51 @@
+import * as THREE from 'three';
+
+const SKY = new THREE.Color(0x9cc3e6);
+const _offset = new THREE.Vector3(), _clear = new THREE.Color();
+
+/** 거울에 비칠 뒤쪽 화면과, 버튼을 누르는 동안의 뒤돌아보기 */
+export class RearView {
+    constructor(renderer, lite) {
+        this.renderer = renderer;
+        this.interval = lite ? 3 : 2;   // 몇 프레임마다 한 번 그릴지
+        this.frame = 0;
+        this.target = new THREE.WebGLRenderTarget(lite ? 512 : 896, lite ? 88 : 154);
+        this.target.texture.encoding = THREE.sRGBEncoding;
+        // 가까운 뒤차가 중요하므로 멀리 있는 산과 하늘은 그리지 않는다.
+        this.mirror = new THREE.PerspectiveCamera(15, 5.8, 0.5, 1100);
+        this.behind = new THREE.PerspectiveCamera(66, 1, 0.5, 90000);
+    }
+
+    /** 모델은 +z가 앞이고 카메라는 -z를 보므로, 차와 같은 방향이면 뒤를 본다. */
+    place(camera, car, height, forward) {
+        camera.quaternion.copy(car.quaternion);
+        camera.position.copy(car.position).add(_offset.set(0, height, forward).applyQuaternion(car.quaternion));
+    }
+
+    /** slow: 기기가 버거워하면 더 띄엄띄엄 그린다. */
+    renderMirror(scene, car, slow) {
+        if (this.frame++ % (this.interval + (slow ? 2 : 0))) return;
+        const { renderer } = this, shadows = renderer.shadowMap.autoUpdate, alpha = renderer.getClearAlpha(), background = scene.background;
+        renderer.getClearColor(_clear);
+        this.place(this.mirror, car, 1.35, 0.6);
+        car.visible = false;
+        scene.background = null;
+        renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 그대로 쓴다
+        renderer.setClearColor(SKY, 1);
+        renderer.setRenderTarget(this.target);
+        renderer.render(scene, this.mirror);
+        renderer.setRenderTarget(null);
+        renderer.setClearColor(_clear, alpha);
+        renderer.shadowMap.autoUpdate = shadows;
+        scene.background = background;
+        car.visible = true;
+    }
+
+    /** 뒷날개 위에서 뒤를 본다. */
+    renderBehind(scene, car, aspect) {
+        this.behind.aspect = aspect;
+        this.behind.updateProjectionMatrix();
+        this.place(this.behind, car, 2.3, -2.2);
+        this.renderer.render(scene, this.behind);
+    }
+}

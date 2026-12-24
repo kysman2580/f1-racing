@@ -14,7 +14,7 @@ const DEAD = 0.08;
 export class TouchControls {
     constructor({ onPause, onReset }) {
         this.steer = 0;
-        this.gas = this.brake = this.ers = this.shift = false;
+        this.gas = this.brake = this.ers = this.shift = this.back = false;
         if (!IS_TOUCH) return;
 
         const root = this.root = document.createElement('div');
@@ -29,6 +29,7 @@ export class TouchControls {
             </div>
             <div id="tTools">
                 <button type="button" id="tReset">Back to track</button>
+                <button type="button" id="tBack">REAR</button>
                 <button type="button" id="tPause" aria-label="Pause"><i></i><i></i></button>
             </div>`;
         document.body.appendChild(root);
@@ -51,7 +52,7 @@ export class TouchControls {
         pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) this.setSteer((e.clientX - origin) / this.reach, knob); });
         pad.addEventListener('lostpointercapture', () => { pad.classList.remove('on'); this.setSteer(0, knob); });
 
-        for (const [id, key] of [['tGas', 'gas'], ['tBrake', 'brake'], ['tErs', 'ers'], ['tShift', 'shift']]) {
+        for (const [id, key] of [['tGas', 'gas'], ['tBrake', 'brake'], ['tErs', 'ers'], ['tShift', 'shift'], ['tBack', 'back']]) {
             const button = root.querySelector('#' + id);
             button.addEventListener('pointerdown', e => { button.setPointerCapture(e.pointerId); this[key] = true; button.classList.add('on'); });
             button.addEventListener('lostpointercapture', () => { this[key] = false; button.classList.remove('on'); });
@@ -71,7 +72,7 @@ export class TouchControls {
 
     release() {
         this.steer = 0;
-        this.gas = this.brake = this.ers = this.shift = false;
+        this.gas = this.brake = this.ers = this.shift = this.back = false;
         this.root?.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
     }
 }
