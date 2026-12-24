@@ -41,7 +41,8 @@ export class Cockpit {
         const g = new THREE.Group();
         // 헤일로: 눈높이보다 조금 위를 도는 고리와 가운데 기둥
         g.add(this.tube([[-0.36, 0.1, 0.25], [-0.36, 0.17, -0.1], [-0.27, 0.205, -0.42], [0, 0.215, -0.6], [0.27, 0.205, -0.42], [0.36, 0.17, -0.1], [0.36, 0.1, 0.25]], 0.026, this.carbon));
-        const pillar = this.tube([[0, 0.205, -0.6], [0, 0.02, -0.74], [0, -0.26, -0.98]], 0.0105, this.carbon);
+        const pillar = this.tube([[0, 0.205, -0.6], [0, 0.02, -0.74], [0, -0.26, -0.98]], 0.0075, new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.5, transparent: true, opacity: 0.45, depthWrite: false }));
+        // 두 눈으로 보면 기둥 뒤가 비쳐 보이므로, 앞차와 주행 라인이 가리지 않게 반투명으로 둔다.
         g.add(pillar);
         // 콕핏 테두리와 앞쪽 덮개
         g.add(this.tube([[-0.4, -0.2, 0.2], [-0.41, -0.235, -0.25], [-0.31, -0.262, -0.68], [0, -0.27, -0.86], [0.31, -0.262, -0.68], [0.41, -0.235, -0.25], [0.4, -0.2, 0.2]], 0.045, this.matte));
@@ -54,7 +55,7 @@ export class Cockpit {
             const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.046), new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: 0.12, metalness: 0.9 }));
             glass.position.z = 0.0185;
             mirror.add(shell, stalk, glass);
-            mirror.position.set(side * 0.56, -0.14, -0.72);
+            mirror.position.set(side * 0.6, -0.17, -0.72);
             mirror.rotation.y = -side * 0.35;
             g.add(mirror);
         }

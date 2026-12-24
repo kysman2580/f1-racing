@@ -3557,7 +3557,8 @@
         const CAMERA_MODES = ['Chase', 'Far', 'Cockpit', 'T-cam'];
         // [앞으로, 위로, 고개 숙임]
         const MOUNTS = {
-            Cockpit: { default: [0.35, 0.95, -0.03], kysman: [0.7, 1.42, -0.06], tcrWhite: [1.5, 1.2, -0.04] },
+            // 앞바퀴(높이 약 1.2)보다 눈이 높아야 노면이 보인다
+            Cockpit: { default: [0.75, 1.42, -0.07], kysman: [0.7, 1.42, -0.06], tcrWhite: [1.5, 1.2, -0.04] },
             'T-cam': { default: [-1.35, 1.95, -0.13], tcrWhite: [0.4, 2.1, -0.1] },
         };
         let cameraMode = 0;
