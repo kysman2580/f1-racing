@@ -1265,6 +1265,7 @@
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
     import { dressCar } from './js/car-look.js';
     import { enhanceTrack } from './js/track-look.js';
+    import { wearRoad } from './js/road-wear.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
@@ -1951,8 +1952,8 @@
                         }
                     });
                     // console.log('[Track] 메시 개수:', trackMeshes.length);
-                    trackLook = enhanceTrack(root, trackLine, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
-                    scene.add(trackLook.rubber, trackLook.forest);
+                    trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
+                    scene.add(trackLook.forest);
                     if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
                     trackContainer.add(root);
                     trackContainer.updateMatrixWorld(true);
@@ -1975,6 +1976,7 @@
         let crowd = null, shadowCasters = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
+            scene.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
             const stands = [], share = IS_TOUCH ? 0.3 : 1;
             root.traverse(m => {
                 if (!m.isMesh) return;
@@ -1982,7 +1984,19 @@
                 else if (/bldgpw/i.test(m.material.name)) stands.push([m, 5000 * share]);  // 지붕 있는 관중석
                 else if (/twtpa/i.test(m.material.name)) stands.push([m, 4500 * share]);   // 방호벽 뒤
             });
-            if (stands.length) scene.add(crowd = seatCrowd(stands));
+            if (stands.length) {
+                // 피트 벽과 가드레일 위처럼 코스에 바짝 붙은 낮은 자리에는 아무도 없다
+                const settle = seat => {
+                    const [x, y, z] = seat, at = trackLine.locate(x, z), side = Math.sign(at.lateral), p = trackLine.sample(at.s, 0, {});
+                    if (y > trackLine.points[at.index][1] + 4) return true;
+                    // 낮은 자리는 타이어 벽의 윗면이다. 그 위가 아니라 벽 너머에 서 있게 한다
+                    seat[0] -= Math.cos(p.heading) * side * 2.4;
+                    seat[1] -= 0.75;
+                    seat[2] += Math.sin(p.heading) * side * 2.4;
+                    return Math.abs(at.lateral) > 24;
+                };
+                scene.add(crowd = seatCrowd(stands, settle, IS_TOUCH));
+            }
             const places = [], p = {};
             for (const [from, to, side] of BOARD_ZONES) for (let s = from; s < to; s += 7.4) {
                 // 코스 바깥으로 나가며 가드레일 윗면을 찾는다
@@ -2732,7 +2746,8 @@
             feel.reset();
             playerPhysics.steerInput = steerSpeed = 0;
             setWeather(...chosenWeather());
-            cockpit.setVehicle({ kysman: 0x0a62c8, redBlack: 0xb3060c, green: 0x5cc40a }[selectedVehicleId] ?? 0xdfe3e8, selectedVehicleId === 'tcrWhite');
+            cockpit.setVehicle(selectedVehicleId);
+            if (CAMERA_MODES[cameraMode] === 'Cockpit') cockpit.prepare();
             passing.clear();
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid, longRace() ? pitLane : null) : null;
             tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
@@ -3642,7 +3657,7 @@
             engineAudio.setRain(wet);
         }
         const rearView = new RearView(renderer, IS_TOUCH);
-        const cockpit = new Cockpit(rearView.target.texture);
+        const cockpit = new Cockpit(rearView.target.texture, IS_TOUCH);
         const feel = new SpeedFeel(scene);
         function cycleCamera() {
             cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
@@ -4352,6 +4367,8 @@
             }
             if (film) cinema.end({ speed: feel.calm || paused || !driving ? 0 : Math.max(0, Math.min(1, (Math.abs(playerPhysics.speed) - 0.8) / 2)), night: weather.night, fair: 1 - weather.wet, keep: inCockpit ? 0 : 1, time: now / 1000 });
             if (inCockpit && !lookingBack) {
+                cockpit.prepare();
+                cockpit.light(player, carEnvMap, weather.wet, weather.night);
                 cockpit.update({
                     steer: playerPhysics.steerInput, rpm: Math.min(1, Math.abs(playerPhysics.speed) / (playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX)),
                     gear: playerPhysics.gear === 0 ? 'R' : playerPhysics.gear, speed: Math.round(Math.abs(playerPhysics.speed * 100)),

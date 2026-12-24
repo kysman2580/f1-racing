@@ -64,6 +64,11 @@ const SURFACES = {
         // 새로 덧댄 어두운 아스팔트
         float patched = smoothstep(0.6, 0.63, texture2D(uDetail, vLook.xz * vec2(0.0041, 0.0067) + 0.17).g);
         diffuseColor.rgb *= 1.0 - patched * 0.13;
+        // 갈라진 틈을 메운 타르: 노이즈의 등고선을 따라 구불구불 이어진다
+        float seam = texture2D(uDetail, vLook.xz * 0.0135 + 0.63).g + (mid.b - 0.5) * 0.02;
+        float sealed = (1.0 - smoothstep(0.0012, 0.0034, abs(seam - 0.47))) * smoothstep(0.5, 0.58, texture2D(uDetail, vLook.zx * 0.0031 + 0.2).g);
+        diffuseColor.rgb *= 1.0 - sealed * 0.42;
+        patched = max(patched, sealed);
         lookRough = 0.93 - fine.b * 0.06 - wide.g * 0.14 - patched * 0.05;`,
     // 잔디: 풀결, 밝고 어두운 무리, 군데군데 마른 색
     grass: `
@@ -87,6 +92,10 @@ const SURFACES = {
         vec3 wide = texture2D(uDetail, vLook.zx * 0.03).rgb;
         lookHeight = fine.r;
         diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.15)) * (1.12 - smoothstep(0.5, 0.95, wide.g) * 0.4 - (1.0 - fine.b) * 0.12);
+        // 바퀴가 밟고 지나간 검은 고무와, 페인트가 벗겨져 드러난 콘크리트
+        vec3 chip = texture2D(uDetail, vLook.xz * 0.11 + 0.7).rgb;
+        diffuseColor.rgb *= 1.0 - smoothstep(0.42, 0.7, wide.g + (chip.g - 0.5) * 0.7) * 0.45;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.195, 0.18) * (0.7 + fine.b * 0.6), smoothstep(0.62, 0.72, chip.b * 0.5 + fine.r * 0.5) * 0.7);
         lookRough = 0.62;`,
     // 건물 벽: 콘크리트 결, 처마 밑으로 흘러내린 빗물 자국, 군데군데 때
     wall: `
@@ -258,57 +267,11 @@ function blockWall(trim, anisotropy) {
     return map;
 }
 
-/** 레이싱 라인의 타이어 자국. 제동하는 곳일수록 진하다. */
-function createRubber(line) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 256;
-    const g = canvas.getContext('2d');
-    let seed = 3;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 90; i++) {
-        // 좌우 바퀴가 지나는 두 곳에 몰리게 한다.
-        const x = 64 + (random() < 0.5 ? -1 : 1) * (22 + (random() + random() - 1) * 26);
-        g.fillStyle = `rgba(0,0,0,${0.03 + random() * 0.09})`;
-        g.fillRect(x, 0, 1 + random() * 5, 256);
-    }
-    const map = new THREE.CanvasTexture(canvas);
-    map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 8;
-
-    const profile = line.speedProfile({ top: 185, corner: 0.7, brake: 62 });
-    const n = line.count, position = [], uv = [], color = [], index = [], p = {};
-    for (let i = 0; i <= n; i++) {
-        const s = line.dist[i % n] + (i === n ? 0.01 : 0);
-        line.sample(s, 0, p);
-        const rx = -Math.cos(p.heading) * 3.4, rz = Math.sin(p.heading) * 3.4;
-        position.push(p.x - rx, p.y + 0.05, p.z - rz, p.x + rx, p.y + 0.05, p.z + rz);
-        const v = line.dist[i] / 40;
-        uv.push(0, v, 1, v);
-        const slowing = Math.max(0, profile[i % n] - profile[(i + 4) % n]) / 14;
-        const cornering = 1 - profile[i % n] / 185;
-        const a = Math.min(1, 0.4 + slowing * 0.6 + cornering * 0.5);
-        color.push(1, 1, 1, a, 1, 1, 1, a);
-        if (i < n) { const k = i * 2; index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
-    geometry.setIndex(index);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-        map, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    }));
-    mesh.renderOrder = 1;
-    return mesh;
-}
-
 /**
  * 서킷 모델의 재질을 다듬는다. 물리와 충돌에는 영향이 없다.
  * lite(휴대폰)에서는 요철 계산을 뺀다.
  */
-export function enhanceTrack(root, line, { anisotropy, lite }) {
+export function enhanceTrack(root, { anisotropy, lite }) {
     const detail = createDetailTexture(anisotropy);
     const reflective = [];
     root.traverse(mesh => {
@@ -338,9 +301,7 @@ export function enhanceTrack(root, line, { anisotropy, lite }) {
     const pines = [];
     root.traverse(m => { if (m.isMesh && /pinepine|segwide/i.test(m.material.name)) pines.push(m); });
     const forest = plantForest(pines, lite);
-    const rubber = createRubber(line);
     return {
-        rubber,
         forest,
         /** 하늘 환경맵이 준비되면 금속과 건물에 비친다. */
         setEnvironment(envMap) {
