@@ -225,6 +225,7 @@ export function tree(list) {
     };
     return build(t.map((_, i) => i));
 }
+// 바로 앞(0.003)의 겹친 면은 무시한다. 눌러 편 자리에 면이 두 겹이라 서로 그늘을 드리워 얼룩이 생긴다
 export function blocked(root, o, d, far) {
     const inv = d.map(v => 1 / (v || 1e-9)), stack = [root];
     while (stack.length) {
@@ -232,7 +233,7 @@ export function blocked(root, o, d, far) {
         for (let k = 0; k < 3; k++) { const p = (n.a[k] - o[k]) * inv[k], q = (n.b[k] - o[k]) * inv[k]; near = Math.max(near, Math.min(p, q)); end = Math.min(end, Math.max(p, q)); }
         if (near > end) continue;
         if (n.l) { stack.push(n.l, n.r); continue; }
-        for (const [p, e, g] of n.t) { const h = cross(d, g), det = dot(e, h); if (Math.abs(det) < 1e-12) continue; const s = sub(o, p), u = dot(s, h) / det; if (u < 0 || u > 1) continue; const q = cross(s, e), v = dot(d, q) / det; if (v < 0 || u + v > 1) continue; const at = dot(g, q) / det; if (at > 1e-4 && at < far) return at; }
+        for (const [p, e, g] of n.t) { const h = cross(d, g), det = dot(e, h); if (Math.abs(det) < 1e-12) continue; const s = sub(o, p), u = dot(s, h) / det; if (u < 0 || u > 1) continue; const q = cross(s, e), v = dot(d, q) / det; if (v < 0 || u + v > 1) continue; const at = dot(g, q) / det; if (at > 0.003 && at < far) return at; }
     }
     return 0;
 }
