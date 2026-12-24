@@ -1022,6 +1022,21 @@
                 <span class="name">—</span>
                 <span class="vehicle-price">—</span>
             </button>
+            <button type="button" class="vehicle-card" data-vehicle-id="electric">
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/electric.webp" alt=""></span>
+                <span class="name">—</span>
+                <span class="vehicle-price">—</span>
+            </button>
+            <button type="button" class="vehicle-card" data-vehicle-id="turbo">
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/turbo.webp" alt=""></span>
+                <span class="name">—</span>
+                <span class="vehicle-price">—</span>
+            </button>
+            <button type="button" class="vehicle-card" data-vehicle-id="classic">
+                <span class="vehicle-img-wrap"><img class="vehicle-img" src="assets/CarThumbnail/classic.webp" alt=""></span>
+                <span class="name">—</span>
+                <span class="vehicle-price">—</span>
+            </button>
         </div>
         <div class="garage-side">
             <div class="race-options" id="raceOptions">
@@ -1242,7 +1257,7 @@
 
     import { TRACK_PATH } from './js/track-path.js';
     import { TrackLine } from './js/track-line.js';
-    import { AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
+    import { AI_CARS, AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
     import { raceStats, traitOf } from './js/car-traits.js';
     import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
@@ -1263,7 +1278,6 @@
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
-    import { dressCar } from './js/car-look.js';
     import { enhanceTrack } from './js/track-look.js';
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
@@ -1330,7 +1344,6 @@
         //     console.log = console.warn = console.error = console.info = console.debug = noop;
         // }
         const PLAYER_HEIGHT_ABOVE_TRACK = 0.5; // 트랙 바닥(y=0) 기준 차량 높이 (공중에 뜨면 줄이기)
-        const PLAYER_CAR_SIZE = 11;            // 플레이어 차 크기 (숫자 키울수록 차가 커짐, 8→11)
 
         const bgmNormal = document.getElementById('bgmNormal');
         const bgmCrowd = document.getElementById('bgmCrowd');
@@ -1494,25 +1507,23 @@
         entityManager.add(playerVehicle);
 
         // 바닥에 붙이기용 오프셋 (양수면 더 내림, 차가 떠 보이면 값 올리기)
-        const CAR_GROUND_OFFSET = 0.55;
+        const CAR_CLEARANCE = 0.06; // 바퀴 밑면을 노면에서 살짝 띄운다
 
-        // GLTF 차량 모델 스케일/중심 맞춤 (게임 크기 ~2x1x4에 맞춤). vehicleId 있으면 CAR_EXTRA_LIFT_BY_VEHICLE 적용
+        // GLTF 차량 모델 스케일/중심 맞춤 (게임 크기 ~2x1x4에 맞춤)
         function setupCarModel(gltfScene, targetSize = 4, vehicleId, rival = false) {
             gltfScene.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(gltfScene);
             const center = box.getCenter(new THREE.Vector3());
             const size = box.getSize(new THREE.Vector3());
             // clone()이 userData를 통째로 복사하므로 열거되지 않게 둔다.
-            Object.defineProperty(gltfScene.userData, 'look', { value: (gltfScene.userData.parts ? dressRaceCar : dressCar)(gltfScene, vehicleId, { lite: IS_TOUCH || rival, rival }), configurable: true });
+            Object.defineProperty(gltfScene.userData, 'look', { value: dressRaceCar(gltfScene, vehicleId, { lite: IS_TOUCH || rival }), configurable: true });
             gltfScene.position.sub(center);
             const maxDim = Math.max(size.x, size.y, size.z);
             if (maxDim <= 0) return gltfScene;
             const scale = targetSize / maxDim;
             gltfScene.scale.setScalar(scale);
             gltfScene.matrixAutoUpdate = true;
-            let yOffset = (size.y * scale) / 2 - 0.5 - CAR_GROUND_OFFSET;
-            const extraLift = (vehicleId && CAR_EXTRA_LIFT_BY_VEHICLE[vehicleId]) ? CAR_EXTRA_LIFT_BY_VEHICLE[vehicleId] : 0;
-            yOffset += extraLift;
+            const yOffset = -PLAYER_HEIGHT_ABOVE_TRACK + CAR_CLEARANCE - gltfScene.userData.parts.ground * scale;
             // 플레이어 자식일 때: 부모 기준 (0, yOffset, 0)에 두어야 카메라 위치에 보임. x,z를 0으로 안 하면 center 값만큼 멀리 떠서 안 보임
             gltfScene.position.set(0, yOffset, 0);
             gltfScene.updateMatrix();
@@ -1536,22 +1547,13 @@
         }
 
         function applyCarMaterial(m) {
+            if (m.transparent) { m.envMap = carEnvMap; carMaterials.add(m); return; } // 유리
             m.depthWrite = true;
-            if (m.transparent && m.opacity < 0.01) m.opacity = 1;
-            if (m.color) {
-                const r = m.color.r, g = m.color.g, b = m.color.b;
-                const sum = r + g + b;
-                if (sum < 0.15) m.color.setRGB(0.25, 0.25, 0.3);
-            }
             if (m.isMeshStandardMaterial && carEnvMap) {
                 m.envMap = carEnvMap;
                 carMaterials.add(m);
                 if (m.envMapIntensity === undefined) m.envMapIntensity = 1;
             }
-        }
-
-        function setVehicleColor(obj, hex) {
-            obj.traverse(c => { if (c.material && c.material.color) c.material.color.setHex(hex); });
         }
 
         const MAP_BOUNDARY = 5000;
@@ -2023,46 +2025,13 @@
             document.getElementById('loadingText').textContent = all < 0.99 ? t('Loading the circuit… {percent}%', { percent: Math.round(all * 100) }) : t('Preparing the circuit…');
         }
 
-        // ─── 차량 모델 경로 (id → .glb) ───
-        const CAR_MODEL_PATHS = {
-            default:  "assets/Cars/opt/kysman.glb",
-            kysman:   "assets/Cars/opt/kysman.glb",
-            tcrWhite: "assets/Cars/opt/tcrWhite.glb",
-            redBlack: "assets/Cars/opt/wave.bin",
-            white:    "assets/Cars/opt/white.glb",
-            green:    "assets/Cars/opt/green.glb"
-        };
-        const CAR_MODEL_ROTATION_Y = {
-            kysman: Math.PI / 2,
-            redBlack: Math.PI / 2,
-            white: Math.PI / 2,
-            tcrWhite: Math.PI / 2,
-            green: Math.PI / 2
-        };
-        // 차량별 시점. backBase=후방거리, backAtSpeed=고속시 후방, heightOffset=높이
-        const CAMERA_BY_VEHICLE = {
-            kysman: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
-            redBlack: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
-            white: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
-            tcrWhite: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 },
-            green: { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 }
-        };
-        // 차량별 바닥에서 살짝 띄우기 (양수 = 위로, 바퀴가 바닥에 박히면 값 추가)
-        const CAR_EXTRA_LIFT_BY_VEHICLE = {
-            kysman: 0.6,
-            redBlack: 0.6,
-            white: 0.6,
-            tcrWhite: 0.6,
-            green: 0.6
-        };
-        // 차량별 크기 (없으면 PLAYER_CAR_SIZE 사용). 숫자 줄이면 작아짐, 키우면 커짐
-        const CAR_SIZE_BY_VEHICLE = {
-            kysman: 8,
-            redBlack: 8,
-            white: 8,
-            tcrWhite: 8,
-            green: 8
-        };
+        // ─── 차량 모델 (id → assets/Cars/opt/ 안의 파일 이름). tools/build-car.mjs로 만든다 ───
+        const CAR_MODELS = { kysman: 'y10', tcrWhite: 'sf', redBlack: 'wave', white: 'y00', green: 'indy', electric: 'fe', turbo: 'y80', classic: 'y60' };
+        const carModelPath = (id, folder = '') => 'assets/Cars/opt/' + folder + (CAR_MODELS[id] || CAR_MODELS.kysman) + '.bin';
+        const CAR_YAW = Math.PI / 2; // 모델은 -x, 게임은 +z가 앞이다
+        // 뒤따라가는 카메라: 후방 거리, 고속일 때 더 멀어지는 거리, 높이
+        const CHASE_CAMERA = { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 };
+        const CAR_SIZE = 8; // 게임 속 차 길이
 
         /**
          * 차량별 주행 특성
@@ -2109,7 +2078,10 @@
                 cornering: 50,       // 유료: 가속력 특화 (0→200 빠름)
                 topSpeedKmh: 322,
                 accelMultiplier: 1.28
-            }
+            },
+            electric: { cornering: 66, topSpeedKmh: 306, accelMultiplier: 1.16 }, // 고른 성능, 배터리가 강점
+            turbo: { cornering: 40, topSpeedKmh: 336, accelMultiplier: 1.08 },    // 직선이 빠르고 코너가 어렵다
+            classic: { cornering: 32, topSpeedKmh: 292, accelMultiplier: 0.86 }   // 느리지만 타는 맛
         };
         function getVehicleStats(vehicleId) {
             return VEHICLE_STATS[vehicleId] || VEHICLE_STATS.default;
@@ -2117,7 +2089,7 @@
 
         /**
          * 차량 표시 이름 (UI에 보이는 이름만 여기서 수정)
-         * - 키: data-vehicle-id 와 동일 (kysman, tcrWhite, redBlack, white, green)
+         * - 키: data-vehicle-id 와 동일 (kysman, tcrWhite, redBlack, white, green, electric, turbo, classic)
          * - 값: 원하는 모델 이름으로 변경
          */
         const VEHICLE_DISPLAY_NAMES = {
@@ -2125,7 +2097,10 @@
             tcrWhite: "Standard White",
             redBlack: "Glossy Red",
             white:    "Solid White",
-            green:    "Neon Green"
+            green:    "Neon Green",
+            electric: "Electric Violet",
+            turbo:    "Sunset Turbo",
+            classic:  "Vintage Yellow"
         };
         function getVehicleDisplayName(vehicleId) {
             return VEHICLE_DISPLAY_NAMES[vehicleId] || vehicleId;
@@ -2188,69 +2163,54 @@
         let carLoadToken = 0;
         function loadPlayerCar(vehicleId) {
             const id = vehicleId || selectedVehicleId;
-            const path = CAR_MODEL_PATHS[id] || CAR_MODEL_PATHS.default;
-            const rotY = CAR_MODEL_ROTATION_Y[id] !== undefined ? CAR_MODEL_ROTATION_Y[id] : -Math.PI / 2;
-            const size = (CAR_SIZE_BY_VEHICLE && CAR_SIZE_BY_VEHICLE[id]) ?? PLAYER_CAR_SIZE;
             const token = ++carLoadToken;
-            return new Promise((resolve, reject) => {
-                const load = path.endsWith('.bin') ? (url, done, progress, fail) => loadRaceCar(IS_TOUCH ? url.replace('/opt/', '/opt/m/') : url).then(scene => done({ scene })).catch(fail) : loader.load.bind(loader);
-                load(path, (gltf) => {
-                    // 그 사이 다른 차를 골랐으면 늦게 도착한 모델은 버린다.
-                    if (token !== carLoadToken) return resolve(false);
-                    for (const child of [...player.children]) if (child !== brakeLight && child !== flame) player.remove(child);
-                    const model = setupCarModel(gltf.scene, size, id);
-                    model.rotation.y = rotY;
-                    let meshCount = 0;
-                    model.traverse(c => { if (c.isMesh) meshCount++; });
-                    if (meshCount === 0) { /* console.warn('[내 차] 메시가 0개입니다. GLTF 구조를 확인하세요.'); */ }
-                    else { /* console.log('[내 차] 로드됨:', id, '메시 수:', meshCount); */ }
-                    player.add(model, model.userData.look.shadow);
-                    driverHelmet = createDriver(id);
-                    if (driverHelmet) player.add(driverHelmet);
-                    playerLook = model.userData.look;
-                    loadProgress.car = 1;
-                    resolve(true);
-                }, e => reportProgress('car', e), (e) => {
-                    // console.error('[내 차] 로드 실패:', e);
-                    reject(e);
-                });
+            return loadRaceCar(carModelPath(id, IS_TOUCH ? 'm/' : '')).then(car => {
+                // 그 사이 다른 차를 골랐으면 늦게 도착한 모델은 버린다.
+                if (token !== carLoadToken) return false;
+                for (const child of [...player.children]) if (child !== brakeLight && child !== flame) player.remove(child);
+                const model = setupCarModel(car, CAR_SIZE, id);
+                model.rotation.y = CAR_YAW;
+                player.add(model, model.userData.look.shadow);
+                driverHelmet = createDriver(id);
+                player.add(driverHelmet);
+                playerLook = model.userData.look;
+                loadProgress.car = 1;
+                return true;
             });
         }
 
         // ----- AI 상대와 고스트 모델 (폴리곤을 줄인 경량 버전) -----
-        const RIVAL_MODELS = ['kysman', 'red', 'white', 'green'];
-        const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#ffffff', '#a4ff4f', '#4aa3ff'];
+        const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#5fe0d6', '#a4ff4f', '#ffa24a'];
         const rivalCars = [];
-        const rivalLooks = []; // 다섯 번째 차는 첫 번째 차와 재질을 함께 쓴다
+        const rivalLooks = [];
         let ghostCar = null;
         let rivalsPromise = null;
         function loadRivals() {
-            return rivalsPromise ||= Promise.all(RIVAL_MODELS.map(name => new Promise((resolve, reject) => {
-                gltfLoader.load('assets/Cars/opt/ai-' + name + '.glb', gltf => {
-                    const model = setupCarModel(gltf.scene, CAR_SIZE_BY_VEHICLE.kysman, name === 'red' ? 'redBlack' : name, true);
-                    model.rotation.y = Math.PI / 2;
-                    resolve(model);
-                }, undefined, reject);
-            }))).then(models => {
-                const wrap = (model, look, id) => {
-                    const group = new THREE.Group();
-                    group.add(model);
-                    if (look) group.add(look.shadow.clone());
-                    if (look) group.add(createDriver(id));
-                    group.visible = false;
-                    scene.add(group);
-                    return group;
-                };
-                ghostCar = wrap(models[0].clone());
+            return rivalsPromise ||= Promise.all(AI_CARS.map(id => loadRaceCar(carModelPath(id, 'ai/')).then(car => {
+                const model = setupCarModel(car, CAR_SIZE, id, true);
+                model.rotation.y = CAR_YAW;
+                return model;
+            }))).then(async models => {
+                ghostCar = new THREE.Group();
+                ghostCar.add(models[0].clone());
+                ghostCar.visible = false;
+                scene.add(ghostCar);
                 ghostCar.traverse(c => {
                     if (!c.isMesh) return;
                     c.castShadow = false;
                     c.material = new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.28, depthWrite: false });
                 });
-                for (let i = 0; i < RIVAL_COLORS.length; i++) {
-                    const source = models[i % models.length];
-                    rivalCars.push(wrap(i < models.length ? source : source.clone(), source.userData.look, ['kysman', 'redBlack', 'white', 'green'][i % models.length]));
-                    if (i < models.length) rivalLooks.push(source.userData.look);
+                for (const model of models) {
+                    const group = new THREE.Group();
+                    group.visible = false;
+                    scene.add(group);
+                    rivalCars.push(group);
+                    rivalLooks.push(model.userData.look);
+                }
+                // 차마다 처음 그릴 때 셰이더를 준비하느라 잠깐 멈춘다. 한꺼번에 하면 첫 화면이 늦으므로, 카메라가 보는 차부터 한 대씩 넣는다.
+                for (const i of [1, 0, 2, 3, 4]) {
+                    rivalCars[i].add(models[i], models[i].userData.look.shadow, createDriver(AI_CARS[i]));
+                    await new Promise(done => setTimeout(done, 120));
                 }
             }).catch(err => { rivalsPromise = null; throw err; });
         }
@@ -2285,7 +2245,7 @@
             const el = document.getElementById('vehicleSelectScreen');
             try {
                 const saved = localStorage.getItem(STORAGE_VEHICLE);
-                if (saved && CAR_MODEL_PATHS[saved]) selectedVehicleId = saved;
+                if (saved && CAR_MODELS[saved]) selectedVehicleId = saved;
             } catch (e) {}
             // 유료 차량인데 미해제면 선택 불가 → 첫 번째 무료 차량으로
             if (isPaidVehicle(selectedVehicleId) && !isUnlockedPaid(selectedVehicleId)) {
@@ -3046,7 +3006,7 @@
 
         try {
             const savedVehicle = localStorage.getItem(STORAGE_VEHICLE);
-            if (savedVehicle && CAR_MODEL_PATHS[savedVehicle]) selectedVehicleId = savedVehicle;
+            if (savedVehicle && CAR_MODELS[savedVehicle]) selectedVehicleId = savedVehicle;
         } catch (e) {}
         // 트랙 + 기본 차량 미리 로드. 완료 시 로딩 화면 숨기고 닉네임 창 표시
         const trackLoadPromise = loadTrackMap().catch((e) => { /* console.warn('트랙 맵 로드 실패 (맵 없으면 무시):', e); */ return null; });
@@ -3342,6 +3302,7 @@
                 const on = c.dataset.vehicleId === id;
                 c.classList.toggle('selected', on);
                 c.setAttribute('aria-pressed', String(on));
+                if (on) c.scrollIntoView({ block: 'nearest', inline: 'center' });
             });
             document.getElementById('garageName').textContent = getVehicleDisplayName(id);
             document.getElementById('garagePrice').textContent = locked ? (store.sales ? t('{price}, one-time purchase', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale right now')) : t(isPaidVehicle(id) && store.mode !== 'free' ? 'Unlocked' : 'Free');
@@ -3614,22 +3575,14 @@
         // }, { once: false });
 
         const CAMERA_HEIGHT_MIN = 2.5; // 카메라 최소 높이 (너무 낮으면 지면에 박힘)
-        const CAMERA_BACK_BASE = 6;    // 기본 후방 거리 (LP-830 SDC·MaG80용)
-        const CAMERA_BACK_AT_SPEED = 10; // 고속 시 후방 거리
-        const CAMERA_HEIGHT_OFFSET = 3.5; // 차량 기준 카메라 높이
         const CAMERA_FOV_BASE = 65;     // 기본 FOV (저속)
         const CAMERA_FOV_AT_SPEED = 83; // 고속 시 FOV (몰입감)
-        function getCameraSettings() {
-            const c = CAMERA_BY_VEHICLE[selectedVehicleId];
-            return c ? { backBase: c.backBase, backAtSpeed: c.backAtSpeed ?? c.backBase + 6, heightOffset: c.heightOffset } : { backBase: CAMERA_BACK_BASE, backAtSpeed: CAMERA_BACK_AT_SPEED, heightOffset: CAMERA_HEIGHT_OFFSET };
-        }
-        let _cachedCameraSettings = null, _cachedCameraVehicleId = null;
         const CAMERA_MODES = ['Chase', 'Far', 'Cockpit', 'T-cam'];
         // [앞으로, 위로, 고개 숙임]
         const MOUNTS = {
             // 앞바퀴(높이 약 1.2)보다 눈이 높아야 노면이 보인다
-            Cockpit: { default: [0.75, 1.42, -0.07], kysman: [0.7, 1.42, -0.06], tcrWhite: [1.5, 1.2, -0.04] },
-            'T-cam': { default: [-0.5, 1.76, -0.32], kysman: [-0.72, 1.95, -0.27], tcrWhite: [0.4, 2.1, -0.1] },
+            Cockpit: { default: [0.75, 1.42, -0.07] },
+            'T-cam': { default: [-0.5, 1.76, -0.32] },
         };
         let cameraMode = 0;
         try { cameraMode = Math.max(0, CAMERA_MODES.indexOf(localStorage.getItem('f1_camera'))); } catch (e) {}
@@ -3677,7 +3630,7 @@
             _gazeEuler.set(pitch + shake.y * 0.35, Math.PI - sway.yaw * head + shake.x * 0.35, sway.roll * head, 'YXZ');
             camera.quaternion.copy(player.quaternion).multiply(_gaze.setFromEuler(_gazeEuler));
             const ratio = Math.min(1, Math.abs(playerPhysics.speed) / 3.3);
-            setFov((view === 'Cockpit' ? 66 : selectedVehicleId === 'tcrWhite' ? 62 : 74) + ratio * ratio * 13 + (ers.active ? 4 : 0) + tow * 4);
+            setFov((view === 'Cockpit' ? 66 : 74) + ratio * ratio * 13 + (ers.active ? 4 : 0) + tow * 4);
         }
         function setFov(target) {
             const delta = target - camera.fov;
@@ -3687,11 +3640,7 @@
         }
         function updateCamera() {
             if (cameraMode >= 2) return updateMountedCamera(CAMERA_MODES[cameraMode]);
-            if (_cachedCameraVehicleId !== selectedVehicleId) {
-                _cachedCameraSettings = getCameraSettings();
-                _cachedCameraVehicleId = selectedVehicleId;
-            }
-            const cam = _cachedCameraSettings;
+            const cam = CHASE_CAMERA;
             const topSpeed = F1_GEAR_MAX_SPEED[F1_GEARS - 1];
             const speedRatio = Math.min(1, Math.abs(playerPhysics.speed) / Math.max(0.1, topSpeed));
             const far = cameraMode === 1 ? 1 : 0;
@@ -3726,7 +3675,7 @@
         }
 
         function snapCameraToStartView() {
-            const cam = getCameraSettings();
+            const cam = CHASE_CAMERA;
             _camOffset.set(0, cam.heightOffset, -cam.backBase);
             _camOffset.applyAxisAngle(_axisY, playerPhysics.rotation);
             _camIdealPos.set(player.position.x + _camOffset.x, player.position.y + _camOffset.y, player.position.z + _camOffset.z);

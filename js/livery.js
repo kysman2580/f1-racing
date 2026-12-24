@@ -8,11 +8,14 @@ export const DECAL = { sideHeight: SIDE_H, topHalf: TOP_Z };
  * side: [글자, 앞뒤(-0.5=코끝, 0.5=뒤), 높이, 글자 높이, 색, 최대 폭], top: [글자, 앞뒤, 좌우, 크기, 색] (차 길이를 1로 둔 비율)
  */
 const LIVERY = {
-    kysman: { number: '7', ink: '#ffffff', edge: '#06337a', side: [['PITWALL', 0.1, 0.118, 0.034, '#ffffff', 0.2], ['LATE BRAKE CLUB', 0.09, 0.083, 0.013, '#bcd4f7', 0.2]], numberSide: [0.2, 0.172, 0.062], numberTop: [-0.362, 0.05], roundel: '#ffffff', topInk: '#0b3f96' },
+    kysman: { number: '7', ink: '#ffffff', edge: '#071d55', side: [['PITWALL', 0.095, 0.092, 0.03, '#ffffff', 0.2], ['LATE BRAKE CLUB', 0.09, 0.066, 0.0105, '#7fd6fb', 0.2]], numberSide: [0.235, 0.15, 0.046], numberTop: [-0.245, 0.042], topInk: '#0a3bb5', topEdge: '#ffffff' },
     redBlack: { number: '66', ink: '#ffffff', edge: '#c40c14', side: [['TURN TEN', 0.15, 0.081, 0.021, '#ffffff', 0.2], ['GRAVEL TRAP', 0.137, 0.062, 0.0095, '#ffffff', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.188, 0.036], topInk: '#101114', topEdge: '#ffffff' },
-    white: { number: '23', topInk: '#ffffff', ink: '#0d0f13', edge: '#12a79f', side: [['SECTOR PURPLE', 0.105, 0.1, 0.021, '#0d0f13', 0.21], ['FULL SEND', 0.105, 0.077, 0.012, '#0b8f88', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
-    green: { number: '41', ink: '#0d1408', edge: '#ffffff', side: [['BOX BOX BOX', 0.11, 0.1, 0.023, '#0d1408', 0.2], ['LATE BRAKE CLUB', 0.11, 0.077, 0.0115, '#ffffff', 0.2]], numberSide: [0.2, 0.145, 0.043], numberTop: [-0.31, 0.04] },
-    tcrWhite: { number: '92', ink: '#0d0f13', edge: '#d8232a', side: [['PITWALL RADIO', 0.03, 0.062, 0.021, '#0d0f13', 0.26]], numberSide: [0.03, 0.118, 0.07], numberTop: [-0.33, 0.075] },
+    white: { number: '23', ink: '#ffffff', edge: '#0c1a3c', side: [['SECTOR PURPLE', 0.035, 0.09, 0.021, '#0c1a3c', 0.13], ['FULL SEND', 0.035, 0.066, 0.011, '#0b8f88', 0.13]], numberSide: [0.23, 0.14, 0.038], numberTop: [-0.205, 0.058], topInk: '#0c1a3c', topEdge: '#0b8f88' },
+    green: { number: '41', ink: '#ffffff', edge: '#0a0c0a', side: [['BOX BOX', 0.005, 0.082, 0.024, '#0a0c0a', 0.17], ['LATE BRAKE CLUB', 0.02, 0.058, 0.0105, '#ffffff', 0.17]], numberSide: [0.17, 0.142, 0.044], numberTop: [-0.245, 0.036] },
+    tcrWhite: { number: '92', ink: '#ffffff', edge: '#0d0e11', side: [['PITWALL RADIO', 0.125, 0.064, 0.019, '#ffffff', 0.18]], numberSide: [0.0, 0.083, 0.036], numberTop: [-0.262, 0.05], topInk: '#0d0e11', topEdge: '#ffffff' },
+    electric: { number: '18', ink: '#ffffff', edge: '#2a0a78', side: [['SILENT LAP', 0.055, 0.079, 0.026, '#ffffff', 0.2], ['KILOWATT CLUB', 0.05, 0.054, 0.0105, '#8ff0fa', 0.2]], numberSide: [0.2, 0.15, 0.05], numberTop: [-0.262, 0.052], topEdge: '#2a0a78' },
+    turbo: { number: '84', ink: '#7d1a0a', edge: '#f0e4cc', side: [['BOOST NIGHT', 0.048, 0.055, 0.0165, '#7d1a0a', 0.17]], numberSide: [0.17, 0.158, 0.046], numberTop: [-0.262, 0.033], topInk: '#7d1a0a', topEdge: '#f0e4cc' },
+    classic: { number: '3', ink: '#101010', edge: '#ffffff', side: [], numberSide: [0.1, 0.088, 0.072], numberTop: [-0.335, 0.062], roundel: '#f7f2e4', sideRoundel: true, topInk: '#101010' },
 };
 
 function write(g, text, x, y, size, colour, most, edge) {
@@ -53,7 +56,8 @@ export function createDecals(id) {
     };
     for (const flip of [false, true]) {
         for (const [text, x, y, size, colour, most] of livery.side) put(flip, text, x, y, size * W, colour, most * W);
-        put(flip, livery.number, nx, ny, ns * W, livery.ink, 0, livery.edge);
+        if (livery.sideRoundel) { g.fillStyle = livery.roundel; g.beginPath(); g.arc(at(nx), sideH * (flip ? 2 : 1) - ny * W, ns * W * 0.68, 0, Math.PI * 2); g.fill(); }
+        put(flip, livery.number, nx, ny, ns * W, livery.ink, 0, livery.sideRoundel ? null : livery.edge);
     }
     // 윗면 번호는 앞에서 봤을 때 바로 읽히게 눕힌다
     const [tx, ts] = livery.numberTop;

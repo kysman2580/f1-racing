@@ -20,18 +20,20 @@ python -m http.server 5401
 - 예선: 차고에서 레이스를 시작하면 한 바퀴를 혼자 달려 출발 순서를 정한다(`beginEvent` → `finishQualifying` → `startRace`). AI 기록은 `simulateQualifying()`이 실제 주행 규칙으로 계산한다
 - `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
 - `js/i18n.js`: 화면 언어(영어 기본, 한국어). 영어 원문이 열쇠라서 새 문구는 `t('English')`로 쓰고 `KO`에 번역을 더한다. 태그가 섞인 문장은 `data-t`와 `KO_HTML`. `?lang=ko`로 바로 한국어로 열 수 있다
-- `js/race-car.js`: 새 방식의 차(지금은 redBlack). 모델 `assets/Cars/opt/wave.bin`은 `tools/build-car.mjs`가 Meshy 원본(CC BY 4.0, 저장소에는 없음)을 다듬고 부품을 붙여 만든다
+- `js/race-car.js`: 차 모델 불러오기, 재질, 바퀴 회전과 조향. 도색은 `js/car-liveries.js`가 차 위의 좌표로 칠한다
+- `tools/build-car.mjs`: Meshy 원본(CC BY 4.0, 저장소에는 없음)을 다듬고 정밀 부품을 붙여 `assets/Cars/opt/*.bin`(PC 64000면), `m/`(휴대폰 24000면), `ai/`(상대 차, 9000면에 `LITE=8000,1700`)를 만든다. 차마다 깎을 자리와 부품은 `tools/cars/*.mjs`, 도구는 `tools/car-kit.mjs`, 부품은 `tools/car-parts.mjs`
+- 새 차를 더할 때: `tools/cars/`, `CAR_MODELS`·`VEHICLE_STATS`·이름·카드(`index.html`), `car-liveries.js`, `livery.js`, `driver.js`, `cockpit.js`의 `KIT`, `car-traits.js`, 썸네일, 그리고 racing-api `records.js`의 `TOP_KMH`
 - `js/cockpit.js`, `js/speed-feel.js`: 조종석(핸들·헤일로, 화면 위에 겹쳐 그림)과 고개 쏠림·떨림·공기 줄기. 시점 위치는 `index.html`의 `MOUNTS`. 움직임 줄이기 설정에서는 떨림을 끈다
 - `js/rear-view.js`: 조종석 거울(작은 화면에 몇 프레임마다 한 번 그림)과 `B`를 누르는 동안의 뒤돌아보기
 - `js/weather.js`: 비(흐린 하늘, 빗줄기, 물보라, 카메라 물방울). 젖은 노면은 `track-look.js`의 `WET`. 젖음은 0~1 값이라 서서히 바꿀 수 있다. 타임어택은 늘 맑다
 - `js/cinema.js`, `js/driver.js`: 비 오는 날의 화면 마무리(빛 번짐, 가장자리 흐림, 색 보정)와 드라이버 헬멧. 밤비의 조명탑은 `weather.js`의 `buildLamps`, 노면에 비치는 불빛은 `track-look.js`의 `LIGHTS`
-- `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). `car-look.js`가 옆면과 윗면에 비춰 붙인다. 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
+- `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
 - `js/forest.js`, `js/crowd.js`: 서킷 모델의 판자 나무를 부피 있는 나무로 바꾸고, 관중석과 방호벽 뒤에 관중을, 가드레일 뒤에 가상 광고판을 놓는다. 물리에는 영향이 없다
 - `js/car-traits.js`: 차마다 다른 레이스 전용 능력과 느린 차의 성능 보정. 타임어택은 원래 성능(`VEHICLE_STATS`) 그대로이고, 리더보드에는 타임어택 랩만 올릴 수 있다
 - `js/car-contact.js`: 차 크기와 차끼리 겹침 판정. 밀어내기는 `ai-racers.js`의 `contact()`(플레이어)와 `separate()`(AI끼리)
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오.
-- `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 서킷만 가벼운 `scene-m.glb`를 불러오고, 차는 PC와 같은 모델을 쓴다
-- `js/car-look.js`: 차 도색 광택, 바퀴 회전과 조향, 브레이크 디스크, 접지 그림자. 새 차를 넣으면 `WHEELS`에 바퀴 위치를 추가한다
+- `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 서킷만 가벼운 `scene-m.glb`를 불러오고, 차는 면을 줄인 `opt/m/`을 쓴다
+- `js/car-look.js`: 차 밑의 접지 그림자
 - `js/track-look.js`: 서킷의 노면·잔디 질감, 타이어 자국, 재질 반사
 - `js/sky.js`: 실제 하늘 사진(Poly Haven, CC0)과 햇빛 방향, 차체에 비칠 환경맵
 - `js/shadow-casters.js`: 서킷 그림자를 구역마다 합쳐 그리기 호출을 줄인다

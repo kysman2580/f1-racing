@@ -17,7 +17,7 @@ const SHOVE = 0.12;    // 옆에서 밀 때 상대가 한 스텝에 밀려나는
 const CLIP = 0.45;     // 차 폭의 이만큼 넘게 비켜나 있으면 추돌이 아니라 스친 것으로 본다
 const SIDE_GRIP = 34;  // 옆으로 움직이는 속도를 바꾸는 한계 (단위/초²)
 const SIDE_ROOM = 0.7; // 나란히 달릴 때 남기는 틈
-const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'kysman'];
+export const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'turbo'];
 /** pace: 기본 실력, attack·defend: 코너마다 시도할 확률, errors: 코너마다 실수할 확률 */
 const DRIVERS = {
     VOLT: { pace: 0.984, attack: 0.5, defend: 0.5, errors: 0.012 },   // 빠르고 고르다

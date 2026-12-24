@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 
 /** 조종석에 앉은 드라이버의 헬멧 [앞으로, 위로, 크기] */
-const SEAT = { default: [0.1, 0.9, 0.25], kysman: [0.12, 1.02, 0.28], redBlack: [0.14, 0.84, 0.2] };
-const COLOURS = { kysman: ['#0a62c8', '#f4f6f8'], redBlack: ['#d01219', '#f4f6f8'], white: ['#f4f6f8', '#12a79f'], green: ['#f4f6f8', '#4fae0a'] };
+const SEAT = {
+    kysman: [-0.13, 0.8, 0.2], tcrWhite: [0, 0.62, 0.19], redBlack: [0.14, 0.84, 0.2], white: [-0.13, 0.77, 0.2],
+    green: [0, 0.72, 0.19], electric: [-0.46, 0.76, 0.19], turbo: [-0.17, 0.9, 0.2], classic: [-0.89, 0.98, 0.2],
+};
+const COLOURS = {
+    kysman: ['#0a3bb5', '#f4f6f8'], tcrWhite: ['#f4f6f8', '#c60f18'], redBlack: ['#d01219', '#f4f6f8'], white: ['#0c1a3c', '#12a79f'],
+    green: ['#4fae0a', '#0d0f0c'], electric: ['#2a0a78', '#19d3e6'], turbo: ['#e04a05', '#f0e4cc'], classic: ['#0b3a21', '#f2ab04'],
+};
 
-/** 헬멧을 만든다. 일반 차(실내가 안 보이는 차)에는 없다. */
 export function createDriver(id) {
-    const [main, stripe] = COLOURS[id] || [];
-    if (!main) return null;
+    const [main, stripe] = COLOURS[id];
     // 구의 위경도 좌표에 그대로 그리면 줄무늬가 정수리에서 모이므로, 점마다 실제 방향을 구해 칠한다.
     const w = 768, h = 384, data = new Uint8Array(w * h * 4);
     const [a, b] = [main, stripe].map(c => new THREE.Color(c).toArray().map(v => v * 255));
@@ -26,7 +30,7 @@ export function createDriver(id) {
     map.magFilter = map.minFilter = THREE.LinearFilter;
     map.needsUpdate = true;
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.MeshStandardMaterial({ map, roughness: 0.22, metalness: 0.1 }));
-    const [forward, height, size] = SEAT[id] || SEAT.default;
+    const [forward, height, size] = SEAT[id];
     helmet.scale.set(size * 0.92, size * 1.04, size * 1.1);
     helmet.position.set(0, height, forward);
     return helmet;

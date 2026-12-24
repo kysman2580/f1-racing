@@ -15,6 +15,9 @@ export const TRAITS = {
     redBlack: { ...NONE, name: 'Top speed', text: 'The fastest car on the straights' },
     white: { ...NONE, name: 'Downforce', text: 'Carries the most speed through corners' },
     green: { ...NONE, name: 'Launch', text: 'The quickest off the line and out of corners' },
+    electric: { ...NONE, name: 'Regeneration', text: 'ERS recharges three times as fast', refill: 3 },
+    turbo: { ...NONE, name: 'Slingshot', text: 'Slipstream pulls twice as hard', tow: 2 },
+    classic: { ...NONE, name: 'Old school', text: 'Gains more from slipstream and keeps its speed in contact', tow: 1.6, hold: 0.4 },
 };
 export const traitOf = id => TRAITS[id] || NONE;
 
@@ -22,5 +25,6 @@ export const traitOf = id => TRAITS[id] || NONE;
 const RACE_STATS = {
     kysman: { cornering: 54, topSpeedKmh: 316, accelMultiplier: 1.06 },
     tcrWhite: { cornering: 60, topSpeedKmh: 312, accelMultiplier: 1.0 },
+    classic: { cornering: 58, topSpeedKmh: 314, accelMultiplier: 1.03 },
 };
 export const raceStats = (id, stats) => RACE_STATS[id] || stats;

@@ -125,12 +125,17 @@ function faceTexture() {
 
 /** 차마다 다른 [차체, 소매 바탕·팀 색·장식, 장갑 바탕·팀 색·장식] */
 const KIT = {
-    kysman: [0x0a62c8, ['#0c2450', '#e6e9ee', '#0a62c8'], ['#101216', '#0a62c8', '#e6e9ee']],
+    kysman: [0x0a3bb5, ['#0c2450', '#e6e9ee', '#0a62c8'], ['#101216', '#0a62c8', '#e6e9ee']],
+    electric: [0x2a0a78, ['#1c0d45', '#19c7dd', '#c40f68'], ['#120b24', '#19c7dd', '#e6e9ee']],
+    turbo: [0xead8b4, ['#e8dcc2', '#c84408', '#7d1a0a'], ['#2a1a12', '#c84408', '#e8dcc2']],
+    classic: [0xf2ab04, ['#d9d3c4', '#0b3a21', '#c98f06'], ['#4a3420', '#6a4b2e', '#c9b48a']],
     redBlack: [0xb3060c, ['#17181c', '#a80a10', '#e6e6e6'], ['#0f1013', '#a80a10', '#dcdcdc']],
     green: [0x5cc40a, ['#1b1f22', '#4fa80c', '#e6e9ee'], ['#0f1113', '#4fa80c', '#e6e9ee']],
     white: [0xdfe3e8, ['#83898f', '#0f6f68', '#14171c'], ['#14171a', '#12857d', '#e6e9ee']],
     tcrWhite: [0xdfe3e8, ['#23262c', '#c9cdd3', '#c8201c'], ['#101215', '#8d939b', '#c8201c']],
 };
+
+const HALO = ['tcrWhite', 'redBlack', 'green', 'electric'];
 
 /**
  * 조종석: 핸들, 두 손과 팔, 헤일로, 안쪽 벽. 세상과 따로 그려 위에 겹치므로 카메라의 near 값이나 차 모델에 영향을 받지 않는다.
@@ -171,11 +176,11 @@ export class Cockpit {
 
         this.body = new THREE.Group();   // 차체에 붙은 것
         this.rig.add(this.body);
-        this.formula = this.buildFormula();
-        this.coupe = this.buildCoupe();
-        mergeParts(this.formula);
-        mergeParts(this.coupe);
-        this.body.add(this.formula, this.coupe);
+        this.halo = this.buildHalo();
+        const tub = this.buildTub();
+        mergeParts(this.halo);
+        mergeParts(tub);
+        this.body.add(this.halo, tub);
         this.buildWheel();
         this.arms = new DriverArms(this.rig, this.wheel, grain);
         this.lit.push(this.arms.glove, this.arms.suit);
@@ -219,9 +224,10 @@ export class Cockpit {
         return g;
     }
 
-    buildFormula() {
+    /** 헤일로. 옛날 차에는 없다 */
+    buildHalo() {
         const g = new THREE.Group();
-        // 헤일로: 눈높이보다 조금 위를 도는 날개 모양 고리. 가운데 기둥은 실제로는 두 눈 사이로 비쳐 보이므로 그리지 않는다.
+        // 눈높이보다 조금 위를 도는 날개 모양 고리. 가운데 기둥은 실제로는 두 눈 사이로 비쳐 보이므로 그리지 않는다.
         const halo = [[-0.37, 0.06, 0.32], [-0.365, 0.165, -0.08], [-0.285, 0.212, -0.42], [0, 0.226, -0.6], [0.285, 0.212, -0.42], [0.365, 0.165, -0.08], [0.37, 0.06, 0.32]];
         g.add(sweep(halo, () => oval(0.03, 0.0215, 24), this.satin, { steps: 90 }));
         for (const t of [0.36, 0.64]) { // 이음매
@@ -229,6 +235,11 @@ export class Cockpit {
             const a = p.getPointAt(t - 0.004), b = p.getPointAt(t + 0.004);
             g.add(sweep([a.toArray(), b.toArray()], () => oval(0.0312, 0.0226, 24), this.carbon, { steps: 1 }));
         }
+        return g;
+    }
+
+    buildTub() {
+        const g = new THREE.Group();
         // 콕핏 테두리: 바깥은 차체 색, 윗면은 카본, 안쪽은 푹신한 패드와 어두운 벽
         const rim = [[-0.4, -0.185, 0.3], [-0.41, -0.215, -0.1], [-0.385, -0.245, -0.42], [-0.29, -0.268, -0.7], [0, -0.285, -0.87], [0.29, -0.268, -0.7], [0.385, -0.245, -0.42], [0.41, -0.215, -0.1], [0.4, -0.185, 0.3]];
         const steps = 80;
@@ -248,20 +259,6 @@ export class Cockpit {
             // 거울을 받치는 납작한 날개 둘
             for (const [x, z] of [[0.53, -0.735], [0.6, -0.745]]) g.add(sweep([[side * (x - 0.05), -0.32, z + 0.03], [side * (x - 0.01), -0.25, z + 0.01], [side * x, -0.188, z]].map(([a, b, c]) => [a, b, c]), () => oval(0.013, 0.004, 10), this.carbon, { steps: 8 }));
         }
-        return g;
-    }
-
-    buildCoupe() {
-        const g = new THREE.Group();
-        for (const side of [-1, 1]) g.add(this.tube([[side * 0.62, 0.36, -0.35], [side * 0.74, 0.05, -0.8], [side * 0.82, -0.2, -1.12]], 0.035, this.pad));
-        this.add(g, new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.4), this.pad), 0, 0.38, -0.42);
-        const dash = [[-1, -0.3, -0.7], [-0.5, -0.27, -0.82], [0, -0.262, -0.86], [0.5, -0.27, -0.82], [1, -0.3, -0.7]];
-        g.add(sweep(dash, () => [[0.4, -0.1], [0.2, 0.0], [0.06, 0.018], [0, 0.012], [-0.03, -0.01], [-0.036, -0.05], [-0.02, -0.12], [0.02, -0.5]], this.pad, { steps: 40 }));
-        const mirror = this.mirror(0.39, 0.078, this.satin, 1, 0);
-        mirror.position.set(0, 0.235, -0.66);
-        g.add(mirror);
-        const column = this.add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.3, 20), this.satin), 0, -0.262, -0.69);
-        column.rotation.x = Math.PI / 2 - 0.36;
         return g;
     }
 
@@ -326,11 +323,10 @@ export class Cockpit {
     }
 
     setVehicle(id) {
-        const [paint, sleeve, glove] = KIT[id] || KIT.white, coupe = id === 'tcrWhite';
+        const [paint, sleeve, glove] = KIT[id] || KIT.white;
         this.paint.color.set(paint).convertSRGBToLinear();
         this.arms.dress(sleeve, glove);
-        this.formula.visible = !coupe;
-        this.coupe.visible = coupe;
+        this.halo.visible = HALO.includes(id);
     }
 
     /** 바깥과 같은 빛을 받게 한다. car: 차의 자세와 위치, env: 하늘 환경맵 */
