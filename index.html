@@ -1366,8 +1366,10 @@
             small.scale.setScalar(50);
             skyScene.add(small);
             const pmrem = new THREE.PMREMGenerator(renderer);
-            carEnvMap = skyEnvMap = pmrem.fromScene(skyScene, 0, 0.1, 1000).texture;
+            skyEnvMap = pmrem.fromScene(skyScene, 0, 0.1, 1000).texture;
             pmrem.dispose();
+            if (weather.wet > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
+            carEnvMap = skyEnvMap;
             carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
             if (trackLook) trackLook.setEnvironment(carEnvMap);
             // console.log('[Sky] skybox.glb 적용됨 (side:', SKYBOX_SIDE === THREE.DoubleSide ? 'DoubleSide' : SKYBOX_SIDE === THREE.BackSide ? 'BackSide' : 'FrontSide', ')');
@@ -2748,7 +2750,7 @@
             contactShift.x = contactShift.z = 0;
             feel.reset();
             playerPhysics.steerInput = steerSpeed = 0;
-            setWeather(raceOptions.mode === 'race' && raceOptions.weather !== 'clear' ? 1 : 0, raceOptions.mode === 'race' && raceOptions.weather === 'night' ? 1 : 0);
+            setWeather(...chosenWeather());
             cockpit.setVehicle({ kysman: 0x0a62c8, redBlack: 0xb3060c, green: 0x5cc40a }[selectedVehicleId] ?? 0xdfe3e8, selectedVehicleId === 'tcrWhite');
             passing.clear();
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid, longRace() ? pitLane : null) : null;
@@ -2779,7 +2781,6 @@
             setPaused(true);
             paused = false;
             document.body.classList.remove('racing');
-            setWeather(0);
             keepAwake(false);
             for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
             document.getElementById('raceEndBtnWrap').classList.remove('visible');
@@ -3639,12 +3640,20 @@
         camera.layers.enable(1);
         const rainLights = [];      // 상대 차 뒤의 깜빡이는 빨간 등
         const _travel = new THREE.Vector3();
-        /** 타임어택은 기록을 비교할 수 있게 늘 맑다. */
+        /** 고른 날씨 [비, 밤]. 타임어택은 기록을 비교할 수 있게 늘 맑다. */
+        const chosenWeather = () => raceOptions.mode !== 'race' || raceOptions.weather === 'clear' ? [0, 0] : [1, raceOptions.weather === 'night' ? 1 : 0];
+        /** 차고에서는 고른 날씨가 잠깐 사이에 바뀌어 보인다. 첫 화면은 늘 맑다. */
+        function showMenuWeather(dt, start) {
+            const [wet, night] = start ? [0, 0] : chosenWeather(), toward = (now, to) => now + Math.max(-dt * 2.2, Math.min(dt * 2.2, to - now));
+            setWeather(toward(weather.wet, wet), toward(weather.night, night));
+            weather.render(dt, camera, _travel.set(0, 0, 0), [], renderer.domElement.height);
+            weather.lightUp(playerLoc.s, player.position, []);
+        }
         function setWeather(wet, night = 0) {
             if (weather.wet === wet && weather.night === night) return;
             weather.set(wet, night);
-            const envMap = wet > 0.5 ? weather.environment(night) : skyEnvMap;
-            if (envMap) {
+            const envMap = wet > 0.5 ? weather.environment(night > 0.5 ? 1 : 0) : skyEnvMap;
+            if (envMap && envMap !== carEnvMap) {
                 carEnvMap = envMap;
                 carMaterials.forEach(m => { m.envMap = envMap; m.needsUpdate = true; });
                 if (trackLook) trackLook.setEnvironment(envMap);
@@ -4178,6 +4187,7 @@
                 }
             }
             camera.updateProjectionMatrix();
+            showMenuWeather(dt, start);
         }
         // 그림자는 보고 있는 차 주변만 선명하게 만든다.
         function followShadow(at) {
