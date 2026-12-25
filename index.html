@@ -1259,6 +1259,18 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/yuka@0.7.8/build/yuka.min.js"></script>
     
+    <script>
+    // 배포가 퍼지는 몇 초 사이에는 코드 일부를 못 받을 수 있다. 게임이 시작되지 않았으면 조금 뒤 다시 연다
+    addEventListener('load', () => setTimeout(() => {
+        try {
+            const tries = Number(sessionStorage.getItem('f1_retry')) || 0;
+            if (window.__booted) return sessionStorage.removeItem('f1_retry');
+            if (tries < 4) { sessionStorage.setItem('f1_retry', tries + 1); return location.reload(); }
+            sessionStorage.removeItem('f1_retry');
+        } catch (e) {}
+        document.getElementById('loadingText').textContent = /^ko/.test(navigator.language) ? '게임을 불러오지 못했어요. 새로고침해 주세요.' : 'Load failed. Refresh (F5) to retry.';
+    }, 2000));
+    </script>
     <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1308,6 +1320,7 @@
 
     // 단일 파일 개발. 추후 레이싱카 여러 대 추가해 실제 경주 느낌으로 확장 예정
 
+        window.__booted = true;
         // ========== 게임 상태 ==========
         let gameOver = false;
         let gameStartTime = Date.now();
