@@ -886,7 +886,7 @@
             <button type="button" id="installHint" hidden>Hide the address bar</button>
         </div>
         <aside class="start-board" aria-label="Fastest laps">
-            <h3>Fastest laps</h3>
+            <h3><span>Fastest laps</span> <small id="startBoardCircuit"></small></h3>
             <ol id="startBoardList"></ol>
             <p id="startBoardNote">Loading…</p>
         </aside>
@@ -1227,7 +1227,10 @@
     <div id="recordsModal" class="modal-overlay hidden">
         <div class="modal-box">
             <div class="modal-title">🏁 Records · Leaderboard</div>
-            <div class="records-tabs">
+            <div class="records-tabs" id="recordsCircuits">
+                <button type="button" data-circuit="spa">Spa</button><button type="button" data-circuit="coast">Coast</button>
+            </div>
+            <div class="records-tabs" id="recordsSorts">
                 <button type="button" class="active" data-sort="lap">Lap time</button>
                 <button type="button" data-sort="s1">S1</button>
                 <button type="button" data-sort="s2">S2</button>
@@ -1279,6 +1282,7 @@
 
     import { buildCircuit, chooseCircuit, currentCircuit } from './js/circuits.js';
     import { buildCoast } from './js/coast.js';
+    import { repairSpa } from './js/spa-repairs.js';
     import { buildTrackside } from './js/trackside.js';
     import { warmShaders } from './js/warm-shaders.js';
     import { AI_CARS, AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
@@ -1619,18 +1623,6 @@
         const PLAYER_COLLISION_RADIUS = 2.5;   // 장애물과의 충돌 반경
 
         const trackLine = circuit.line; // 서킷을 바꾸면 내용만 바뀐다. 여러 곳에서 이 하나를 함께 쓴다
-        const FINISH_LINE_NEAR_DIST = 25;       // 이 거리 이내면 피니시 구간으로 보고 충돌 패널티 완화
-        function distToFinishSegment(x, z) {
-            const A = FINISH_LINE_SEGMENT.start, B = FINISH_LINE_SEGMENT.end;
-            const vx = B.x - A.x, vz = B.z - A.z;
-            const wx = x - A.x, wz = z - A.z;
-            const vv = vx * vx + vz * vz;
-            if (vv < 1e-12) return Math.hypot(wx, wz);
-            let t = (wx * vx + wz * vz) / vv;
-            t = Math.max(0, Math.min(1, t));
-            const cx = A.x + t * vx, cz = A.z + t * vz;
-            return Math.hypot(x - cx, z - cz);
-        }
         let trackMeshes = [];
         let trackObstacleMeshes = [];
         let surfaceGrid = null, obstacleGrid = null;
@@ -1644,8 +1636,10 @@
             if (!surfaceGrid) return null;
             _originSurface.set(x, carY === null ? 1e4 : carY + 1.5, z);
             _raySurface.set(_originSurface, _dirDown);
-            const hit = surfaceGrid.cast(_raySurface);
-            return hit || carY === null ? hit : getTrackSurfaceHit(x, z);
+            const hit = surfaceGrid.cast(_raySurface, carY === null ? '' : 'ground');
+            if (hit || carY === null) return hit;
+            _raySurface.ray.origin.y = carY + 6; // 차가 땅에 묻혔을 때. 벽이나 건물, 다리 위로는 올라가지 않는다
+            return surfaceGrid.cast(_raySurface, 'open');
         }
         function getTrackSurfaceY(x, z) {
             const hit = getTrackSurfaceHit(x, z);
@@ -1874,12 +1868,29 @@
                 const hit = cast(currentPos, _moveDir.normalize(), dist + radius);
                 if (hit) return { normal: hit.normal, push: 0 };
             }
-            for (let a = 0; a < 2; a++) {
-                _dirObstacle.set(0, 0, a ? -1 : 1);
+            // 달리는 방향의 양옆. 벽과 나란히 미끄러질 때 벽 속으로 파고들지 않게 한다
+            for (let a = -1; a < 2; a += 2) {
+                if (dist >= 1e-6) _dirObstacle.set(_moveDir.z * a, 0, -_moveDir.x * a);
+                else _dirObstacle.set(0, 0, a);
                 const hit = cast(newPosition, _dirObstacle, radius);
                 if (hit) return { normal: hit.normal, push: radius - hit.distance };
             }
             return null;
+        }
+
+        const _crossFrom = new THREE.Vector3(), _crossTo = new THREE.Vector3();
+        /** from에서 to로 가는 사이에 벽을 가로질렀는지. 가드레일의 빈틈으로 새지 않게 세 높이에서 노면을 따라 본다 */
+        function crossedWall(from, to) {
+            for (const up of [-0.05, 0.3, 0.65]) {
+                _crossFrom.copy(from).y += up;
+                _dirObstacle.copy(_crossTo.copy(to).setY(to.y + up)).sub(_crossFrom);
+                const dist = _dirObstacle.length();
+                if (dist < 1e-4) return false;
+                _rayObstacle.set(_crossFrom, _dirObstacle.multiplyScalar(1 / dist));
+                _rayObstacle.far = dist;
+                if (obstacleGrid.cast(_rayObstacle, 'walls')) return true;
+            }
+            return false;
         }
 
         // 19번 스타트라인: 게임에서 그 위치로 가서 콘솔에 copyStartPosition() 치면 현재 좌표가 복사됨
@@ -1968,7 +1979,7 @@
                     root.position.y += TRACK_POSITION.y;
                     root.position.z += TRACK_POSITION.z;
 
-                    try { settle(() => root); resolve(root); } catch (err) { reject(err); }
+                    try { settle(() => repairSpa(root)); resolve(root); } catch (err) { reject(err); }
                 }, e => reportProgress('track', e), (err) => {
                     // console.warn('[Track] 맵 로드 실패:', err);
                     reject(err);
@@ -2495,12 +2506,12 @@
             shadow.needsUpdate = true; shadow.autoUpdate = tier.shadow;
         });
         let minimap = new Minimap(document.getElementById('minimap'), trackLine);
-        const ghost = new Ghost();
+        const ghost = new Ghost(), ghostPrefix = () => circuit.id === 'spa' ? '' : circuit.id + '_';
         const guide = new RacingLineGuide(scene, trackLine);
         const ers = new ERS();
         let tow = 0; // 슬립스트림 세기 0~1
-        let pitLane = new PitLane(trackLine);
-        const longRace = () => circuit.pits && raceOptions.mode === 'race' && raceOptions.laps === '5';
+        let pitLane = new PitLane(trackLine, circuit.pits);
+        const longRace = () => raceOptions.mode === 'race' && raceOptions.laps === '5';
         let tyres = null;           // Tyres (5랩 레이스가 아니면 null)
         let pitRun = null;          // 피트 레인을 자동으로 달리는 동안의 상태
         let pitChoice = 'medium';
@@ -2575,7 +2586,7 @@
         /** 피트 레인에 들어서면 정비를 마치고 나올 때까지 자동으로 달린다. */
         function enterPits() {
             const at = pitLane.entryAt(player.position.x, player.position.z);
-            if (!at || playerPhysics.speed <= 0 || Math.sin(playerPhysics.rotation) < 0.3) return;
+            if (!at || playerPhysics.speed <= 0 || Math.sin(playerPhysics.rotation) * circuit.pits.dir < 0.3) return;
             pitRun = pitLane.start({ ...at, speed: playerPhysics.speed * 60, box: 2 });
             choosePitTyre(Tyres.suggest(lapsLeft()));
             document.getElementById('pitPanel').hidden = false;
@@ -2780,7 +2791,7 @@
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
             tyreEffects.clear();
-            ghost.load((circuit.id === 'spa' ? '' : circuit.id + '_') + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' : ''), trackLine);
+            ghost.load(ghostPrefix() + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' : ''), trackLine);
             const stats = drivenStats();
             guide.enabled = raceOptions.guide === 'on';
             guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) });
@@ -2985,7 +2996,9 @@
         function finishRace() {
             raceFinished = true;
             const total = Number(raceOptions.laps) * trackLine.length;
-            standings = rankRacers([...racers.cars, { me: true, name: playerNickname || 'YOU', progress: total, finishTime: raceClock }]);
+            const me = { me: true, name: playerNickname || 'YOU', progress: total, finishTime: raceClock };
+            if (control.entry(me).sectors < Number(raceOptions.laps) * 3) control.lap(me, raceClock); // 마지막 랩은 결승선에서 바로 끝나 아직 적히지 않았다
+            standings = rankRacers([...racers.cars, me]);
             playerPosition = standings.findIndex(r => r.me) + 1;
             // 아직 달리는 차는 지금까지의 평균 속도로 도착 시간을 추정한다.
             const timeOf = r => r.finishTime !== null ? r.finishTime : raceClock + (total - r.progress) / Math.max(1, r.progress / raceClock);
@@ -3234,6 +3247,8 @@
         })();
 
         // 닉네임을 처음 등록할 때 받은 토큰. 있어야 같은 닉네임의 기록을 갱신할 수 있다.
+        const recordsUrl = id => RACING_API_BASE + '/api/records' + (id === 'spa' ? '' : '/' + id);
+        const fetchRecords = id => fetch(recordsUrl(id)).then(r => r.json()).then(data => { if (!Array.isArray(data.list)) throw new Error('no list'); return data.list; });
         const ownerKey = () => 'f1_owner_' + playerNickname;
         const ownerToken = () => { try { return localStorage.getItem(ownerKey()); } catch (e) { return null; } };
 
@@ -3258,7 +3273,7 @@
                 document.getElementById('resultModal').classList.add('hidden');
                 endRaceModal.classList.remove('hidden');
                 setPaused(true);
-                var hasRecord = circuit.ranked && raceOptions.mode === 'time' && bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
+                var hasRecord = raceOptions.mode === 'time' && bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
                 var lapMs = hasRecord ? Math.round(bestLapTime * 1000) : 0;
                 var s1Ms = (bestS1 != null && bestS1 > 0) ? Math.round(bestS1 * 1000) : 0;
                 var s2Ms = (bestS2 != null && bestS2 > 0) ? Math.round(bestS2 * 1000) : 0;
@@ -3268,7 +3283,7 @@
                     '<div class="row"><span>S1</span><span>' + msToDisplay(s1Ms) + '</span></div>' +
                     '<div class="row"><span>S2</span><span>' + msToDisplay(s2Ms) + '</span></div>' +
                     '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>' +
-                    (!circuit.ranked ? '<p class="modal-desc">' + t('This circuit has no leaderboard yet.') + '</p>' : raceOptions.mode === 'race' ? '<p class="modal-desc">' + t('Only Time Attack laps count for the leaderboard.') + '</p>' : '');
+                    (raceOptions.mode === 'race' ? '<p class="modal-desc">' + t('Only Time Attack laps count for the leaderboard.') + '</p>' : '');
                 endRaceSubmitBtn.disabled = !hasRecord || !RACING_API_BASE;
             });
 
@@ -3291,7 +3306,7 @@
                 }
                 endRaceSubmitBtn.disabled = true;
                 try {
-                    var r = await fetch(RACING_API_BASE + '/api/records', {
+                    var r = await fetch(recordsUrl(circuit.id), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -3326,7 +3341,9 @@
             var trigger = document.getElementById('recordsTrigger');
             var modal = document.getElementById('recordsModal');
             var listEl = document.getElementById('recordsList');
-            var tabs = document.querySelectorAll('#recordsModal .records-tabs button');
+            var tabs = document.querySelectorAll('#recordsSorts button');
+            var circuitTabs = document.querySelectorAll('#recordsCircuits button');
+            var shown = circuit.id;
             var closeBtn = document.getElementById('recordsModalClose');
             var recordsData = [];
             var currentSort = 'lap';
@@ -3362,23 +3379,26 @@
                 }).join('');
             }
 
-            function openRecords() {
-                if (trigger) trigger.preventDefault?.();
+            function openRecords(id) {
+                shown = id;
+                circuitTabs.forEach(function (b) { b.classList.toggle('active', b.dataset.circuit === id); });
                 if (modal) modal.classList.remove('hidden');
                 if (RACING_API_BASE) {
                     listEl.innerHTML = '<div class="records-empty">' + t('Loading…') + '</div>';
-                    fetch(RACING_API_BASE + '/api/records').then(function (r) { return r.json(); }).then(function (data) {
-                        recordsData = (data && data.list) ? data.list : [];
+                    fetchRecords(id).then(function (list) {
+                        if (shown !== id) return;
+                        recordsData = list;
                         render();
                     }).catch(function () {
-                        listEl.innerHTML = '<div class="records-empty">' + t('Connection failed.') + '</div>';
+                        if (shown === id) listEl.innerHTML = '<div class="records-empty">' + t('Connection failed.') + '</div>';
                     });
                 } else {
                     listEl.innerHTML = '<div class="records-empty">' + t('API is not configured.') + '</div>';
                 }
             }
 
-            if (trigger) trigger.addEventListener('click', function (e) { e.preventDefault(); openRecords(); });
+            if (trigger) trigger.addEventListener('click', function (e) { e.preventDefault(); openRecords(circuit.id); });
+            circuitTabs.forEach(function (b) { b.addEventListener('click', function () { openRecords(b.dataset.circuit); }); });
             if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.add('hidden'); });
             if (closeBtn) closeBtn.addEventListener('click', function () { modal.classList.add('hidden'); });
             if (tabs && tabs.length) {
@@ -3997,14 +4017,23 @@
             if (!hitObstacle) {
                 player.position.copy(_playerNewPos);
             } else {
-                const nearFinish = distToFinishSegment(_playerNewPos.x, _playerNewPos.z) < FINISH_LINE_NEAR_DIST;
-                if (nearFinish) {
-                    player.position.copy(_playerNewPos);
-                } else {
-                    slideAlongWall(hitObstacle);
-                }
+                slideAlongWall(hitObstacle);
             }
+            holdInside();
             settlePlayer(prevX, prevZ, currentSpeed);
+        }
+
+        const _heldAt = new THREE.Vector3(), _heldTry = new THREE.Vector3();
+        /** 어떤 이유로든(빠른 충돌, 옆 차에 밀림) 지난 자리에서 여기까지 오는 길에 벽이 있으면 되돌린다 */
+        function holdInside() {
+            const { x, z } = player.position, moved = Math.hypot(x - _heldAt.x, z - _heldAt.z);
+            if (moved < 1e-4 || moved > 12 || !obstacleGrid) return; // 크게 옮겨 갔으면 코스 복귀나 출발이다
+            const ground = getTrackSurfaceHit(x, z, player.position.y);
+            if (!crossedWall(_heldAt, _heldTry.set(x, ground ? ground.point.y + PLAYER_HEIGHT_ABOVE_TRACK : player.position.y, z))) return;
+            player.position.copy(_heldAt);
+            hitStrength = Math.max(hitStrength, Math.abs(playerPhysics.speed) / 3);
+            playerPhysics.speed *= 0.3;
+            playerPhysics.velocity.multiplyScalar(0.3);
         }
 
         /** 옮긴 자리에서 노면 높이와 기울기를 맞추고 랩 타임을 잰다. */
@@ -4033,6 +4062,7 @@
             _timingPrevPos.x = prevX; _timingPrevPos.z = prevZ;
             _timingCurrPos.x = player.position.x; _timingCurrPos.z = player.position.z;
             updateTiming(sessionTimeSec, _timingPrevPos, _timingCurrPos);
+            _heldAt.copy(player.position);
 
             playerVehicle.position.set(player.position.x, player.position.y, player.position.z);
             playerVehicle.rotation.fromEuler(0, playerPhysics.rotation, 0);
@@ -4228,8 +4258,10 @@
             if (sky) sky.visible = !circuit.clearNight;
             rearView.skipped = null;
             minimap = new Minimap(document.getElementById('minimap'), trackLine);
-            pitLane = new PitLane(trackLine);
+            pitLane = new PitLane(trackLine, circuit.pits);
             document.getElementById('trackName').textContent = circuit.name;
+            boardLoaded = false;
+            renderStartInfo();
             const [wet, night] = chosenWeather();
             setWeather(wet, night);
             if (carEnvMap && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
@@ -4348,10 +4380,11 @@
             let best = null;
             for (const id of Object.keys(VEHICLE_DISPLAY_NAMES)) {
                 try {
-                    const time = JSON.parse(localStorage.getItem('f1_ghost_v1_' + id)).lapTime;
+                    const time = JSON.parse(localStorage.getItem('f1_ghost_v1_' + ghostPrefix() + id)).lapTime;
                     if (time > 0 && (!best || time < best.time)) best = { time, id };
                 } catch (e) {}
             }
+            document.getElementById('startBoardCircuit').textContent = t(circuit.id === 'spa' ? 'Spa' : 'Coast');
             const el = document.getElementById('startBest');
             el.textContent = '';
             if (best) {
@@ -4361,8 +4394,10 @@
             }
             if (boardLoaded) return;
             const note = document.getElementById('startBoardNote');
-            fetch(RACING_API_BASE + '/api/records').then(r => r.json()).then(data => {
-                const rows = (Array.isArray(data.list) ? data.list : []).filter(r => r.best_lap_ms > 0).sort((a, b) => a.best_lap_ms - b.best_lap_ms).slice(0, 5);
+            const { id } = circuit;
+            fetchRecords(id).then(list => {
+                if (id !== circuit.id) return;
+                const rows = list.filter(r => r.best_lap_ms > 0).sort((a, b) => a.best_lap_ms - b.best_lap_ms).slice(0, 5);
                 boardLoaded = true;
                 note.textContent = rows.length ? '' : t('No laps submitted yet. Set the first one.');
                 document.getElementById('startBoardList').replaceChildren(...rows.map((r, i) => {
@@ -4376,7 +4411,7 @@
                     li.append(rank, who, time);
                     return li;
                 }));
-            }).catch(() => { note.textContent = t('The leaderboard is not available right now.'); });
+            }).catch(() => { if (id !== circuit.id) return; document.getElementById('startBoardList').replaceChildren(); note.textContent = t('The leaderboard is not available right now.'); });
         }
 
         function towerRow(place, color, name, value) {
@@ -4521,7 +4556,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

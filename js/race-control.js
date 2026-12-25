@@ -39,17 +39,22 @@ export class RaceControl {
             if (!r.me && (this.bestSectors[sector] === null || sectorTime < this.bestSectors[sector])) this.bestSectors[sector] = sectorTime;
             if (sector === 2) {
                 const lap = time - e.lapStart;
-                e.lapStart = time;
-                if (e.bestLap === null || lap < e.bestLap) e.bestLap = lap;
-                if (!this.fastest || lap < this.fastest.time) {
-                    this.fastest = { key: this.key(r), name: r.name, time: lap };
-                    events.push({ type: 'fastest', racer: r, time: lap });
-                }
+                if (this.lap(r, time)) events.push({ type: 'fastest', racer: r, time: lap });
             }
             const gap = i > 0 ? this.gap(standings[i - 1], r) : null;
             events.push({ type: 'detect', racer: r, granted: gap !== null && gap < DETECT_SECONDS, ahead: standings[i - 1], behindMe: !!standings[i - 1]?.me });
         });
         return events;
+    }
+
+    /** 한 바퀴를 마친 기록을 남긴다. 전체에서 가장 빠르면 true */
+    lap(r, time) {
+        const e = this.entry(r), lap = time - e.lapStart;
+        e.lapStart = time;
+        if (e.bestLap === null || lap < e.bestLap) e.bestLap = lap;
+        if (this.fastest && lap >= this.fastest.time) return false;
+        this.fastest = { key: this.key(r), name: r.name, time: lap };
+        return true;
     }
 
     /** ahead가 같은 지점을 몇 초 먼저 지났는지. 아직 잴 수 없으면 null */

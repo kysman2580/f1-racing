@@ -3,7 +3,6 @@
 //   dive:   앞차 안쪽으로 늦게 브레이크를 밟고 들어간다
 //   mistake: 브레이크가 너무 늦어 바깥으로 밀려난다. 뒤에서 압박하면 더 자주 나온다
 import { HALF_LENGTH, halfWidthOf, overlap } from './car-contact.js';
-import { PIT_ENTRY_S } from './pit-lane.js';
 import { Tyres } from './tyres.js';
 
 const LEVELS = {
@@ -88,7 +87,7 @@ export class AIRacers {
             if (raceTime < car.reaction) continue;
             if (car.pit) { this.drivePits(car, dt); continue; }
             const s = this.line.wrap(car.progress);
-            if (car.tyres && s >= PIT_ENTRY_S && s < PIT_ENTRY_S + 20 && this.wantsPit(car, finishDistance)) { this.enterPits(car); continue; }
+            if (car.tyres && s >= this.pitLane.entry && s < this.pitLane.entry + 20 && this.wantsPit(car, finishDistance)) { this.enterPits(car); continue; }
             const i = this.line.indexAt(s);
             const grip = car.tyres ? car.tyres.grip : 1;
             const [left, right] = this.roomAhead(i);
@@ -222,7 +221,7 @@ export class AIRacers {
     }
 
     enterPits(car) {
-        const d = this.line.wrap(car.progress) - PIT_ENTRY_S;
+        const d = this.line.wrap(car.progress) - this.pitLane.entry;
         car.pit = this.pitLane.start({ d, lateral: car.lateral - 3, speed: car.speed, box: car.box });
         car.pit.progress = car.progress - d;
         car.corner = car.plan = null;

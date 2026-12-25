@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF } from './coast-path.js';
+import { HALF, PIT_GAP, PIT_WALL, PIT_Z, pitEdge } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
 import { Pile, canvasMap, paint, randomFrom } from './pile.js';
 import { ASH, BUSH, OLIVE, drawPalm, growPalm, plantGrove } from './grove.js';
@@ -18,7 +18,7 @@ function wallDistance(centre) {
         return wide.map((w, i) => {
             const { x, z } = centre[i];
             if (z > -6 && k === 0) return mix(GAP + w, 19, ease(-1950, -1650, x) * ease(2950, 2650, x));    // 바닷가 직선: 가까운 콘크리트 벽
-            if (z > -6 && k === 1) return mix(GAP + w, 18, ease(-700, -500, x) * ease(1450, 1250, x));      // 피트 벽
+            if (z > -6 && k === 1 && x <= PIT_WALL[0] && x >= PIT_WALL[1]) return 18;                        // 피트 벽
             return GAP + w;
         });
     });
@@ -61,9 +61,12 @@ function garages(anisotropy) {
     }, anisotropy);
 }
 
-export function buildCoast({ centre }, line, { anisotropy, lite }) {
+export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     const root = new THREE.Group(), n = centre.length, [left, right] = wallDistance(centre), random = randomFrom(77), add = (...m) => m.flat().forEach(x => root.add(x));
     const at = (s, lat = 0) => { const f = mod(s / 8, n), i = Math.floor(f), c = centre[i], b = centre[(i + 1) % n], t = f - i, x = mix(c.x, b.x, t), z = mix(c.z, b.z, t); return { x: x - c.fz * lat, y: mix(c.y, b.y, t), z: z + c.fx * lat, fx: c.fx, fz: c.fz, turn: Math.atan2(c.fx, c.fz) }; };
+
+    // 오른쪽 방호벽은 피트 구간에서 바깥벽이 되고, 그 안쪽에 피트 벽이 따로 선다
+    const within = (i, [a, b]) => centre[i].z > -6 && centre[i].x <= a && centre[i].x >= b, inPits = (i, side = 1) => side > 0 && within(i, PIT_GAP), pitWall = i => within(i, PIT_WALL) && within((i + 1) % n, PIT_WALL), edge = i => pitEdge(centre[i].x);
 
     // ───── 노면 ─────
     const asphalt = canvasMap(512, 512, (g, w, h) => {
@@ -84,13 +87,18 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         // 풀밭과 모래밭(넓은 탈출 구역)
         const sandy = i => wall[i] > GAP + 9, turf = paint('coastgrass', { color: 0x1d2a12 }), sand = paint('coastgrasssand', { color: 0x5c5038 }), paved = i => wall[i] < GAP - 4;
         const verge = (from, to) => i => strip([0, 0.33, 0.67, 1].map(t => [side * mix(from(i), to(i), t), -0.04 - 0.1 * t]));
-        const inner = i => HALF + KERB + 0.6, edge = i => sandy(i) ? HALF + 8 : wall[i] + 0.4;
-        add(ribbon(centre, verge(inner, edge), turf, { skip: paved }), ribbon(centre, verge(edge, i => wall[i] + 0.4), sand, { skip: i => !sandy(i) && !sandy((i + 1) % n) }), ribbon(centre, verge(inner, i => wall[i] + 0.4), apron, { skip: i => !paved(i) }));
-        add(ribbon(centre, i => strip([[side * wall[i], -0.14], [side * (wall[i] + 14), -0.5]]), turf, { skip: paved }));
+        const inner = i => HALF + KERB + 0.6, rim = i => sandy(i) ? HALF + 8 : wall[i] + 0.4, pit = i => inPits(i, side);
+        add(ribbon(centre, verge(inner, rim), turf, { skip: i => paved(i) || pit(i) }), ribbon(centre, verge(rim, i => wall[i] + 0.4), sand, { skip: i => !sandy(i) && !sandy((i + 1) % n) }), ribbon(centre, verge(inner, i => wall[i] + 0.4), apron, { skip: i => !paved(i) || pit(i) }));
+        add(ribbon(centre, i => strip([[side * wall[i], -0.14], [side * (wall[i] + 14), -0.5]]), turf, { skip: i => paved(i) || pit(i) }));
         // 방호벽: 두 줄로 튀어나온 가드레일, 직선에서는 콘크리트
         const rail = paint('coastgrdrl', { color: 0x9ba1a6, side: THREE.DoubleSide }), block = paint('coastsegwall', { color: 0xa9aaa6, side: THREE.DoubleSide });
-        add(ribbon(centre, i => strip([[side * wall[i], 1.35], [side * (wall[i] - 0.16), 1.2], [side * wall[i], 1.03], [side * wall[i], 0.92], [side * (wall[i] - 0.16), 0.75], [side * wall[i], 0.56], [side * wall[i], 0.42], [side * (wall[i] - 0.16), 0.26], [side * wall[i], -0.3]]), rail, { skip: paved }));
-        add(ribbon(centre, i => strip([[side * (wall[i] - 0.25), -0.2], [side * (wall[i] - 0.12), 1.25], [side * (wall[i] + 0.3), 1.25], [side * (wall[i] + 0.3), -0.5]]), block, { skip: i => !paved(i), v: 1 / 12 }));
+        add(ribbon(centre, i => strip([[side * wall[i], 1.35], [side * (wall[i] - 0.16), 1.2], [side * wall[i], 1.03], [side * wall[i], 0.92], [side * (wall[i] - 0.16), 0.75], [side * wall[i], 0.56], [side * wall[i], 0.42], [side * (wall[i] - 0.16), 0.26], [side * wall[i], -0.3]]), rail, { skip: i => paved(i) || pit(i) }));
+        add(ribbon(centre, i => strip([[side * (wall[i] - 0.25), -0.2], [side * (wall[i] - 0.12), 1.25], [side * (wall[i] + 0.3), 1.25], [side * (wall[i] + 0.3), -0.5]]), block, { skip: i => pit(i) ? !pitWall(i) : !paved(i), v: 1 / 12 }));
+        if (side < 0) continue;
+        // 피트: 갈라지는 길부터 차고 앞까지 이어진 바닥과 바깥벽(차고 앞은 건물이 벽이다)
+        const garage = i => centre[i].x < 1000 && centre[i].x > -240;
+        add(ribbon(centre, i => [[HALF + KERB + 0.6, -0.03], [(HALF + KERB + 1 + edge(i)) / 2, -0.03], [edge(i) + 1, -0.03]], paint('coastroadpit', { color: 0x54565a }), { skip: i => !pit(i) }));
+        add(ribbon(centre, i => [[edge(i) - 0.25, -0.2], [edge(i) - 0.12, 1.25], [edge(i) + 0.3, 1.25], [edge(i) + 0.3, -0.5]], block, { skip: i => !pit(i) || garage(i), v: 1 / 12 }), ribbon(centre, i => [[edge(i), -0.14], [edge(i) + 14, -0.7]], turf, { skip: i => !pit(i) || garage(i) }));
     }
 
     // 타이어 벽: 넓은 탈출 구역 끝에 쌓고 고무 띠로 묶는다
@@ -109,7 +117,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
     const wire = canvasMap(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(150,156,162,0.95)'; g.lineWidth = 3; for (let k = -4; k < 8; k++) for (const d of [-1, 1]) { g.beginPath(); g.moveTo(k * 32, d > 0 ? 0 : h); g.lineTo(k * 32 + 128, d > 0 ? h : 0); g.stroke(); } g.fillStyle = 'rgba(120,126,132,1)'; g.fillRect(0, 0, w, 4); }, anisotropy);
     const mesh = paint('coastfence', { map: wire, transparent: true, depthWrite: false, side: THREE.DoubleSide, metalness: 0.2, roughness: 0.6 }), posts = new Pile(), FENCE = [[0.35, 1.2, 0], [0.35, 5.2, 4], [-0.6, 6.6, 5.7]];
     for (const [side, wall] of [[-1, left], [1, right]]) {
-        const open = i => { const k = Math.floor(i / 6) * 6; return !(wall[k] < GAP - 2 || wall[k] > GAP + 5); };
+        const open = i => { const k = Math.floor(i / 6) * 6; return !(wall[k] < GAP - 2 || wall[k] > GAP + 5) || inPits(i, side); };
         const strips = ribbon(centre, i => FENCE.map(([out, up]) => [side * (wall[i] + out), up]), mesh, { solid: false, v: 1 / 2, skip: open });
         for (const m of strips) { const { uv } = m.geometry.attributes; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), FENCE[k % 3][2] / 2); m.renderOrder = 2; add(m); }
         for (let i = 0; i < n; i += 3) { if (open(i)) continue; const c = centre[i], q = ([out, up]) => { const lat = side * (wall[i] + out + 0.12); return [c.x - c.fz * lat, c.y + up, c.z + c.fx * lat]; }; posts.rod(q([0.35, -1]), q(FENCE[1]), 0.1, 0.62); posts.rod(q(FENCE[1]), q(FENCE[2]), 0.08, 0.62); }
@@ -118,7 +126,22 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
 
     // 벽의 이음매로 빠져나가지 못하게 뒤에 두는, 보이지 않는 벽
     const guard = paint('coastguard', { side: THREE.DoubleSide });
-    for (const [side, wall] of [[-1, left], [1, right]]) for (const extra of [1.1, 2.3]) add(ribbon(centre, i => [[side * (wall[i] + extra), -2], [side * (wall[i] + extra) + 0.01, 3]], guard).map(m => { m.visible = false; return m; }));
+    for (const [side, wall] of [[-1, left], [1, right]]) for (const extra of [1.1, 2.3]) add(ribbon(centre, i => [[side * (wall[i] + extra), -2], [side * (wall[i] + extra) + 0.01, 3]], guard, { skip: i => inPits(i, side) && !pitWall(i) }).map(m => { m.visible = false; return m; }));
+
+    for (const extra of [1.1, 2.3]) add(ribbon(centre, i => [[edge(i) + extra, -2], [edge(i) + extra + 0.01, 3]], guard, { skip: i => !inPits(i) }).map(m => { m.visible = false; return m; }));
+
+    // 피트 벽의 양 끝을 감싼 타이어, 레인의 선과 정비 칸, 제한 속도 표지
+    { const nose = new Pile(); for (const x of [PIT_WALL[0] - 1, PIT_WALL[1] + 1]) for (let k = 0; k < 6; k++) nose.box(x - 3 + k * 1.2, 0.7, -18.2, 1.2, 2, 3, 0, k % 2 ? [0.8, 0.8, 0.8] : [0.72, 0.05, 0.05]); add(nose.mesh(paint('coastsegwallnose', { vertexColors: true }), true));
+        const white = new Pile(), quad = (pile, x0, z0, x1, z1, x2, z2, x3, z3, y = 1.0) => pile.quad(...[[x0, z0], [x1, z1], [x2, z2], [x3, z3]].map(([x, z]) => pile.point(x, y, z))), bar = (x0, x1, z0, z1, pile = white, y) => quad(pile, x0, z1, x1, z1, x0, z0, x1, z0, y), laneZ = x => pits.path[clamp(Math.round((2120 - x) / 10), 0, pits.path.length - 1)][2];
+        for (let x = 1840; x > -1000; x -= 10) for (const e of [-7, 7]) { if (e > 0 && (x > PIT_WALL[0] || x < PIT_WALL[1])) continue; const a = laneZ(x) + e, b = laneZ(x - 10) + e; quad(white, x - 10, b + 0.2, x, a + 0.2, x - 10, b - 0.2, x, a - 0.2); }
+        for (let x = 1690; x < 1835; x += 14) { const far = laneZ(x) + 7.4; if (far < -17.2) quad(white, x + 7, -16.6, x + 10, -16.6, x, far, x + 3, far); } // 갈림길의 빗금
+        for (const x of pits.limit) bar(x - 0.5, x + 0.5, PIT_Z - 7, PIT_Z + 7);
+        for (const x of pits.boxes) { for (const z of [-60.6, -51.6]) bar(x - 10, x + 8, z - 0.18, z + 0.18); bar(x - 10.2, x - 9.4, -60.8, -51.4); }
+        add(white.mesh(paint('coastpitline', { color: 0xd6d7d3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+        const sign = canvasMap(256, 128, (g, w, h) => { [['80', '#d0141c', '#111'], ['80', '#8a8d90', '#7d8083']].forEach(([text, ring, ink], k) => { g.fillStyle = '#f2f3f1'; g.fillRect(k * 128, 0, 128, h); g.strokeStyle = ring; g.lineWidth = 15; g.beginPath(); g.arc(k * 128 + 64, 64, 50, 0, 7); g.stroke(); g.fillStyle = ink; g.font = '900 58px "Titillium Web", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, k * 128 + 64, 68); if (k) { g.strokeStyle = '#55585c'; g.lineWidth = 9; g.beginPath(); g.moveTo(k * 128 + 30, 98); g.lineTo(k * 128 + 98, 30); g.stroke(); } }); }, anisotropy), plates = new Pile(), poles = new Pile();
+        pits.limit.forEach((x, k) => { for (const z of [-24.5, -70]) { poles.box(x - 0.3, 0.8, z, 0.3, 5.6, 0.3, 0, 0.35); plates.quad(...[[-1.7, 3], [1.7, 3], [-1.7, 6.4], [1.7, 6.4]].map(([a, y], q) => plates.point(x + 0.1, y, z - a, (k + q % 2) / 2, q > 1 ? 1 : 0))); } });
+        add(plates.mesh(paint('coastpitsign', { map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.25, side: THREE.DoubleSide })), poles.mesh(paint('coastposts', { vertexColors: true })));
+    }
 
     // 결승선의 바둑판, 출발 자리
     const marks = new Pile(), stripe = (s, lat, long, wide, spot = at) => { const list = [[s - long / 2, lat - wide / 2], [s - long / 2, lat + wide / 2], [s + long / 2, lat - wide / 2], [s + long / 2, lat + wide / 2]].map(q => spot(...q)); marks.quad(...list.map(p => marks.point(p.x, p.y + 0.075, p.z))); }, slot = (s, lat) => line.sample(s, lat, {}); // 출발 자리는 차가 서는 레이싱 라인 기준
@@ -200,7 +223,6 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         // 피트 벽 뒤의 지휘석: 지붕 아래 화면이 늘어선 자리
         for (let k = 0; k < 15; k++) { const cx = x - w / 2 + 48 + k * 83, cz = -21.5; perch.box(cx, 0.8, cz, 11, 1, 3.4, 0, 0.25); perch.box(cx, 4.7, cz, 12, 0.35, 4.4, 0, 0.8); for (const a of [-5.4, 5.4]) perch.box(cx + a, 0.8, cz - 1.4, 0.3, 4, 0.3, 0, 0.4); for (let q = 0; q < 6; q++) glowing.box(cx - 4.4 + q * 1.76, 3, cz + 0.6, 1.5, 0.95, 0.12, 0, [[0.2, 0.5, 0.75], [0.15, 0.6, 0.3], [0.7, 0.7, 0.75]][(q + k) % 3]); pool(cx, 0.8, cz - 3, 7, COOL, 0.35); } for (let k = 0; k < 42; k++) lamp(x - w / 2 + 15 + k * 30, 17.2, z + 4.4, 4.2, COOL); }
     add(pit.mesh(paint('coastbldwhite', { color: 0xdfe2e4, vertexColors: true })), glass.mesh(paint('coastbldgtppit', { color: 0x050607 })), doors.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowinggarage', map: garages(anisotropy), color: 0xb8b8b8 })), perch.mesh(paint('coastperch', { vertexColors: true })), glowing.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowingscreens', vertexColors: true })));
-    const lane = new Pile(), quadAt = (x0, x1, z0, z1, y) => lane.quad(...[[x0, z1], [x1, z1], [x0, z0], [x1, z0]].map(([x, z]) => lane.point(x, y, z))); quadAt(-520, 1280, -76, -18.4, 0.85); add(lane.mesh(paint('coastpit', { color: 0x54565a }), true));
 
     // ───── 관중석 ─────
     const seats = new Pile(), under = new Pile(), roofs = new Pile();
@@ -231,7 +253,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
 
     // ───── 야자수 ─────
     const palm = new Pile(); growPalm(palm, randomFrom(3), lite);
-    const spots = []; for (let x = -1900; x < 2950; x += 25) if (x < -160 || x > 840) spots.push([x + random() * 6, 47 + random() * 5]); for (let x = -1850; x < 2900; x += 38) if (x < -640 || x > 1400) spots.push([x + random() * 12, -44 - random() * 22]);
+    const spots = []; for (let x = -1900; x < 2950; x += 25) if (x < -160 || x > 840) spots.push([x + random() * 6, 47 + random() * 5]); for (let x = -1850; x < 2900; x += 38) if (x < -1120 || x > 1960) spots.push([x + random() * 12, -44 - random() * 22]);
     for (let i = 0; i < 260; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, c = at(s); if (c.z > -160) continue; const wall = (side < 0 ? left : right)[Math.floor(s / 8)], q = at(s, side * (wall + 9 + random() * 40)); if (few.every(f => Math.hypot(f.x - q.x, f.z - q.z) > 38)) spots.push([q.x, q.z]); }
     const palms = palm.mesh(paint('coasttree', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.4, map: canvasMap(lite ? 512 : 1024, lite ? 128 : 256, drawPalm, anisotropy) })), row = new THREE.InstancedMesh(palms.geometry, palms.material, spots.length), place = new THREE.Matrix4(), spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     spots.forEach(([x, z], i) => { const size = 0.85 + random() * 0.45; row.setMatrixAt(i, place.compose(new THREE.Vector3(x, (z > -8 ? 0.2 : height(x, z)) - 0.4, z), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size, size))); });
@@ -279,7 +301,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
     return {
         root, pools, stands: [[seatMesh, lite ? 3500 : 12000]],
         /** 가장 가까운 방호벽 너머 (조명탑 자리). lat은 레이싱 라인이 아니라 중심선 기준 */
-        clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left : right)[i] + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
+        clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left[i] : inPits(i) && !pitWall(i) ? edge(i) : right[i]) + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         /** 나무를 일부만 그린다 */
         thin(share) { grove.mesh.geometry.instanceCount = Math.round(planted.length * share); },
         update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },

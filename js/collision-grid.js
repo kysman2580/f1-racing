@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 
 const CELL = 200;
+/** 넘어갈 수 없는 것: 가드레일, 방호벽, 건물, 철망 */
+const WALL = /grdrl|twall|segw|bld|fnc|guard/i;
+/** 올라설 수 없는 것: 윗면을 땅으로 치면 차가 벽을 타고 넘는다 */
+const RAIL = /grdrl|twall|segw|guard/i;
 const SLACK = 0.05; // 삼각형을 감싼 상자의 여유
 
 /**
@@ -41,6 +45,8 @@ export class CollisionGrid {
                 part.matrixAutoUpdate = false;
                 part.matrixWorld.copy(mesh.matrixWorld);
                 part.userData.source = mesh;
+                part.isWall = WALL.test(mesh.material.name);
+                part.isRail = RAIL.test(mesh.material.name);
                 part.boxes = new Float32Array(boxes);
                 if (!this.cells.has(key)) this.cells.set(key, []);
                 this.cells.get(key).push(part);
@@ -54,8 +60,8 @@ export class CollisionGrid {
         }
     }
 
-    /** 가장 가까운 충돌 하나. hit.object는 원래 맵 메시다. */
-    cast(raycaster) {
+    /** 가장 가까운 충돌 하나. hit.object는 원래 맵 메시다. only: 'walls'면 벽만, 'ground'면 방호벽을, 'open'이면 벽과 건물을 모두 빼고 찾는다 */
+    cast(raycaster, only = '') {
         const { origin, direction } = raycaster.ray;
         const reach = Math.min(raycaster.far, 1e5);
         const ex = origin.x + direction.x * reach, ey = origin.y + direction.y * reach, ez = origin.z + direction.z * reach;
@@ -65,6 +71,7 @@ export class CollisionGrid {
             const parts = this.cells.get(key);
             if (!parts) return;
             for (const part of parts) {
+                if (only === 'walls' ? !part.isWall : only === 'ground' ? part.isRail : only === 'open' && part.isWall) continue;
                 const b = part.boxes;
                 for (let i = 0; i < b.length; i += 6) {
                     // 대부분의 삼각형은 상자만 보고 넘기고, 닿을 수 있는 것만 정확히 계산한다.

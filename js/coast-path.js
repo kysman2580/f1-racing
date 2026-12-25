@@ -64,6 +64,20 @@ function racingOffsets(line, limit) {
     return soften([...off], 3, 2);
 }
 
+/** 피트: 직선 오른쪽에서 갈라져 피트 벽 뒤를 지나 1번 코너 앞에서 합류한다. x는 달리는 방향으로 줄어든다 */
+export const PIT_WALL = [1680, -800], PIT_GAP = [1896, -1064], PIT_Z = -40; // 피트 벽의 양 끝, 방호벽이 바깥으로 벌어지는 구간, 레인 중심
+const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+/** 도로 중심에서 피트 바깥벽까지 */
+export const pitEdge = x => x > 380 ? 76 - 49 * ease((x - 1180) / 770) : 76 - 49 * ease((-400 - x) / 700);
+export function pitRoad(line) {
+    const path = [], sAt = x => line.locate(x, -9).s;
+    for (let x = 2120; x >= -1300; x -= 10) {
+        const { z } = line.sample(sAt(x), 0, {}), away = x > 380 ? ease((2060 - x) / 660) : ease((x + 1250) / 800);
+        path.push([x, 0.97, (z - (x > 380 ? 3 : 4)) * (1 - away) + PIT_Z * away]);
+    }
+    return { path, entry: sAt(2120), exit: sAt(-1300), dir: -1, limit: [760, 20], gate: { x: [1580, 1660], z: [-64, -20] }, boxes: [525, 442, 359, 276, 193, 110], entryPace: 130, exitPace: 110, release: 830 };
+}
+
 export function coastPath() {
     const line = centreLine(), n = line.length, centre = [];
     line.forEach((p, i) => { const a = line[mod(i - 1, n)], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[2] - a[2]); centre.push({ x: p[0], y: p[1], z: p[2], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }); });

@@ -1,34 +1,33 @@
 // 피트 레인: 제한 속도, 정비 칸에 서기, 다시 출발하기. 플레이어와 AI가 같은 규칙으로 움직인다.
-import { PIT_ENTRY_S, PIT_EXIT_S, PIT_PATH } from './pit-path.js';
+// 서킷마다 다른 길과 정비 칸은 circuits.js의 pits에 있다.
 
-export { PIT_ENTRY_S, PIT_EXIT_S };
 export const PIT_LIMIT = 48;        // 단위/초 (80 km/h)
 const STOP_SECONDS = 2.3;
 const BOX_SIDE = 16;                // 중심선에서 정비 칸까지
-const LIMIT_X = [1700, 2400];       // 제한 속도 구간
-const HAIRPIN_X = 2400;             // 여기까지는 본선과 나란하다
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
 export class PitLane {
-    constructor(line) {
+    constructor(line, plan) {
+        const { path } = this.plan = plan;
+        this.entry = plan.entry;
         this.dist = [0];
-        for (let i = 1; i < PIT_PATH.length; i++) this.dist.push(this.dist[i - 1] + Math.hypot(PIT_PATH[i][0] - PIT_PATH[i - 1][0], PIT_PATH[i][2] - PIT_PATH[i - 1][2]));
+        for (let i = 1; i < path.length; i++) this.dist.push(this.dist[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
         this.length = this.dist[this.dist.length - 1];
-        this.span = line.wrap(PIT_EXIT_S - PIT_ENTRY_S); // 같은 구간의 본선 길이
-        this.limitFrom = this.atX(LIMIT_X[0]);
-        this.limitTo = this.atX(LIMIT_X[1]);
-        this.parallel = this.atX(HAIRPIN_X);
-        this.release = this.limitTo + 190;  // 출구 커브를 돌아 나온 곳. 여기서 플레이어에게 조작을 돌려준다
-        this.boxes = Array.from({ length: 6 }, (_, i) => this.atX(2060 + i * 50));
+        this.span = line.wrap(plan.exit - plan.entry); // 같은 구간의 본선 길이
+        this.limitFrom = this.atX(plan.limit[0]);
+        this.limitTo = this.atX(plan.limit[1]);
+        this.parallel = this.limitTo;               // 여기까지는 본선과 나란하다
+        this.release = this.limitTo + plan.release; // 출구를 빠져나온 곳. 여기서 플레이어에게 조작을 돌려준다
+        this.boxes = plan.boxes.map(x => this.atX(x));
     }
 
-    atX(x) { return this.dist[PIT_PATH.findIndex(p => p[0] >= x)]; }
+    atX(x) { const { path, dir } = this.plan; return this.dist[path.findIndex(p => p[0] * dir >= x * dir)]; }
 
     sample(d, lateral = 0, out = {}) {
         d = Math.max(0, Math.min(this.length - 0.01, d));
         let lo = 0, hi = this.dist.length - 2;
         while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (this.dist[mid] <= d) lo = mid; else hi = mid - 1; }
-        const p = PIT_PATH, a = p[lo], b = p[lo + 1], z = p[Math.max(0, lo - 1)], c = p[Math.min(p.length - 1, lo + 2)];
+        const p = this.plan.path, a = p[lo], b = p[lo + 1], z = p[Math.max(0, lo - 1)], c = p[Math.min(p.length - 1, lo + 2)];
         const f = (d - this.dist[lo]) / (this.dist[lo + 1] - this.dist[lo]);
         let dx = (b[0] - z[0]) * (1 - f) + (c[0] - a[0]) * f, dz = (b[2] - z[2]) * (1 - f) + (c[2] - a[2]) * f;
         const len = Math.hypot(dx, dz) || 1;
@@ -44,9 +43,10 @@ export class PitLane {
 
     /** 지금 위치가 피트 레인 입구 구간 안이면 { d, lateral }, 아니면 null */
     entryAt(x, z) {
-        if (x < LIMIT_X[0] || x > LIMIT_X[0] + 80 || z < 1872 || z > 1914) return null;
+        const { gate, dir } = this.plan;
+        if (x < gate.x[0] || x > gate.x[1] || z < gate.z[0] || z > gate.z[1]) return null;
         const d = this.atX(x), p = this.sample(d);
-        return { d, lateral: z - p.z };
+        return { d, lateral: (z - p.z) * dir };
     }
 
     /** 피트 주행 하나. lateral: 들어올 때 중심선에서 벗어나 있던 거리 */
@@ -69,7 +69,7 @@ export class PitLane {
             if (run.timer <= 0 && !traffic.some(o => o !== run && o.stage !== 'stop' && o.lateral < 9 && o.d > run.d - 34 && o.d < run.d + 8)) run.stage = 'out';
             return done;
         }
-        let target = run.d < this.limitFrom ? Math.sqrt(PIT_LIMIT ** 2 + 110 * (this.limitFrom - run.d)) : run.d < this.limitTo ? PIT_LIMIT : run.d < this.release ? 54 : top;
+        let target = run.d < this.limitFrom ? Math.min(this.plan.entryPace, Math.sqrt(PIT_LIMIT ** 2 + 110 * (this.limitFrom - run.d))) : run.d < this.limitTo ? PIT_LIMIT : run.d < this.release ? this.plan.exitPace : top;
         if (run.stage === 'in') target = Math.min(target, Math.sqrt(60 * Math.max(0, run.box - run.d)) + 1);
         for (const o of traffic) {
             const gap = o.d - run.d;
