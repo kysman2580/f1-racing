@@ -940,7 +940,7 @@
                     <p>Only Time Attack laps can be submitted to the leaderboard.</p>
                     <p class="help-sector-caption">Sector layout (S1, S2, S3)</p>
                     <div class="help-sector-map-wrap">
-                        <img src="assets/sector-map.png" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
+                        <img loading="lazy" src="assets/sector-map.png" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
                     </div>
                 </div>
                 <div class="help-section">
@@ -1249,6 +1249,27 @@
     <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"}}
     </script>
+    <!-- 나중에 필요한 파일을 미리 받아 둔다. import map보다 뒤에 있어야 한다 -->
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/GLTFLoader.js">
+    <link rel="modulepreload" href="js/car-liveries.js">
+    <link rel="modulepreload" href="js/car-look.js">
+    <link rel="modulepreload" href="js/coast-path.js">
+    <link rel="modulepreload" href="js/driver-arms.js">
+    <link rel="modulepreload" href="js/forest.js">
+    <link rel="modulepreload" href="js/grove.js">
+    <link rel="modulepreload" href="js/livery.js">
+    <link rel="modulepreload" href="js/pile.js">
+    <link rel="modulepreload" href="js/pit-path.js">
+    <link rel="modulepreload" href="js/track-line.js">
+    <link rel="modulepreload" href="js/track-path.js">
+    <script>
+    // 스파의 지형은 커서 코드가 준비되기 전에 받기 시작한다 (js/circuits.js와 같은 규칙)
+    try {
+        const asked = new URLSearchParams(location.search).get('circuit'), touch = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
+        if ((asked || localStorage.getItem('f1_circuit')) !== 'coast') document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: touch ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb' }));
+    } catch (e) {}
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/yuka@0.7.8/build/yuka.min.js"></script>
     
     <script type="module">
@@ -1260,6 +1281,7 @@
     import { chooseCircuit, currentCircuit } from './js/circuits.js';
     import { buildCoast } from './js/coast.js';
     import { buildTrackside } from './js/trackside.js';
+    import { warmShaders } from './js/warm-shaders.js';
     import { AI_CARS, AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
     import { raceStats, traitOf } from './js/car-traits.js';
@@ -1364,13 +1386,7 @@
         scene.fog = new THREE.Fog(0xa8c4d6, SCENE_FOG_NEAR, SCENE_FOG_FAR);
         scene.background = new THREE.Color(0x87ceeb); // 스카이박스 안 나올 때 기본 하늘색
 
-        createSky(scene, () => renderer, IS_TOUCH, envMap => {
-            skyEnvMap = envMap;
-            if (weather.wet > 0.5 || weather.night > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
-            carEnvMap = skyEnvMap;
-            carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
-            if (trackLook) trackLook.setEnvironment(carEnvMap);
-        });
+        let skyReady; const skyLoaded = Promise.race([new Promise(done => { skyReady = done; }), new Promise(done => setTimeout(done, 8000))]);
 
         // near·far: far가 너무 크면 멀리 지형이 깨져 보이고, 너무 작으면 스카이박스(SKYBOX_SCALE 10000)가 잘려서 하늘이 안 보임
         const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 1, 90000);
@@ -1394,7 +1410,7 @@
         // PBR 환경맵 (차량에만 적용). scene.environment 쓰면 스카이박스/배경까지 바뀌므로 차량 머티리얼에만 envMap 지정
         let carEnvMap = null, skyEnvMap = null;
         const carMaterials = new Set();
-        let trackLook = null;
+        let trackLook = null, shadersReady = false;
         try {
             const size = 4;
             const canvas = document.createElement('canvas');
@@ -1567,6 +1583,15 @@
 
         // ========== Spa-Francorchamps 실사 스케일·GPS 앵커·지면 고정 ==========
         const circuit = currentCircuit();
+        if (circuit.clearNight) skyReady(); // 밤에만 달리는 곳에는 낮 하늘이 필요 없다
+        else createSky(scene, () => renderer, IS_TOUCH, envMap => {
+            skyEnvMap = envMap;
+            skyReady();
+            if (weather.wet > 0.5 || weather.night > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
+            carEnvMap = skyEnvMap;
+            carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
+            if (trackLook) trackLook.setEnvironment(carEnvMap);
+        });
         const TRACK_MAP_PATH = IS_TOUCH ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
         const SPA_CIRCUIT_LENGTH_M = 6940;      // 실주로 길이 6.94 km
         const USE_REAL_WORLD_SCALE = true;       // true면 트랙을 6.94km 기준으로 스케일
@@ -1969,6 +1994,8 @@
             if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
             trackContainer.add(root);
             trackContainer.updateMatrixWorld(true);
+            // 서킷은 움직이지 않으니 매 프레임 위치를 다시 계산하지 않는다 (관람차만 빼고)
+            (function rest(o) { if (o.userData.moving) return; o.matrixAutoUpdate = false; o.children.forEach(rest); })(root);
             window.trackRoot = root;
             buildTrackObstacleBoxes();
             shadowCasters = new ShadowCasters(trackMeshes);
@@ -2176,19 +2203,41 @@
 
         let playerLook = null, driverHelmet = null;
         let carLoadToken = 0;
+        const readyCars = new Map(); // id → 셰이더까지 준비된 차. 한 번 만들면 다시 쓴다
+        function prepareCar(id) {
+            if (!readyCars.has(id)) readyCars.set(id, loadRaceCar(carModelPath(id, IS_TOUCH ? 'm/' : '')).then(async car => {
+                const model = setupCarModel(car, CAR_SIZE, id), helmet = createDriver(id), { look } = model.userData;
+                model.rotation.y = CAR_YAW;
+                if (shadersReady) await warm([model, look.shadow, helmet], true).catch(() => {}); // 첫 차는 서킷과 함께 준비한다
+                return { model, helmet, look };
+            }).catch(err => { readyCars.delete(id); throw err; }));
+            return readyCars.get(id);
+        }
+        let stocking = false;
+        /** 차고에서 바로 바꿔 탈 수 있게 나머지 차를 두 대씩 뒤에서 준비한다 */
+        async function stockGarage() {
+            if (stocking || navigator.connection?.saveData) return;
+            stocking = true;
+            const left = Object.keys(CAR_MODELS);
+            const work = async () => {
+                while (left.length && !gameStarted) { // 달리는 동안에는 쉰다. 차고로 돌아오면 이어서 한다
+                    const id = left.shift();
+                    if (!readyCars.has(id)) { await prepareCar(id).catch(() => {}); await new Promise(done => setTimeout(done, 60)); }
+                }
+            };
+            await Promise.all([work(), work()]);
+            stocking = false;
+        }
         function loadPlayerCar(vehicleId) {
             const id = vehicleId || selectedVehicleId;
             const token = ++carLoadToken;
-            return loadRaceCar(carModelPath(id, IS_TOUCH ? 'm/' : '')).then(car => {
-                // 그 사이 다른 차를 골랐으면 늦게 도착한 모델은 버린다.
+            return prepareCar(id).then(({ model, helmet, look }) => {
+                // 그 사이 다른 차를 골랐으면 바꾸지 않는다.
                 if (token !== carLoadToken) return false;
                 for (const child of [...player.children]) if (child !== brakeLight && child !== flame) player.remove(child);
-                const model = setupCarModel(car, CAR_SIZE, id);
-                model.rotation.y = CAR_YAW;
-                player.add(model, model.userData.look.shadow);
-                driverHelmet = createDriver(id);
-                player.add(driverHelmet);
-                playerLook = model.userData.look;
+                driverHelmet = helmet;
+                player.add(model, look.shadow, helmet);
+                playerLook = look;
                 loadProgress.car = 1;
                 return true;
             });
@@ -2228,11 +2277,11 @@
                     rivalCars.push(group);
                     rivalLooks.push(model.userData.look);
                 }
-                // 차마다 처음 그릴 때 셰이더를 준비하느라 잠깐 멈춘다. 한꺼번에 하면 첫 화면이 늦으므로, 카메라가 보는 차부터 한 대씩 넣는다.
-                for (const i of [1, 0, 2, 3, 4]) {
-                    rivalCars[i].add(models[i], models[i].userData.look.shadow, createDriver(AI_CARS[i]));
-                    await new Promise(done => setTimeout(done, 120));
-                }
+                // 셰이더를 뒤에서 준비한 다음에 넣어야 화면이 멈추지 않는다
+                const parts = [];
+                for (const [i, model] of models.entries()) { parts.push([model, model.userData.look.shadow, createDriver(AI_CARS[i])]); await new Promise(done => setTimeout(done, 30)); }
+                await warm([...parts.flat(), ghostCar], true).catch(() => {});
+                parts.forEach((list, i) => rivalCars[i].add(...list));
             }).catch(err => { rivalsPromise = null; throw err; });
         }
 
@@ -2263,6 +2312,7 @@
             document.getElementById('nicknameScreen').classList.add('hidden');
         }
         function showVehicleSelectScreen() {
+            loadRivals().catch(() => {}).then(stockGarage);
             const el = document.getElementById('vehicleSelectScreen');
             try {
                 const saved = localStorage.getItem(STORAGE_VEHICLE);
@@ -2428,7 +2478,12 @@
         flame.position.set(0, 0.35, -4.4);
         flame.visible = false;
         player.add(flame);
-        const resolution = new AdaptiveResolution(renderer, () => { directionalLight.castShadow = false; });
+        const resolution = new AdaptiveResolution(renderer, () => {
+            // castShadow를 끄면 모든 셰이더를 다시 만드느라 몇 초 멈춘다. 그림자 상자를 비운 채로 갱신만 멈춘다
+            const { shadow } = directionalLight;
+            shadow.camera.near = 0.01; shadow.camera.far = 0.02; shadow.camera.updateProjectionMatrix();
+            shadow.needsUpdate = true; shadow.autoUpdate = false;
+        });
         const minimap = new Minimap(document.getElementById('minimap'), trackLine);
         const ghost = new Ghost();
         const guide = new RacingLineGuide(scene, trackLine);
@@ -3031,19 +3086,27 @@
         } catch (e) {}
         // 트랙 + 기본 차량 미리 로드. 완료 시 로딩 화면 숨기고 닉네임 창 표시
         const trackLoadPromise = loadTrackMap().catch((e) => { /* console.warn('트랙 맵 로드 실패 (맵 없으면 무시):', e); */ return null; });
+        const warm = (objects, hidden = false) => warmShaders(renderer, scene, camera, objects, { target: cinema.target, hidden, progress: v => { loadProgress.shaders = v; } });
         const loadingEl = document.getElementById('loading');
         const loadingTextEl = document.getElementById('loadingText');
         Promise.all([
             loadPlayerCar(selectedVehicleId),
             trackLoadPromise
-        ]).then(function () {
+        ]).then(async function () {
             loadedVehicleId = selectedVehicleId;
+            // 하늘이 준비된 뒤에 셰이더를 만든다. 먼저 만들면 하늘이 비치기 시작할 때 전부 다시 만들게 된다
+            await skyLoaded;
+            setWeather(0, circuit.clearNight);
+            cinema.resize();
+            await Promise.all([warm([scene]), cinema.warm(warmShaders)]).catch(() => {});
+            shadersReady = true;
             if (loadingEl) loadingEl.style.display = 'none';
             showNicknameScreen();
             // 서킷을 바꾸느라 다시 연 것이면 바로 차고로
             try { if (sessionStorage.getItem('f1_to_garage')) { sessionStorage.removeItem('f1_to_garage'); document.getElementById('nicknamePlayBtn').click(); } } catch (e) {}
         }).catch(function (err) {
             // console.error('차량/트랙 초기 로드 실패:', err);
+            shadersReady = true;
             if (loadingEl) loadingEl.style.display = 'none';
             if (loadingTextEl) loadingTextEl.textContent = t('Load failed. Refresh (F5) to retry.');
             showNicknameScreen();
@@ -3350,7 +3413,8 @@
             selectedVehicleId = id;
             if (!isLocked(id)) try { localStorage.setItem(STORAGE_VEHICLE, id); } catch (e) {}
             updateGarage();
-            if (loadedVehicleId !== id) loadPlayerCar(id).then(ok => { if (ok) loadedVehicleId = id; }).catch(() => {});
+            if (loadedVehicleId === id) carLoadToken++; // 다른 차를 부르던 중이었다면 취소한다
+            else loadPlayerCar(id).then(ok => { if (ok) loadedVehicleId = id; }).catch(() => {});
         }
 
         (function initShowroom() {
@@ -4285,7 +4349,7 @@
             requestAnimationFrame(animate);
             const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
             lastFrameTime = now;
-            if (document.hidden) return;
+            if (document.hidden || !shadersReady) return;
             if (!gameOver && gameStarted && !paused) {
                 runSimulation(dt);
                 if (playerLook) {

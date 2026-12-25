@@ -75,6 +75,12 @@ export class Cinema {
         this.renderer.render(this.scene, this.camera);
     }
 
+    /** 쓸 셰이더를 미리 준비한다 */
+    warm(warmShaders) {
+        const cards = list => list.map(material => new THREE.Mesh(this.quad.geometry, material));
+        return Promise.all([warmShaders(this.renderer, this.scene, this.camera, cards([this.bright, this.blur]), { target: this.near[0] }), warmShaders(this.renderer, this.scene, this.camera, cards([this.finish]))]);
+    }
+
     /** speed: 0~1, night: 0~1, keep: 아래쪽에 내 차가 보이는 시점이면 1 */
     end({ speed, night, fair, keep, time }) {
         const { near, wide, bright, blur, finish } = this;
