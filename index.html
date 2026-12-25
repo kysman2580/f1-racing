@@ -125,6 +125,8 @@
         #travel svg { height: min(34vh, 240px); max-width: 70vw; overflow: visible; }
         #travel path { fill: none; stroke: #fff; stroke-width: 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
         #travel b { margin-top: 18px; font: 700 clamp(22px, 5vw, 34px)/1.2 "Titillium Web", sans-serif; }
+        #loading .load-track { flex-shrink: 0; }
+        @media (max-height: 320px) { #travel { margin-bottom: 0; } #travel svg { height: 26vh; } #travel b { margin-top: 10px; font-size: 20px; } }
         #loading.travel #travel { display: flex; }
         #loading.travel .wordmark { display: none; }
         #loading.travel #loadingText { font-size: 16px; }
