@@ -17,8 +17,8 @@ float cloud(vec2 p) { return noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.28 + nois
 
 /** 비: 흐린 하늘, 빗줄기, 물보라, 카메라에 맺힌 물방울. wet(0~1)이 바뀌면 전부 따라 바뀐다. */
 export class Weather {
-    constructor({ scene, sun, ambient, renderer, line, lite }) {
-        Object.assign(this, { scene, sun, ambient, renderer, line });
+    constructor({ scene, sun, ambient, renderer, line, lite, tall = LAMP_HEIGHT }) {
+        Object.assign(this, { scene, sun, ambient, renderer, line, tall });
         this.wet = this.night = 0;
         this.lightDirection = null; // 밤에는 가까운 조명탑 쪽에서 빛이 온다
         this.time = 0;
@@ -41,15 +41,17 @@ export class Weather {
             line.sample(i * this.lampGap, 0, p);
             const lateral = side * ((side > 0 ? p.right : p.left) + 13);
             line.sample(i * this.lampGap, lateral, p);
-            return new THREE.Vector3(p.x, p.y + LAMP_HEIGHT, p.z);
+            return new THREE.Vector3(p.x, p.y + this.tall, p.z);
         });
         this.lampGroup = new THREE.Group();
         this.lampGroup.visible = false;
         this.group.add(this.lampGroup);
-        const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.22, LAMP_HEIGHT, 6), new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.6, metalness: 0.5 }), count);
+        const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.26, this.tall, 6), new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.6, metalness: 0.5 }), count);
         const place = new THREE.Matrix4();
-        this.lamps.forEach((l, i) => pole.setMatrixAt(i, place.makeTranslation(l.x, l.y - LAMP_HEIGHT / 2, l.z)));
+        this.lamps.forEach((l, i) => pole.setMatrixAt(i, place.makeTranslation(l.x, l.y - this.tall / 2, l.z)));
         pole.frustumCulled = false;
+        this.bank = new THREE.InstancedMesh(new THREE.BoxGeometry(3.4, 1.5, 0.5), pole.material, count); // 투광등을 단 틀. 코스를 바라본다
+        this.bank.frustumCulled = false; this.lampGroup.add(this.bank); this.aimLamps();
         const geometry = new THREE.BufferGeometry().setFromPoints(this.lamps);
         const glow = new THREE.Points(geometry, new THREE.ShaderMaterial({
             uniforms: { uScale: { value: 500 } },
@@ -63,15 +65,27 @@ export class Weather {
         }));
         glow.frustumCulled = false;
         glow.renderOrder = 6;
-        this.glow = glow;
+        this.glow = glow; this.pole = pole;
         this.lampGroup.add(pole, glow);
     }
 
     /** 조명탑을 방호벽 너머로 옮긴다. clear(x, z, 쪽) → 놓을 자리 */
     moveLamps(clear) {
-        const [pole, glow] = this.lampGroup.children, place = new THREE.Matrix4();
-        this.lamps.forEach((l, i) => { const [x, y, z] = clear(l.x, l.z, i % 2 ? 1 : -1); l.set(x, y + LAMP_HEIGHT, z); pole.setMatrixAt(i, place.makeTranslation(x, y + LAMP_HEIGHT / 2, z)); glow.geometry.attributes.position.setXYZ(i, x, l.y, z); });
-        pole.instanceMatrix.needsUpdate = glow.geometry.attributes.position.needsUpdate = true;
+        const pole = this.pole, glow = this.glow, place = new THREE.Matrix4();
+        this.lamps.forEach((l, i) => { const [x, y, z] = clear(l.x, l.z, i % 2 ? 1 : -1); l.set(x, y + this.tall, z); pole.setMatrixAt(i, place.makeTranslation(x, y + this.tall / 2, z)); glow.geometry.attributes.position.setXYZ(i, x, l.y, z); });
+        pole.instanceMatrix.needsUpdate = glow.geometry.attributes.position.needsUpdate = true; this.aimLamps();
+    }
+
+    aimLamps() {
+        const place = new THREE.Matrix4(), p = {};
+        this.lamps.forEach((l, i) => { const h = this.line.sample(this.line.locate(l.x, l.z).s, 0, p).heading; this.bank.setMatrixAt(i, place.makeRotationY(h + Math.PI / 2).setPosition(l.x + (l.x - p.x) * 0.02, l.y - 0.75, l.z + (l.z - p.z) * 0.02)); });
+        this.bank.instanceMatrix.needsUpdate = true;
+    }
+
+    /** 조명탑이 노면에 만드는 밝은 자리 [x, 땅 높이, z, 반경, 색]. 코스 쪽으로 기울여 비춘다 */
+    pools() {
+        const p = {};
+        return this.lamps.map(l => { this.line.sample(this.line.locate(l.x, l.z).s, 0, p); return [l.x + (p.x - l.x) * 0.62, p.y, l.z + (p.z - l.z) * 0.62, this.tall * 1.35, [1.8, 1.9, 2.05]]; });
     }
 
     /** s: 내 위치, red: 앞차들의 빨간 등 [{ x, y, z }] */

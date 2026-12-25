@@ -1,49 +1,13 @@
 import * as THREE from 'three';
 import { HALF } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
+import { Pile, canvasMap, paint, randomFrom } from './pile.js';
 
 // 해안 야간 서킷의 모습. 재질 이름은 원본 서킷과 같은 규칙을 쓴다(road, rmbl, grass, grdrl, bld…): track-look.js가 이름을 보고 질감을 입히고, 물리도 이름으로 노면을 가린다.
 
 const KERB = 2.4, GAP = 27, ROWS = 230;           // 연석 폭, 방호벽까지의 기본 거리, 한 덩어리의 줄 수
 const SHORE = 96, SEA = -3.2;                     // 바다가 시작되는 z, 해수면
 const mod = (i, n) => ((i % n) + n) % n, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const randomFrom = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
-function canvasMap(w, h, draw, anisotropy) {
-    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-    draw(canvas.getContext('2d'), w, h);
-    const map = new THREE.CanvasTexture(canvas);
-    map.encoding = THREE.sRGBEncoding; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = anisotropy;
-    return map;
-}
-const paint = (name, options) => Object.assign(new THREE.MeshStandardMaterial({ roughness: 0.9, ...options }), { name });
-
-/** 점과 면을 모아 메시 하나로 만든다 */
-class Pile {
-    constructor() { this.p = []; this.uv = []; this.c = []; this.i = []; }
-    point(x, y, z, u = 0, v = 0, shade = 1) { this.p.push(x, y, z); this.uv.push(u, v); this.c.push(...(Array.isArray(shade) ? shade : [shade, shade, shade])); return this.p.length / 3 - 1; }
-    quad(a, b, c, d) { this.i.push(a, b, c, b, d, c); }
-    /** 상자. 옆면의 uv는 월드 좌표라 이웃한 면과 무늬가 이어진다 */
-    box(x, y, z, w, h, d, turn = 0, shade = 1, unit = 1) {
-        const cos = Math.cos(turn), sin = Math.sin(turn), at = (a, b, e) => [x + a * w / 2 * cos + e * d / 2 * sin, y + b * h, z - a * w / 2 * sin + e * d / 2 * cos];
-        for (const [corners, wide] of [[[[-1, 1], [1, 1]], w], [[[1, 1], [1, -1]], d], [[[1, -1], [-1, -1]], w], [[[-1, -1], [-1, 1]], d]]) {
-            const q = corners.flatMap(([a, e], k) => [0, 1].map(b => this.point(...at(a, b, e), k * wide / unit, b * h / unit, shade)));
-            this.quad(q[0], q[2], q[1], q[3]);
-        }
-        const t = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, e]) => this.point(...at(a, 1, e), 0, 0, shade));
-        this.quad(t[0], t[1], t[2], t[3]);
-        const u = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, e]) => this.point(...at(a, 0, e), 0, 0, shade));
-        this.quad(u[0], u[2], u[1], u[3]);
-    }
-    mesh(material, solid = false) {
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-        if (material.vertexColors) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-        g.setIndex(this.i); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, material); m.userData.decor = !solid; return m;
-    }
-}
-
 /** 방호벽까지의 거리. 코너 바깥은 넓게 비워 미끄러져 나갈 자리를 둔다 */
 function wallDistance(centre) {
     const n = centre.length, raw = [-1, 1].map(side => centre.map(c => 40 * clamp((-side * c.bend - 0.0028) / 0.006)));
@@ -77,6 +41,25 @@ function ribbon(centre, lanes, material, { solid = true, v = 1 / 26, skip = () =
 /** 넓게 퍼진 언덕의 높낮이 */
 const swell = (x, z) => Math.sin(x * 0.0021 + 1.3) * Math.cos(z * 0.0026 - 0.4) * 0.5 + Math.sin(x * 0.0047 - z * 0.0035) * 0.28 + Math.sin(x * 0.011 + z * 0.009 + 2) * 0.12 + 0.5;
 
+/** 띠를 따라 가로로 이어지는 그림 */
+const turnMap = m => { const { uv } = m.geometry.attributes; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k)); return m; };
+
+/** 앞에서 들여다본 차고 다섯 칸: 팀 이름을 단 머리판, 조명, 공구함, 타이어 */
+function garages(anisotropy) {
+    return canvasMap(2560, 128, (g, W, H) => {
+        [['NORTHLINE', '#a8141c'], ['HALCYON', '#143c8c'], ['VERDANT', '#146a3c'], ['SOLARIS', '#c47a10'], ['MONOLITH', '#3a3f48']].forEach(([name, colour], i) => {
+            const x = i * 512, w = 512, r = randomFrom(31 + i * 7), back = g.createLinearGradient(0, 30, 0, H); back.addColorStop(0, '#f4f1e8'); back.addColorStop(0.55, '#bdbab2'); back.addColorStop(0.8, '#8f8d88'); back.addColorStop(1, '#5e5d5b');
+            g.fillStyle = back; g.fillRect(x, 0, w, H);
+            for (const s of [0, 1]) { const f = g.createLinearGradient(x + (s ? w : 0), 0, x + (s ? w - 90 : 90), 0); f.addColorStop(0, 'rgba(20,20,24,0.75)'); f.addColorStop(1, 'rgba(20,20,24,0)'); g.fillStyle = f; g.fillRect(x + s * (w - 90), 0, 90, H); }
+            g.fillStyle = colour; g.fillRect(x + 90, 40, w - 180, 34); g.fillStyle = '#fff'; g.font = 'italic 900 24px "Titillium Web", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, x + w / 2, 58);
+            for (let k = 0; k < 7; k++) { const q = x + 96 + k * 47, h = 16 + r() * 12; g.fillStyle = k % 3 ? '#2a2c31' : colour; g.fillRect(q, 110 - h, 36, h); g.fillStyle = 'rgba(255,255,255,0.25)'; for (let e = 1; e < 3; e++) g.fillRect(q + 3, 110 - h + e * h / 3, 30, 1.5); }
+            for (const q of [30, 62, w - 62, w - 30]) for (let e = 0; e < 3; e++) { g.fillStyle = '#121315'; g.fillRect(x + q - 14, 100 - e * 13, 28, 12); g.fillStyle = ['#c8161d', '#d9b514', '#d8dadc'][e]; g.fillRect(x + q - 14, 105 - e * 13, 28, 1.6); }
+            g.fillStyle = '#fffef6'; for (let k = 0; k < 4; k++) g.fillRect(x + 80 + k * 94, 26, 70, 4);
+            g.fillStyle = '#0e1014'; g.fillRect(x, 0, w, 22); g.fillStyle = colour; g.fillRect(x, 18, w, 4); g.fillStyle = '#eef0f2'; g.font = '700 14px "Titillium Web", sans-serif'; g.fillText(name + ' RACING', x + w / 2, 10);
+        });
+    }, anisotropy);
+}
+
 export function buildCoast({ centre }, line, { anisotropy, lite }) {
     const root = new THREE.Group(), n = centre.length, [left, right] = wallDistance(centre), random = randomFrom(77), add = (...m) => m.flat().forEach(x => root.add(x));
     const at = (s, lat = 0) => { const f = mod(s / 8, n), i = Math.floor(f), c = centre[i], b = centre[(i + 1) % n], t = f - i, x = mix(c.x, b.x, t), z = mix(c.z, b.z, t); return { x: x - c.fz * lat, y: mix(c.y, b.y, t), z: z + c.fx * lat, fx: c.fx, fz: c.fz, turn: Math.atan2(c.fx, c.fz) }; };
@@ -98,7 +81,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         const stripes = canvasMap(64, 128, (g, w, h) => { g.fillStyle = '#d8d9d6'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c4fb0'; g.fillRect(0, 0, w, h / 2); }, anisotropy);
         add(ribbon(centre, i => strip([[side * (HALF - 0.1), 0.01], [side * (HALF + 0.5), 0.09], [side * (HALF + KERB - 0.3), 0.13], [side * (HALF + KERB), 0]]), paint('coastrmbl', { map: stripes }), { v: 1 / 8, skip: i => !kerbed[i] }));
         // 풀밭과 모래밭(넓은 탈출 구역)
-        const sandy = i => wall[i] > GAP + 9, turf = paint('coastgrass', { color: 0x2a3719 }), sand = paint('coastgrasssand', { color: 0x746548 }), paved = i => wall[i] < GAP - 4;
+        const sandy = i => wall[i] > GAP + 9, turf = paint('coastgrass', { color: 0x1d2a12 }), sand = paint('coastgrasssand', { color: 0x5c5038 }), paved = i => wall[i] < GAP - 4;
         const verge = (from, to) => i => strip([0, 0.33, 0.67, 1].map(t => [side * mix(from(i), to(i), t), -0.04 - 0.1 * t]));
         const inner = i => HALF + KERB + 0.6, edge = i => sandy(i) ? HALF + 8 : wall[i] + 0.4;
         add(ribbon(centre, verge(inner, edge), turf, { skip: paved }), ribbon(centre, verge(edge, i => wall[i] + 0.4), sand, { skip: i => !sandy(i) && !sandy((i + 1) % n) }), ribbon(centre, verge(inner, i => wall[i] + 0.4), apron, { skip: i => !paved(i) }));
@@ -108,6 +91,29 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         add(ribbon(centre, i => strip([[side * wall[i], 1.35], [side * (wall[i] - 0.16), 1.2], [side * wall[i], 1.03], [side * wall[i], 0.92], [side * (wall[i] - 0.16), 0.75], [side * wall[i], 0.56], [side * wall[i], 0.42], [side * (wall[i] - 0.16), 0.26], [side * wall[i], -0.3]]), rail, { skip: paved }));
         add(ribbon(centre, i => strip([[side * (wall[i] - 0.25), -0.2], [side * (wall[i] - 0.12), 1.25], [side * (wall[i] + 0.3), 1.25], [side * (wall[i] + 0.3), -0.5]]), block, { skip: i => !paved(i), v: 1 / 12 }));
     }
+
+    // 타이어 벽: 넓은 탈출 구역 끝에 쌓고 고무 띠로 묶는다
+    const tyres = canvasMap(256, 128, (g, w, h) => {
+        g.fillStyle = '#050506'; g.fillRect(0, 0, w, h);
+        for (let r = 0; r < 4; r++) for (let k = -1; k < 5; k++) { const x = (k + 0.5) * 64, y = r * 32, f = g.createLinearGradient(x - 32, 0, x + 32, 0); f.addColorStop(0, '#08080a'); f.addColorStop(0.45, '#2c2d30'); f.addColorStop(1, '#070708'); g.fillStyle = f; g.fillRect(x - 30, y + 3, 60, 26); g.fillStyle = 'rgba(0,0,0,0.5)'; for (let q = 0; q < 9; q++) g.fillRect(x - 28 + q * 7, y + 7, 1.6, 18); }
+        for (let k = 0; k < 2; k++) { g.fillStyle = k ? '#c9cbcc' : '#b3161c'; g.fillRect(k * 128, 34, 128, 40); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(k * 128, 68, 128, 6); }
+    }, anisotropy);
+    const stacked = paint('coastsegwalltyre', { map: tyres, side: THREE.DoubleSide }), stackTop = paint('coasttyretop', { color: 0x17181a });
+    for (const [side, wall] of [[-1, left], [1, right]]) {
+        const strip = list => side < 0 ? list.reverse() : list, bare = i => !(wall[i] > GAP + 12 && wall[(i + 1) % n] > GAP + 12);
+        add(ribbon(centre, i => strip([[side * (wall[i] - 1.9), -0.25], [side * (wall[i] - 1.86), 1.75]]), stacked, { v: 1 / 6, skip: bare }).map(turnMap), ribbon(centre, i => strip([[side * (wall[i] - 1.86), 1.75], [side * (wall[i] + 0.2), 1.75]]), stackTop, { solid: false, skip: bare }));
+    }
+
+    // 철망: 관중과 도로 사이. 기둥은 위에서 코스 쪽으로 꺾인다
+    const wire = canvasMap(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(150,156,162,0.95)'; g.lineWidth = 3; for (let k = -4; k < 8; k++) for (const d of [-1, 1]) { g.beginPath(); g.moveTo(k * 32, d > 0 ? 0 : h); g.lineTo(k * 32 + 128, d > 0 ? h : 0); g.stroke(); } g.fillStyle = 'rgba(120,126,132,1)'; g.fillRect(0, 0, w, 4); }, anisotropy);
+    const mesh = paint('coastfence', { map: wire, transparent: true, depthWrite: false, side: THREE.DoubleSide, metalness: 0.2, roughness: 0.6 }), posts = new Pile(), FENCE = [[0.35, 1.2, 0], [0.35, 5.2, 4], [-0.6, 6.6, 5.7]];
+    for (const [side, wall] of [[-1, left], [1, right]]) {
+        const open = i => { const k = Math.floor(i / 6) * 6; return !(wall[k] < GAP - 2 || wall[k] > GAP + 5); };
+        const strips = ribbon(centre, i => FENCE.map(([out, up]) => [side * (wall[i] + out), up]), mesh, { solid: false, v: 1 / 2, skip: open });
+        for (const m of strips) { const { uv } = m.geometry.attributes; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), FENCE[k % 3][2] / 2); m.renderOrder = 2; add(m); }
+        for (let i = 0; i < n; i += 3) { if (open(i)) continue; const c = centre[i], q = ([out, up]) => { const lat = side * (wall[i] + out + 0.12); return [c.x - c.fz * lat, c.y + up, c.z + c.fx * lat]; }; posts.rod(q([0.35, -1]), q(FENCE[1]), 0.1, 0.62); posts.rod(q(FENCE[1]), q(FENCE[2]), 0.08, 0.62); }
+    }
+    add(posts.mesh(paint('coastposts', { vertexColors: true, metalness: 0.4, roughness: 0.55 })));
 
     // 벽의 이음매로 빠져나가지 못하게 뒤에 두는, 보이지 않는 벽
     const guard = paint('coastguard', { side: THREE.DoubleSide });
@@ -165,13 +171,13 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
     sea.position.set(0, SEA, 4500 + 40); sea.userData.decor = true; sea.name = 'sea'; add(sea);
 
     // ───── 건물 ─────
-    const lamps = [], lamp = (x, y, z, size, colour) => lamps.push([x, y, z, size, colour]), WARM = [1, 0.66, 0.32], COOL = [0.75, 0.87, 1];
+    const lamps = [], pools = [], pool = (x, y, z, radius, colour, k = 1) => pools.push([x, y, z, radius, colour.map(v => v * k)]), lamp = (x, y, z, size, colour) => lamps.push([x, y, z, size, colour]), WARM = [1, 0.66, 0.32], COOL = [0.75, 0.87, 1];
     // 창 하나가 9×4.5칸. 어두운 칸은 유리가 되고 밤에 몇몇 방의 불이 켜진다
     const windows = (frame, open) => canvasMap(128, 64, (g, w, h) => { g.fillStyle = frame; g.fillRect(0, 0, w, h); g.fillStyle = '#050607'; const [a, b, c, d] = open; g.fillRect(a * w, b * h, c * w, d * h); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h * 0.94, w, h * 0.06); }, anisotropy);
     const styles = [windows('#c9c4ba', [0.12, 0.2, 0.76, 0.6]), windows('#9ea6ad', [0.04, 0.14, 0.92, 0.74]), windows('#d8c3a5', [0.24, 0.18, 0.52, 0.62])].map((map, k) => paint('coastbldgtp' + k, { map }));
     for (const m of styles) { m.map.repeat.set(1 / 9, 1 / 4.5); m.map.needsUpdate = true; }
     const blocks = styles.map(() => new Pile());
-    const tower = (x, z, w, h, d, k) => { x = Math.round(x / 9) * 9; z = Math.round(z / 9) * 9; const y = height(x, z) - 3; blocks[k].box(x, y, z, w, h, d); blocks[k].box(x, y + h, z, w * 0.4, 4.5, d * 0.45); lamp(x, y + h + 6, z, 3.2, [1, 0.12, 0.08]); for (let q = 0; q < h * w / 260; q++) { const front = random() < 0.6; lamp(front ? x + (Math.floor(random() * w / 9) + 0.5) * 9 - w / 2 : x + (random() < 0.5 ? -1 : 1) * (w / 2 + 0.6), y + (Math.floor(random() * h / 4.5) + 0.5) * 4.5, front ? z + d / 2 + 0.6 : z + (random() - 0.5) * d, 2.2, random() < 0.8 ? WARM : COOL); } };
+    const tower = (x, z, w, h, d, k) => { x = Math.round(x / 9) * 9; z = Math.round(z / 9) * 9; const y = height(x, z) - 3; blocks[k].box(x, y, z, w, h, d); blocks[k].box(x, y + h, z, w * 0.4, 4.5, d * 0.45); lamp(x, y + h + 6, z, 3.2, [1, 0.12, 0.08]); pool(x, y + 3, z + d / 2, 34, WARM, 0.75); for (let q = 0; q < h * w / 260; q++) { const front = random() < 0.6; lamp(front ? x + (Math.floor(random() * w / 9) + 0.5) * 9 - w / 2 : x + (random() < 0.5 ? -1 : 1) * (w / 2 + 0.6), y + (Math.floor(random() * h / 4.5) + 0.5) * 4.5, front ? z + d / 2 + 0.6 : z + (random() - 0.5) * d, 2.2, random() < 0.8 ? WARM : COOL); } };
     for (let x = -1750; x < 2850; x += 86 + random() * 30) for (let row = 0; row < 3; row++) {
         if (random() < 0.16) continue;
         const z = -190 - row * 105 - random() * 26; if (few.some(c => Math.hypot(c.x - x, c.z - z) < 120)) continue;
@@ -179,12 +185,19 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
     }
     blocks.forEach((b, k) => add(b.mesh(styles[k])));
     // 언덕의 집들
-    const villas = new Pile(); for (let i = 0; i < (lite ? 120 : 260); i++) { const x = -3600 + random() * 7300, z = -3300 + random() * 3000; if (few.some(c => Math.hypot(c.x - x, c.z - z) < 105)) continue; const y = height(x, z), h = 7 + random() * 6; villas.box(x, y - 2, z, 14 + random() * 12, h, 12 + random() * 8, random() * 3, [0.36 + random() * 0.12, 0.32 + random() * 0.1, 0.26 + random() * 0.08]); for (let k = 0; k < 2; k++) lamp(x + random() * 16 - 8, y + 3 + random() * h * 0.5, z + 8, 2.6 + random() * 1.6, WARM); }
+    const villas = new Pile(); for (let i = 0; i < (lite ? 120 : 260); i++) { const x = -3600 + random() * 7300, z = -3300 + random() * 3000; if (few.some(c => Math.hypot(c.x - x, c.z - z) < 105)) continue; const y = height(x, z), h = 7 + random() * 6; villas.box(x, y - 2, z, 14 + random() * 12, h, 12 + random() * 8, random() * 3, [0.36 + random() * 0.12, 0.32 + random() * 0.1, 0.26 + random() * 0.08]); pool(x, y, z + 6, 11, WARM, 0.5); for (let k = 0; k < 2; k++) lamp(x + random() * 16 - 8, y + 3 + random() * h * 0.5, z + 8, 2.6 + random() * 1.6, WARM); }
     add(villas.mesh(paint('coasthouse', { vertexColors: true })));
 
     // 피트 건물: 차고, 유리로 된 2층, 옥상 난간
-    const pit = new Pile(), glass = new Pile(), doors = new Pile(); { const x = 380, w = 1260, z = -78; pit.box(x, 0, z - 14, w, 9, 30, 0, 0.9); glass.box(x, 9, z - 16, w - 20, 9, 26, 0, 1, 9); pit.box(x, 18, z - 13, w + 6, 1.6, 36, 0, 0.8); for (let k = 0; k < 30; k++) doors.box(x - w / 2 + 28 + k * 41.5, 0.4, z + 1.1, 32, 6.6, 0.4, 0, [[0.55, 0.05, 0.06], [0.05, 0.12, 0.4], [0.1, 0.3, 0.14], [0.6, 0.35, 0.05], [0.15, 0.16, 0.18]][k % 5]); for (let k = 0; k < 42; k++) lamp(x - w / 2 + 15 + k * 30, 17.2, z + 4.4, 4.2, COOL); }
-    add(pit.mesh(paint('coastbldwhite', { color: 0xdfe2e4, vertexColors: true })), glass.mesh(paint('coastbldgtppit', { color: 0x050607 })), doors.mesh(paint('coastdoor', { vertexColors: true, roughness: 0.6 })));
+    const perch = new Pile(), glowing = new Pile(), pit = new Pile(), glass = new Pile(), doors = new Pile(); { const x = 380, w = 1260, z = -78; pit.box(x, 0, z - 14, w, 9, 30, 0, 0.9); glass.box(x, 9, z - 16, w - 20, 9, 26, 0, 1, 9); pit.box(x, 18, z - 13, w + 6, 1.6, 36, 0, 0.8); 
+        for (let k = 0; k < 30; k++) { // 불이 켜진 차고 안
+            const cx = x - w / 2 + 28 + k * 41.5, u = k % 5 / 5; doors.quad(...[[-17, 0], [17, 0], [-17, 1], [17, 1]].map(([a, b]) => doors.point(cx + a, 0.85 + b * 8, z + 1.12, u + (a > 0 ? 0.2 : 0), b)));
+            for (const a of [-18.6, 18.6]) pit.box(cx + a, 0, z + 2, 3.2, 9, 2.2, 0, 0.55);
+            pool(cx, 0.8, z + 9, 17, [1, 0.94, 0.84], 0.95);
+        }
+        // 피트 벽 뒤의 지휘석: 지붕 아래 화면이 늘어선 자리
+        for (let k = 0; k < 15; k++) { const cx = x - w / 2 + 48 + k * 83, cz = -21.5; perch.box(cx, 0.8, cz, 11, 1, 3.4, 0, 0.25); perch.box(cx, 4.7, cz, 12, 0.35, 4.4, 0, 0.8); for (const a of [-5.4, 5.4]) perch.box(cx + a, 0.8, cz - 1.4, 0.3, 4, 0.3, 0, 0.4); for (let q = 0; q < 6; q++) glowing.box(cx - 4.4 + q * 1.76, 3, cz + 0.6, 1.5, 0.95, 0.12, 0, [[0.2, 0.5, 0.75], [0.15, 0.6, 0.3], [0.7, 0.7, 0.75]][(q + k) % 3]); pool(cx, 0.8, cz - 3, 7, COOL, 0.35); } for (let k = 0; k < 42; k++) lamp(x - w / 2 + 15 + k * 30, 17.2, z + 4.4, 4.2, COOL); }
+    add(pit.mesh(paint('coastbldwhite', { color: 0xdfe2e4, vertexColors: true })), glass.mesh(paint('coastbldgtppit', { color: 0x050607 })), doors.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowinggarage', map: garages(anisotropy), color: 0xb8b8b8 })), perch.mesh(paint('coastperch', { vertexColors: true })), glowing.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowingscreens', vertexColors: true })));
     const lane = new Pile(), quadAt = (x0, x1, z0, z1, y) => lane.quad(...[[x0, z1], [x1, z1], [x0, z0], [x1, z0]].map(([x, z]) => lane.point(x, y, z))); quadAt(-520, 1280, -76, -18.4, 0.85); add(lane.mesh(paint('coastpit', { color: 0x54565a }), true));
 
     // ───── 관중석 ─────
@@ -198,9 +211,9 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
                 let t = [p(a[k], a[k].up, tone), p(b[k], a[k].up, tone), p(a[k + 1], a[k].up, tone), p(b[k + 1], a[k].up, tone)]; side > 0 ? seats.quad(t[0], t[2], t[1], t[3]) : seats.quad(t[0], t[1], t[2], t[3]);
                 t = [p(a[k], a[k].up - 1.15, tone.map(v => v * 0.45)), p(b[k], a[k].up - 1.15, tone.map(v => v * 0.45)), p(a[k], a[k].up, tone), p(b[k], a[k].up, tone)]; side > 0 ? seats.quad(t[0], t[2], t[1], t[3]) : seats.quad(t[0], t[1], t[2], t[3]);
             }
-            const mid = at(s + 12, side * (far + steps * 2.1 + 0.6)); under.box(mid.x, mid.y - 4, mid.z, 0.8, steps * 1.15 + 6, 24.2, mid.turn, 0.75);
+            if (!roof) { const q = at(s + 12, side * (far + 8)); pool(q.x, q.y + 8, q.z, 20, WARM, 0.45); } const mid = at(s + 12, side * (far + steps * 2.1 + 0.6)); under.box(mid.x, mid.y - 4, mid.z, 0.8, steps * 1.15 + 6, 24.2, mid.turn, 0.75);
             const front = at(s + 12, side * (far - 0.2)); under.box(front.x, front.y - 2, front.z, 0.5, 3.6, 24.2, front.turn, 0.8);
-            if (roof) { const c = at(s + 12, side * (far + steps * 1.0)); roofs.box(c.x, c.y + steps * 1.15 + 9, c.z, steps * 2.3 + 6, 0.8, 24.2, c.turn, 0.95); roofs.box(mid.x, mid.y + steps * 1.15, mid.z, 0.9, 10, 0.9, mid.turn, 0.6); for (const e of [-6, 6]) { const q = at(s + 12 + e, side * (far - 1)); lamp(q.x, q.y + steps * 1.15 + 8.6, q.z, 4.5, COOL); } }
+            if (roof) { const c = at(s + 12, side * (far + steps * 1.0)); roofs.box(c.x, c.y + steps * 1.15 + 9, c.z, steps * 2.3 + 6, 0.8, 24.2, c.turn, 0.95); roofs.box(mid.x, mid.y + steps * 1.15, mid.z, 0.9, 10, 0.9, mid.turn, 0.6); for (const e of [-6, 6]) { const q = at(s + 12 + e, side * (far - 1)); lamp(q.x, q.y + steps * 1.15 + 8.6, q.z, 4.5, COOL); } pool(c.x, c.y + 12, c.z, 24, [0.95, 0.98, 1.05], 0.5); }
         }
     };
     stand(-560, 380, -1, { steps: 16, roof: true, gap: 6 });                 // 결승선 맞은편
@@ -228,7 +241,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         const tree = new Pile(), profile = kind ? [[0.25, 0], [0.22, 3.4], [2.5, 3.9], [3.3, 5.0], [2.4, 6.4], [0, 7.2]] : [[0.3, 0], [1.05, 1.1], [1.25, 3.4], [0.85, 7.0], [0, 10.6]], sides = lite ? 5 : 7;
         profile.forEach(([r, y], k) => { for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2 + k * 0.4, w = r * (0.86 + 0.28 * random()), g = kind && k < 2 ? [0.13, 0.09, 0.06] : [0.035 + 0.02 * k, 0.075 + 0.032 * k, 0.03 + 0.008 * k]; tree.point(Math.cos(a) * w, y, Math.sin(a) * w, 0, 0, g); } });
         for (let k = 0; k < profile.length - 1; k++) for (let j = 0; j < sides; j++) { const a = k * sides + j, b = k * sides + (j + 1) % sides; tree.quad(a, a + sides, b, b + sides); }
-        const places = []; for (let tries = 0; places.length < count && tries < count * 6; tries++) { const s = random() * n * 8, i = Math.floor(s / 8), side = random() < 0.5 ? -1 : 1, away = (side < 0 ? left : right)[i] + 7 + random() ** 2 * 330, q = at(s, side * away); if (q.z > -58 || few.some(f => (f.x - q.x) ** 2 + (f.z - q.z) ** 2 < 36 ** 2)) continue; if (swell(q.x * 3, q.z * 3) < 0.36) continue; places.push([q.x, height(q.x, q.z) - 0.5, q.z]); }
+        const places = []; for (let tries = 0; places.length < count && tries < count * 6; tries++) { const s = random() * n * 8, i = Math.floor(s / 8), side = random() < 0.5 ? -1 : 1, away = (side < 0 ? left : right)[i] + 7 + random() ** 2 * 330, q = at(s, side * away); if (q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300 || few.some(f => (f.x - q.x) ** 2 + (f.z - q.z) ** 2 < 36 ** 2)) continue; if (swell(q.x * 3, q.z * 3) < 0.36) continue; places.push([q.x, height(q.x, q.z) - 0.5, q.z]); }
         const one = tree.mesh(paint('coastshrub', { vertexColors: true })), wood = new THREE.InstancedMesh(one.geometry, one.material, places.length);
         places.forEach((q, i) => { const size = 0.8 + random() * 0.9; wood.setMatrixAt(i, place.compose(new THREE.Vector3(...q), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size * (0.85 + random() * 0.4), size))); });
         wood.frustumCulled = false; wood.userData.decor = true; add(wood);
@@ -237,8 +250,8 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
     // ───── 바닷가 산책로, 요트, 관람차, 등대, 건너편 도시 ─────
     const walk = new Pile(); walk.quad(...[[-2000, 66], [3000, 66], [-2000, 20], [3000, 20]].map(([x, z]) => walk.point(x, 0.75, z))); walk.box(500, -4, 66, 5000, 5.4, 0.8, 0, 0.9); add(walk.mesh(paint('coastbldwalk', { color: 0x9a958a })));
     for (let x = -1950; x < 2950; x += 16) lamp(x, 3.6, 64.5, 2.1, WARM);
-    for (let x = -1950; x < 2950; x += 50) lamp(x, 9, 40, 5, WARM);
-    const boats = new Pile(); for (let i = 0; i < 34; i++) { const x = -1700 + random() * 4400, z = 190 + random() * 520, long = 16 + random() * 26, turn = random() * 6.28; boats.box(x, SEA - 0.4, z, long, 3, long * 0.26, turn, 0.95); boats.box(x, SEA + 2.6, z, long * 0.55, 2.4, long * 0.2, turn, 0.8); boats.box(x, SEA + 5, z, long * 0.3, 1.8, long * 0.16, turn, 0.95); for (let k = 0; k < 4; k++) lamp(x + (k - 1.5) * long * 0.16 * Math.cos(turn), SEA + 4.4, z - (k - 1.5) * long * 0.16 * Math.sin(turn), 2.4, k ? WARM : COOL); lamp(x, SEA + 11, z, 2, COOL); }
+    for (let x = -1950; x < 2950; x += 50) { lamp(x, 9, 40, 5, WARM); pool(x, 0.8, 42, 17, WARM, 1.0); }
+    const boats = new Pile(); for (let i = 0; i < 34; i++) { const x = -1700 + random() * 4400, z = 190 + random() * 520, long = 16 + random() * 26, turn = random() * 6.28; boats.box(x, SEA - 0.4, z, long, 3, long * 0.26, turn, 0.95); boats.box(x, SEA + 2.6, z, long * 0.55, 2.4, long * 0.2, turn, 0.8); boats.box(x, SEA + 5, z, long * 0.3, 1.8, long * 0.16, turn, 0.95); for (let k = 0; k < 4; k++) lamp(x + (k - 1.5) * long * 0.16 * Math.cos(turn), SEA + 4.4, z - (k - 1.5) * long * 0.16 * Math.sin(turn), 2.4, k ? WARM : COOL); lamp(x, SEA + 11, z, 2, COOL); pool(x, SEA, z, long * 0.6, [1, 0.9, 0.75], 0.7); }
     add(boats.mesh(paint('coastboat', { vertexColors: true, roughness: 0.4 })));
     const wheel = new THREE.Group(), R = 62, hub = [-1500, R + 9, 150], frame = new Pile(), spokes = 28, bulbs = [];
     for (let k = 0; k < spokes; k++) { const a = k / spokes * Math.PI * 2, b = (k + 1) / spokes * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); for (const [r0, r1, w] of [[R - 1, R + 1, 0.5], [R - 7, R - 6.2, 0.4]]) frame.quad(...[[ca * r0, sa * r0], [ca * r1, sa * r1], [cb * r0, sb * r0], [cb * r1, sb * r1]].map(([x, y]) => frame.point(x, y, w))); frame.quad(...[[-sa * 0.25, ca * 0.25], [sa * 0.25, -ca * 0.25], [ca * R - sa * 0.25, sa * R + ca * 0.25], [ca * R + sa * 0.25, sa * R - ca * 0.25]].map(([x, y]) => frame.point(x, y, 0))); frame.box(ca * (R + 3.4), sa * (R + 3.4) - 2, 0, 3, 3.6, 3, 0, 0.9); for (let j = 1; j <= 8; j++) bulbs.push([ca * R * j / 8, sa * R * j / 8, 0.8, k, j]); }
@@ -263,7 +276,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
 
     root.updateMatrixWorld(true);
     return {
-        root, stands: [[seatMesh, lite ? 3500 : 12000]],
+        root, pools, stands: [[seatMesh, lite ? 3500 : 12000]],
         /** 가장 가까운 방호벽 너머 (조명탑 자리). lat은 레이싱 라인이 아니라 중심선 기준 */
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left : right)[i] + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         update(time, fog) { const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },

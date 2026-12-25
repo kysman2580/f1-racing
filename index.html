@@ -1259,6 +1259,7 @@
 
     import { chooseCircuit, currentCircuit } from './js/circuits.js';
     import { buildCoast } from './js/coast.js';
+    import { buildTrackside } from './js/trackside.js';
     import { AI_CARS, AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
     import { raceStats, traitOf } from './js/car-traits.js';
@@ -1280,7 +1281,7 @@
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
-    import { enhanceTrack } from './js/track-look.js';
+    import { bakeGlow, enhanceTrack } from './js/track-look.js';
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
@@ -1976,7 +1977,7 @@
             dressCircuit(root);
         }
 
-        let crowd = null, shadowCasters = null;
+        let crowd = null, shadowCasters = null, trackside = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             scene.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
@@ -2002,6 +2003,18 @@
                 };
                 scene.add(crowd = seatCrowd(stands, settle, IS_TOUCH));
             }
+            // 방호벽 바로 뒤의 자리. 스파에서는 코스 바깥으로 나가며 가드레일을 찾는다
+            const behind = (s, side) => {
+                const p = trackLine.sample(s, 0, {}), { heading } = p;
+                if (coast) { const [x, y, z] = coast.clear(p.x, p.z, side); return { x, y, z, heading }; }
+                for (let d = 10; d < 60; d += 0.7) { trackLine.sample(s, side * d, p); const hit = getTrackSurfaceHit(p.x, p.z); if (!hit || !/grdrl/i.test(hit.object.material.name)) continue; trackLine.sample(s, side * (d + 1.5), p); return { x: p.x, y: hit.point.y - 1.2, z: p.z, heading }; }
+                return null;
+            };
+            // 스파의 조명탑도 가드레일 뒤로 물린다
+            if (!coast) weather.moveLamps((x, z, side) => { const at = trackLine.locate(x, z), p = behind(at.s, side); return p ? [p.x, p.y, p.z] : [x, trackLine.points[at.index][1], z]; });
+            trackside = buildTrackside(trackLine, behind, { name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
+            scene.add(trackside.group);
+            bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
             const places = [], p = {};
             for (const [from, to, side] of circuit.boards) for (let s = from; s < to; s += 7.4) {
                 // 코스 바깥으로 나가며 가드레일 윗면을 찾는다
@@ -2183,6 +2196,12 @@
 
         // ----- AI 상대와 고스트 모델 (폴리곤을 줄인 경량 버전) -----
         const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#5fe0d6', '#a4ff4f', '#ffa24a'];
+        /** 트랙 옆 전광판에 띄울 순위와 위치 */
+        const screenRows = () => (racers && standings.length ? standings : [{ me: true, name: playerNickname || 'YOU' }]).map(r => {
+            const i = r.me ? -1 : racers.cars.indexOf(r), at = r.me ? player : rivalCars[i];
+            return { me: r.me, name: r.name, colour: r.me ? '#ff3a2f' : RIVAL_COLORS[i], x: at ? at.position.x : 0, z: at ? at.position.z : 0 };
+        });
+        const screenNote = () => 'LAP ' + (racers ? Math.min(lapCount, Number(raceOptions.laps)) + '/' + raceOptions.laps : lapCount);
         const rivalCars = [];
         const rivalLooks = [];
         let ghostCar = null;
@@ -3590,7 +3609,7 @@
         };
         let cameraMode = 0;
         try { cameraMode = Math.max(0, CAMERA_MODES.indexOf(localStorage.getItem('f1_camera'))); } catch (e) {}
-        const weather = new Weather({ scene, sun: directionalLight, ambient: ambientLight, renderer, line: trackLine, lite: IS_TOUCH });
+        const weather = new Weather({ scene, sun: directionalLight, ambient: ambientLight, renderer, line: trackLine, lite: IS_TOUCH, tall: circuit.lampHeight });
         const cinema = new Cinema(renderer, IS_TOUCH);
         camera.layers.enable(1);
         const rainLights = [];      // 상대 차 뒤의 깜빡이는 빨간 등
@@ -4310,6 +4329,7 @@
                 weather.lightUp(playerLoc.s, player.position, red.map(c => ({ x: c.x - Math.sin(c.heading) * 4, y: c.y + 0.9, z: c.z - Math.cos(c.heading) * 4 })));
             }
             coast?.update(now / 1000, scene.fog);
+            trackside?.update(now / 1000, screenRows, screenNote);
             if (crowd) {
                 const { uniforms } = crowd.material;
                 uniforms.uTime.value = now / 1000 % 1000;

@@ -163,11 +163,50 @@ const WET_SHINE = `#include <lights_fragment_end>
             reflectedLight.directSpecular *= 1.0 - 0.96 * uWet; // 흐린 날에는 해가 비치지 않는다
         }`;
 
-const POOLS = `if (uNight > 0.01) for (int i = 0; i < ${LAMP_COUNT}; i++) {
-            vec3 to = uLightAt[i] - vLook;
-            float flat2 = dot(to.xz, to.xz);
-            reflectedLight.indirectDiffuse += diffuseColor.rgb * uLightColour[i] * uNight * 0.17 / (1.0 + flat2 * 0.0022);
+/** 밤의 불빛 지도: 위에서 내려다본 밝기(제곱근)와, 그 자리의 땅 높이(알파). 불빛이 몇 개든 한 번만 읽으면 된다 */
+const GLOW = { map: { value: null }, area: { value: new THREE.Vector4(0, 0, 1, 1) }, ground: { value: new THREE.Vector2(0, 1) } };
+const GLOW_MOST = 2.5;
+/** lights: [[x, 땅 높이, z, 반경, [r, g, b]]] */
+export function bakeGlow(lights, lite) {
+    const pad = 90, xs = lights.map(l => l[0]), ys = lights.map(l => l[1]), zs = lights.map(l => l[2]), x0 = Math.min(...xs) - pad, z0 = Math.min(...zs) - pad, w = Math.max(...xs) + pad - x0, d = Math.max(...zs) + pad - z0, y0 = Math.min(...ys), tall = Math.max(1, Math.max(...ys) - y0);
+    const W = lite ? 1024 : 2048, H = W / 2, sum = new Float32Array(W * H * 5), data = new Uint8Array(W * H * 4);
+    for (const [x, y, z, radius, colour] of lights) {
+        const cx = (x - x0) / w * W, cz = (z - z0) / d * H, rx = radius * 2.6 / w * W, rz = radius * 2.6 / d * H;
+        for (let j = Math.max(1, Math.ceil(cz - rz)); j < Math.min(H - 1, cz + rz); j++) for (let i = Math.max(1, Math.ceil(cx - rx)); i < Math.min(W - 1, cx + rx); i++) {
+            const r2 = ((i + 0.5 - cx) / rx) ** 2 + ((j + 0.5 - cz) / rz) ** 2; if (r2 >= 1) continue;
+            const light = (1 - r2) ** 2 / (1 + r2 * 6.76) ** 1.5, k = (j * W + i) * 5; for (let q = 0; q < 3; q++) sum[k + q] += colour[q] * light;
+            sum[k + 3] += y * light; sum[k + 4] += light;
+        }
+    }
+    for (let k = 0, i = 0, t = 0; k < W * H; k++, i += 4, t += 5) { if (!sum[t + 4]) continue; for (let q = 0; q < 3; q++) data[i + q] = 255 * Math.sqrt(Math.min(1, sum[t + q] / GLOW_MOST)); data[i + 3] = 255 * (sum[t + 3] / sum[t + 4] - y0) / tall; }
+    const map = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+    GLOW.map.value?.dispose(); GLOW.map.value = map; GLOW.area.value.set(x0, z0, 1 / w, 1 / d); GLOW.ground.value.set(y0, tall);
+}
+const GLOW_HEAD = 'uniform sampler2D uGlow; uniform vec4 uGlowArea; uniform vec2 uGlowGround;';
+const useGlow = shader => Object.assign(shader.uniforms, { uGlow: GLOW.map, uGlowArea: GLOW.area, uGlowGround: GLOW.ground });
+/** 밤에는 불빛이 닿는 곳만 밝다. 그림자가 남도록 직접광에도 곱한다. 땅에서 높이 올라갈수록 어두워진다 */
+const POOLS = `if (uNight > 0.01) {
+            vec4 glow = texture2D(uGlow, (vLook.xz - uGlowArea.xy) * uGlowArea.zw);
+            vec3 pool = glow.rgb * glow.rgb * ${GLOW_MOST.toFixed(1)} * exp(-max(vLook.y - uGlowGround.x - glow.a * uGlowGround.y - 7.0, 0.0) * 0.06);
+            vec3 direct = mix(vec3(1.0), min(vec3(1.3), 0.05 + pool * 0.75), uNight);
+            reflectedLight.directDiffuse *= direct; reflectedLight.directSpecular *= direct;
+            reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix(1.0, 0.42, uNight) + diffuseColor.rgb * RECIPROCAL_PI * pool * uNight * 1.15;
         }`;
+/** 질감을 덧입히지 않는 재질도 불빛 지도를 따라 밝아지게 한다 */
+export function lampLit(material) {
+    material.onBeforeCompile = shader => {
+        shader.uniforms.uNight = NIGHT; useGlow(shader);
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLook;').replace('#include <project_vertex>', `#include <project_vertex>
+            { vec4 spot = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+                spot = instanceMatrix * spot;
+            #endif
+            vLook = (modelMatrix * spot).xyz; }`);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLook; uniform float uNight; ' + GLOW_HEAD).replace('#include <aomap_fragment>', POOLS + '\n#include <aomap_fragment>');
+    };
+    material.customProgramCacheKey = () => 'look-lit';
+    return material;
+}
 
 function surfaceOf(name) {
     if (/rmbl/.test(name)) return 'kerb';
@@ -187,6 +226,7 @@ function addDetail(material, kind, detail, bumps) {
         shader.uniforms.uDetail = { value: detail };
         shader.uniforms.uWet = WET;
         shader.uniforms.uNight = NIGHT;
+        useGlow(shader);
         shader.uniforms.uLightAt = LIGHTS.at;
         shader.uniforms.uLightColour = LIGHTS.colour;
         const standing = kind === 'wall' || kind === 'glass' || kind === 'rail';
@@ -195,7 +235,7 @@ function addDetail(material, kind, detail, bumps) {
             .replace('#include <common>', '#include <common>\nvarying vec3 vLook, vPlane;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPlane = mat3(modelMatrix) * objectNormal;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\n${GLOW_HEAD}\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');')
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, lookGlass);');
@@ -280,6 +320,7 @@ export function enhanceTrack(root, { anisotropy, lite }) {
         const m = mesh.material, name = m.name.toLowerCase();
         const kind = surfaceOf(name);
         if (kind) addDetail(m, kind, detail, !lite);
+        else if (/^coast/.test(name) && !/sign|glowing/.test(name)) lampLit(m);
         if (/bldnc|bldnd|bldgpw/.test(name)) m.map = blockWall(/bldnc/.test(name), anisotropy);
         if (kind === 'glass') { m.roughness = 0.8; m.metalness = 0; reflective.push([m, 1]); }
         else if (/grdrl/.test(name)) { m.metalness = 0.55; m.roughness = 0.42; reflective.push([m, 1]); }
