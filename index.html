@@ -1456,12 +1456,15 @@
         const F1_DOWNFORCE = 0.012;            // 속도당 그립 보너스 (고속 안정)
         const F1_TURN_BASE = 0.040;            // 저속 시 최대 조향률 (커브에서 잘 꺾이도록)
         // 키보드 조향 반응 (1/60초마다 목표에 다가가는 비율)
-        const STEER_IN_LOW = 13;               // 저속에서 꺾는 빠르기 (클수록 빨리 붙는다)
-        const STEER_IN_HIGH = 6.5;             // 300 km/h에서 (톡톡 눌러 미세 조정)
-        const STEER_BACK = 17;                 // 놓거나 반대로 꺾을 때
-        const STEER_PAD = 0.35;                // 게임패드 스틱은 이미 아날로그라 거의 그대로 따른다
+        const STEER_IN_LOW = 11;               // 저속에서 꺾는 빠르기 (클수록 빨리 붙는다)
+        const STEER_IN_HIGH = 6;               // 300 km/h에서 (톡톡 눌러 미세 조정)
+        const STEER_BACK = 10;                 // 손을 뗐을 때
+        const STEER_COUNTER = 11;              // 반대로 꺾을 때 (미끄러지거나 돌아갈 때 바로 듣게)
+        const STEER_PAD = 0.22;                // 게임패드와 터치는 이미 아날로그라 거의 그대로 따른다
+        const STEER_CURVE = 0.3;               // 살짝 꺾을 때 이만큼 덜 돈다 (끝까지 꺾으면 그대로)
+        const STEER_ROLLING = 0.5;             // 이 속도(50 km/h)부터 핸들이 다 듣는다
         const STEER_SENSITIVITY = { low: 0.7, normal: 1, high: 1.5 };
-        const F1_SPEED_STEER_LOW = 1.12;       // 저속(커브) 시 조향 100% 이상
+        const F1_SPEED_STEER_LOW = 1.04;       // 저속(커브) 시 조향 100% 이상
         const F1_SPEED_STEER_HIGH = 0.42;      // 고속(직선) 시 조향 42% (핸들 무거움)
         const F1_STALL_SPEED = 0.02;           // 이하면 런치 보정만 (너무 크면 출발이 답답함)
         const F1_STALL_ACCEL_RATIO = 0.85;     // 스톨 구간에서 가속 배율 (기존 0.4 → 출발이 너무 느림)
@@ -1498,7 +1501,6 @@
             steerInput: 0,                     // -1~1 보간된 조향 (확확 꺾임 방지)
             steeringAngle: 0,                   // 현재 조향 각도 (도, 0~F1_REAL_MAX_STEER_DEG)
             enginePlaybackRate: 0.5,            // RPM 피치: 0.5 + (speed/max)*2.5
-            steerSpeedRatio: 0                  // 조향용 속도비 보간 (변속 시 끊김 방지)
         };
 
         const playerVehicle = new YUKA.Vehicle();
@@ -2509,7 +2511,7 @@
             playerPhysics.speed = pitRun.speed / 60;
             playerPhysics.rotation = p.heading;
             playerPhysics.velocity.set(Math.sin(p.heading), 0, Math.cos(p.heading)).multiplyScalar(playerPhysics.speed);
-            playerPhysics.steerInput = playerPhysics.steerSpeedRatio = driftAmount = hitStrength = 0;
+            playerPhysics.steerInput = driftAmount = hitStrength = 0;
             playerPhysics.gear = 1 + Math.max(0, F1_GEAR_MAX_SPEED.findIndex(v => v * 0.8 > playerPhysics.speed));
             pedals.accel = playerPhysics.speed > before;
             pedals.brake = pitRun.stage === 'stop' || playerPhysics.speed < before;
@@ -3696,8 +3698,8 @@
             const now = playerPhysics.steerInput;
             if (!keyboard) { steerSpeed = 0; return now + (target - now) * STEER_PAD; }
             // 키보드는 누름/뗌뿐이라 바로 따라가면 홱 꺾인다. 손으로 돌리듯 천천히 시작해 부드럽게 붙인다(임계 감쇠).
-            const fast = Math.min(1, speed / 3), returning = target === 0 || target * now < 0;
-            const quick = returning ? STEER_BACK : (STEER_IN_LOW + (STEER_IN_HIGH - STEER_IN_LOW) * fast) * STEER_SENSITIVITY[raceOptions.steer];
+            const fast = Math.min(1, speed / 3), counter = target * now < 0;
+            const quick = counter ? STEER_COUNTER : target === 0 ? STEER_BACK : (STEER_IN_LOW + (STEER_IN_HIGH - STEER_IN_LOW) * fast) * STEER_SENSITIVITY[raceOptions.steer];
             steerSpeed += ((target - now) * quick * quick - 2 * quick * steerSpeed) * SIM_STEP;
             return Math.max(-1, Math.min(1, now + steerSpeed * SIM_STEP));
         }
@@ -3846,11 +3848,8 @@
             }
 
             const absSpeed = Math.abs(playerPhysics.speed);
-            const speedRatio = Math.min(1, gearMax > 0 ? absSpeed / gearMax : 0);
-            // 조향용 속도비 보간: 변속 시 speedRatio가 갑자기 떨어져서 끊기는 느낌 방지
-            const steerRatioSmooth = 0.12;
-            playerPhysics.steerSpeedRatio += (speedRatio - playerPhysics.steerSpeedRatio) * steerRatioSmooth;
-            const steerSpeedRatio = Math.min(1, playerPhysics.steerSpeedRatio);
+            // 기어와 상관없이 속도로만 정한다. 기어 비율을 쓰면 변속할 때마다 회전력이 25~35%씩 출렁인다
+            const steerSpeedRatio = 0.92 * Math.min(1, absSpeed / STEER_ROLLING);
             const reverseSteer = playerPhysics.speed < 0 ? -1 : 1;
             const keySteer = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
             const rawSteer = keySteer !== 0 ? keySteer : pad.steer;
@@ -3861,10 +3860,10 @@
             // 실제 F1: 고속일수록 핸들 무거움(조향 감소), 저속(커브 감속 후)일수록 잘 꺾임
             const steerBySpeed = F1_SPEED_STEER_LOW - globalSpeedRatio * (F1_SPEED_STEER_LOW - F1_SPEED_STEER_HIGH);
             const turn = F1_TURN_BASE * Math.max(F1_SPEED_STEER_HIGH, steerBySpeed);
-            const wantsDrift = keyBrake && !onGrass && playerPhysics.speed > 1 && Math.abs(playerPhysics.steerInput) > 0.4;
-            driftAmount += ((wantsDrift ? 1 : 0) - driftAmount) * (wantsDrift ? 0.12 : 0.05);
-            const vehicleTurn = corneringTurn(vStats) * tyreGrip * (1 + 0.35 * driftAmount);
-            playerPhysics.rotation -= turn * vehicleTurn * steerSpeedRatio * reverseSteer * playerPhysics.steerInput;
+            const wantsDrift = keyBrake && !onGrass && playerPhysics.speed > 1 && Math.abs(playerPhysics.steerInput) > 0.8; // 끝까지 꺾고 밟을 때만 서서히 미끄러진다
+            driftAmount += ((wantsDrift ? 1 : 0) - driftAmount) * (wantsDrift ? 0.045 : 0.05);
+            const vehicleTurn = corneringTurn(vStats) * tyreGrip * (1 + 0.1 * driftAmount);
+            playerPhysics.rotation -= turn * vehicleTurn * steerSpeedRatio * reverseSteer * playerPhysics.steerInput * (1 - STEER_CURVE + STEER_CURVE * Math.abs(playerPhysics.steerInput));
 
             playerPhysics.steeringAngle = Math.abs(playerPhysics.steerInput) * F1_REAL_MAX_STEER_DEG;
 
