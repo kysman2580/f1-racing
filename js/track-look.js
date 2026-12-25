@@ -53,6 +53,34 @@ function createDetailTexture(anisotropy) {
     return texture;
 }
 
+/** 바닥 사진(Poly Haven, CC0). 원래 색은 그대로 두고 사진의 결만 곱한다. mean: 사진의 평균색, scale: 1단위에 몇 장, amount: 결의 세기, relief: 요철 */
+const PHOTOS = {
+    grass: { file: 'grass', mean: [0.3254, 0.2394, 0.1051], scale: 0.17, amount: 0.8, relief: 0.9 },
+    rough: { file: 'sand', mean: [0.2967, 0.1627, 0.0736], scale: 0.15, amount: 0.85, relief: 0.9 },
+    asphalt: { file: 'asphalt', mean: [0.0132, 0.0097, 0.009], scale: 0.185, amount: 0.42, relief: 0.4 },
+    wall: { file: 'concrete', mean: [0.157, 0.1359, 0.1008], scale: 0.155, amount: 0.8, relief: 0 },
+};
+const plain = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; };
+const photoReady = {};
+/** 사진을 받는 동안에는 평균색 한 점을 쓴다 */
+function photoOf(kind, lite, anisotropy) {
+    const p = PHOTOS[kind]; if (!p) return null;
+    return photoReady[kind] ||= (() => {
+        const colour = { value: plain(...p.mean.map(v => 255 * v ** (1 / 2.2))) }, bump = { value: plain(128, 128, 255) }, loader = new THREE.TextureLoader();
+        const load = (name, slot) => loader.load(`assets/nature/${name}.webp`, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; slot.value = t; });
+        load(p.file + (lite ? '-s' : ''), colour); if (!lite && p.relief) load(p.file + '-n', bump);
+        return { colour, bump };
+    })();
+}
+const photoCode = (kind, place) => { const p = PHOTOS[kind], mean = `vec3(${p.mean.join(', ')})`; return `
+        {
+            // 가까이의 결과, 돌려서 크게 깐 두 번째 결. 겹쳐 놓으면 같은 무늬가 되풀이되는 것이 보이지 않는다
+            vec3 near = pow(texture2D(uPhoto, ${place} * ${p.scale}).rgb, vec3(2.2)) / ${mean};
+            vec3 broad = pow(texture2D(uPhoto, mat2(0.8, 0.6, -0.6, 0.8) * ${place} * ${(p.scale * 0.21).toFixed(4)}).rgb, vec3(2.2)) / ${mean};
+            ${kind === 'asphalt' ? 'near = vec3(dot(near, vec3(0.34))); broad = vec3(dot(broad, vec3(0.34))); // 어두운 사진이라 색 잡음이 두드러진다' : ''}
+            diffuseColor.rgb *= mix(vec3(1.0), min(near, vec3(3.0)), ${p.amount}) * mix(vec3(1.0), min(broad, vec3(2.0)), ${(p.amount * 0.5).toFixed(2)});
+        }`; };
+
 const SURFACES = {
     // 아스팔트: 자갈 알갱이와 넓은 얼룩. 매끈한 곳은 햇빛을 조금 반사한다.
     asphalt: `
@@ -183,7 +211,8 @@ export function bakeGlow(lights, lite) {
     GLOW.map.value?.dispose(); GLOW.map.value = map; GLOW.area.value.set(x0, z0, 1 / w, 1 / d); GLOW.ground.value.set(y0, tall);
 }
 const GLOW_HEAD = 'uniform sampler2D uGlow; uniform vec4 uGlowArea; uniform vec2 uGlowGround;';
-const useGlow = shader => Object.assign(shader.uniforms, { uGlow: GLOW.map, uGlowArea: GLOW.area, uGlowGround: GLOW.ground });
+export const GLOW_POOL = GLOW_MOST.toFixed(1);
+export const useGlow = shader => Object.assign(shader.uniforms, { uGlow: GLOW.map, uGlowArea: GLOW.area, uGlowGround: GLOW.ground });
 /** 밤에는 불빛이 닿는 곳만 밝다. 그림자가 남도록 직접광에도 곱한다. 땅에서 높이 올라갈수록 어두워진다 */
 const POOLS = `if (uNight > 0.01) {
             vec4 glow = texture2D(uGlow, (vLook.xz - uGlowArea.xy) * uGlowArea.zw);
@@ -221,9 +250,11 @@ function surfaceOf(name) {
 }
 
 /** 월드 좌표 기준으로 세밀한 질감을 덧입힌다. 원본 텍스처의 색과 차선은 그대로 남는다. */
-function addDetail(material, kind, detail, bumps) {
+function addDetail(material, kind, detail, bumps, anisotropy) {
+    const photo = photoOf(kind, !bumps, anisotropy), relief = bumps && PHOTOS[kind]?.relief;
     material.onBeforeCompile = shader => {
         shader.uniforms.uDetail = { value: detail };
+        if (photo) { shader.uniforms.uPhoto = photo.colour; shader.uniforms.uPhotoBump = photo.bump; }
         shader.uniforms.uWet = WET;
         shader.uniforms.uNight = NIGHT;
         useGlow(shader);
@@ -235,8 +266,8 @@ function addDetail(material, kind, detail, bumps) {
             .replace('#include <common>', '#include <common>\nvarying vec3 vLook, vPlane;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPlane = mat3(modelMatrix) * objectNormal;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\n${GLOW_HEAD}\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
-            .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\n${GLOW_HEAD}\nuniform sampler2D uPhoto, uPhotoBump;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
+            .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (photo ? photoCode(kind, kind === 'wall' ? 'at' : 'vLook.xz') : '') + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');')
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, lookGlass);');
         if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
@@ -256,7 +287,10 @@ function addDetail(material, kind, detail, bumps) {
                 {
                     // 질감에서 직접 기울기를 잰다. 화면 픽셀 차이(dFdx)로 재면 2x2칸씩 뭉쳐 모래알처럼 자글거린다.
                     float fade = 1.0 - smoothstep(10.0, 60.0, length(vViewPosition));
-                    if (fade > 0.0) {
+                    ${relief ? `if (fade > 0.0) {
+                        vec2 lean = texture2D(uPhotoBump, vLook.xz * ${PHOTOS[kind].scale}).xy * 2.0 - 1.0;
+                        normal = normalize(normal + (viewMatrix * vec4(lean.x, 0.0, lean.y, 0.0)).xyz * fade * ${relief} * (1.0 - uWet * (0.55 + 0.45 * lookPuddle)));
+                    } else ` : ''}if (fade > 0.0) {
                         float here = lookGrain(vLook.xz);
                         vec2 slope = vec2(lookGrain(vLook.xz + vec2(0.03, 0.0)) - here, lookGrain(vLook.xz + vec2(0.0, 0.03)) - here);
                         normal = normalize(normal - (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * fade * ${kind === 'grass' ? '1.1' : '0.55'} * (1.0 - uWet * (0.55 + 0.45 * lookPuddle)));
@@ -319,7 +353,7 @@ export function enhanceTrack(root, { anisotropy, lite }) {
         if (!mesh.isMesh) return;
         const m = mesh.material, name = m.name.toLowerCase();
         const kind = surfaceOf(name);
-        if (kind) addDetail(m, kind, detail, !lite);
+        if (kind) addDetail(m, kind, detail, !lite, anisotropy);
         else if (/^coast/.test(name) && !/sign|glowing/.test(name)) lampLit(m);
         if (/bldnc|bldnd|bldgpw/.test(name)) m.map = blockWall(/bldnc/.test(name), anisotropy);
         if (kind === 'glass') { m.roughness = 0.8; m.metalness = 0; reflective.push([m, 1]); }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { HALF } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
 import { Pile, canvasMap, paint, randomFrom } from './pile.js';
+import { ASH, BUSH, OLIVE, drawPalm, growPalm, plantGrove } from './grove.js';
 
 // 해안 야간 서킷의 모습. 재질 이름은 원본 서킷과 같은 규칙을 쓴다(road, rmbl, grass, grdrl, bld…): track-look.js가 이름을 보고 질감을 입히고, 물리도 이름으로 노면을 가린다.
 
@@ -164,8 +165,9 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
                 // 물가의 흰 거품
                 float foam = smoothstep(9.0, 0.0, abs(vAt.z - ${(SHORE + 10).toFixed(1)} - 5.0 * sin(uTime * 0.5 + vAt.x * 0.02) - 6.0 * noise(vAt.xz * 0.06))) * smoothstep(0.35, 0.75, noise(vAt.xz * 0.5 + uTime * 0.2));
                 colour = mix(colour, mix(vec3(0.8), vec3(0.10, 0.12, 0.15), uNight), foam * 0.7);
-                gl_FragColor = vec4(mix(colour, fogColor, smoothstep(fogNear, fogFar, far)), 1.0);
+                gl_FragColor = vec4(colour, 1.0);
                 #include <encodings_fragment>
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, far));
             }`,
     }));
     sea.position.set(0, SEA, 4500 + 40); sea.userData.decor = true; sea.name = 'sea'; add(sea);
@@ -228,24 +230,22 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
     add(gantry.mesh(paint('coastmtla', { color: 0x3a3f46 })), sign.mesh(paint('coastsign', { map: board, emissive: 0xffffff, emissiveMap: board, emissiveIntensity: 0.55 })));
 
     // ───── 야자수 ─────
-    const palm = new Pile(); { const r = randomFrom(3), H = 13; for (let k = 0; k <= 6; k++) { const t = k / 6, bend = t * t * 1.4, w = mix(0.42, 0.24, t); for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; palm.point(bend + Math.cos(a) * w, t * H, Math.sin(a) * w, 0, 0, k % 2 ? [0.34, 0.27, 0.2] : [0.42, 0.34, 0.25]); } } for (let k = 0; k < 6; k++) for (let j = 0; j < 6; j++) { const a = k * 6 + j, b = k * 6 + (j + 1) % 6; palm.quad(a, a + 6, b, b + 6); }
-        for (let f = 0; f < 12; f++) { const a = f / 12 * Math.PI * 2 + r() * 0.3, len = 4.6 + r() * 1.6, lift = f % 3 === 0 ? 0.9 : f % 3 === 1 ? 0.45 : 0.05, ca = Math.cos(a), sa = Math.sin(a); let last = null; for (let k = 0; k <= 4; k++) { const t = k / 4, out = len * t, y = H + 0.2 + lift * out * 0.55 - out * out * 0.12, w = 0.95 * Math.sin(Math.PI * (0.12 + 0.82 * t)), g = 0.5 + 0.4 * t, tone = [0.2 * g + 0.04, 0.38 * g, 0.12 * g], row = [[-w, -0.32 * w], [0, 0], [w, -0.32 * w]].map(([s, d]) => palm.point(1.4 + ca * out - sa * s, y + d, sa * out + ca * s, 0, 0, tone)); if (last) for (const q of [0, 1]) palm.quad(last[q], last[q + 1], row[q], row[q + 1]); last = row; } } }
+    const palm = new Pile(); growPalm(palm, randomFrom(3), lite);
     const spots = []; for (let x = -1900; x < 2950; x += 25) if (x < -160 || x > 840) spots.push([x + random() * 6, 47 + random() * 5]); for (let x = -1850; x < 2900; x += 38) if (x < -640 || x > 1400) spots.push([x + random() * 12, -44 - random() * 22]);
     for (let i = 0; i < 260; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, c = at(s); if (c.z > -160) continue; const wall = (side < 0 ? left : right)[Math.floor(s / 8)], q = at(s, side * (wall + 9 + random() * 40)); if (few.every(f => Math.hypot(f.x - q.x, f.z - q.z) > 38)) spots.push([q.x, q.z]); }
-    const palms = palm.mesh(paint('coasttree', { vertexColors: true, side: THREE.DoubleSide })), grove = new THREE.InstancedMesh(palms.geometry, palms.material, spots.length), place = new THREE.Matrix4(), spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    spots.forEach(([x, z], i) => { const size = 0.85 + random() * 0.45; grove.setMatrixAt(i, place.compose(new THREE.Vector3(x, (z > -8 ? 0.2 : height(x, z)) - 0.4, z), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size, size))); });
-    grove.frustumCulled = false; grove.userData.decor = true; grove.castShadow = false; add(grove);
+    const palms = palm.mesh(paint('coasttree', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.4, map: canvasMap(lite ? 512 : 1024, lite ? 128 : 256, drawPalm, anisotropy) })), row = new THREE.InstancedMesh(palms.geometry, palms.material, spots.length), place = new THREE.Matrix4(), spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    spots.forEach(([x, z], i) => { const size = 0.85 + random() * 0.45; row.setMatrixAt(i, place.compose(new THREE.Vector3(x, (z > -8 ? 0.2 : height(x, z)) - 0.4, z), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size, size))); });
+    row.frustumCulled = false; row.userData.decor = true; row.castShadow = false; add(row);
 
-    // 언덕의 사이프러스와 둥근 소나무
-    for (const [kind, count] of [[0, lite ? 260 : 700], [1, lite ? 300 : 900]]) {
-        const tree = new Pile(), profile = kind ? [[0.25, 0], [0.22, 3.4], [2.5, 3.9], [3.3, 5.0], [2.4, 6.4], [0, 7.2]] : [[0.3, 0], [1.05, 1.1], [1.25, 3.4], [0.85, 7.0], [0, 10.6]], sides = lite ? 5 : 7;
-        profile.forEach(([r, y], k) => { for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2 + k * 0.4, w = r * (0.86 + 0.28 * random()), g = kind && k < 2 ? [0.13, 0.09, 0.06] : [0.035 + 0.02 * k, 0.075 + 0.032 * k, 0.03 + 0.008 * k]; tree.point(Math.cos(a) * w, y, Math.sin(a) * w, 0, 0, g); } });
-        for (let k = 0; k < profile.length - 1; k++) for (let j = 0; j < sides; j++) { const a = k * sides + j, b = k * sides + (j + 1) % sides; tree.quad(a, a + sides, b, b + sides); }
-        const places = []; for (let tries = 0; places.length < count && tries < count * 6; tries++) { const s = random() * n * 8, i = Math.floor(s / 8), side = random() < 0.5 ? -1 : 1, away = (side < 0 ? left : right)[i] + 7 + random() ** 2 * 330, q = at(s, side * away); if (q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300 || few.some(f => (f.x - q.x) ** 2 + (f.z - q.z) ** 2 < 36 ** 2)) continue; if (swell(q.x * 3, q.z * 3) < 0.36) continue; places.push([q.x, height(q.x, q.z) - 0.5, q.z]); }
-        const one = tree.mesh(paint('coastshrub', { vertexColors: true })), wood = new THREE.InstancedMesh(one.geometry, one.material, places.length);
-        places.forEach((q, i) => { const size = 0.8 + random() * 0.9; wood.setMatrixAt(i, place.compose(new THREE.Vector3(...q), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size * (0.85 + random() * 0.4), size))); });
-        wood.frustumCulled = false; wood.userData.decor = true; add(wood);
+    // 언덕의 나무와 방호벽 뒤의 덤불
+    const planted = [], clearOf = (x, z, far) => !few.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < far ** 2), built = q => q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300;
+    for (let tries = 0, count = lite ? 700 : 1900; planted.length < count && tries < count * 6; tries++) {
+        const s = random() * n * 8, i = Math.floor(s / 8), side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[i] + 9 + random() ** 2 * 330));
+        if (built(q) || swell(q.x * 3, q.z * 3) < 0.36 || !clearOf(q.x, q.z, 38)) continue;
+        const kind = swell(q.x * 1.7 + 400, q.z * 1.7) + random() * 0.3 > 0.62 ? OLIVE : ASH; planted.push([q.x, height(q.x, q.z) - 0.4, q.z, kind, (kind === OLIVE ? 1.35 : 1.25) + random() * 0.75]);
     }
+    for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 2.5 + random() ** 2 * 26)); if (built(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
+    const grove = plantGrove(planted, { lite, anisotropy, random }); add(grove.mesh);
 
     // ───── 바닷가 산책로, 요트, 관람차, 등대, 건너편 도시 ─────
     const walk = new Pile(); walk.quad(...[[-2000, 66], [3000, 66], [-2000, 20], [3000, 20]].map(([x, z]) => walk.point(x, 0.75, z))); walk.box(500, -4, 66, 5000, 5.4, 0.8, 0, 0.9); add(walk.mesh(paint('coastbldwalk', { color: 0x9a958a })));
@@ -279,6 +279,6 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         root, pools, stands: [[seatMesh, lite ? 3500 : 12000]],
         /** 가장 가까운 방호벽 너머 (조명탑 자리). lat은 레이싱 라인이 아니라 중심선 기준 */
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left : right)[i] + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
-        update(time, fog) { const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
+        update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
     };
 }

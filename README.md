@@ -38,6 +38,8 @@ python -m http.server 5401
 - `js/coast-path.js`, `js/coast.js`: 코드로 그린 해안 야간 서킷. 꼭짓점과 코너 반지름(`CORNERS`)만 고치면 도로, 벽, AI 라인, 미니맵이 함께 바뀐다. 피트와 순위표는 아직 없다
 - `js/track-look.js`: 서킷의 노면·잔디 질감, 타이어 자국, 재질 반사
 - `js/sky.js`: 실제 하늘 사진(Poly Haven, CC0)과 햇빛 방향, 차체에 비칠 환경맵
+- `js/grove.js`: 여덟 방향 그림으로 그리는 나무와 야자수. 그림과 바닥 사진(`assets/nature/`)은 `tools/bake-nature.mjs`로 만든다 (원본 Poly Haven, CC0)
+- `js/trackside.js`, `js/pile.js`: 두 서킷에 함께 쓰는 트랙 옆 소품과, 코드로 모형을 쌓는 도구
 - `js/shadow-casters.js`: 서킷 그림자를 구역마다 합쳐 그리기 호출을 줄인다
 - `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
 - `js/collision-grid.js`: 바닥·벽 충돌 검사

@@ -4328,7 +4328,7 @@
                 const red = cars.slice(1).filter(c => { const gap = racers.gap(playerProgress, racers.cars[c.key].progress); return gap > 3 && gap < 160; }).sort((a, b) => racers.gap(racers.cars[b.key].progress, racers.cars[a.key].progress)).slice(0, 2);
                 weather.lightUp(playerLoc.s, player.position, red.map(c => ({ x: c.x - Math.sin(c.heading) * 4, y: c.y + 0.9, z: c.z - Math.cos(c.heading) * 4 })));
             }
-            coast?.update(now / 1000, scene.fog);
+            coast?.update(now / 1000, scene.fog, directionalLight, ambientLight);
             trackside?.update(now / 1000, screenRows, screenNote);
             if (crowd) {
                 const { uniforms } = crowd.material;

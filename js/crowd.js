@@ -192,8 +192,9 @@ export function seatCrowd(places, settle, lite) {
                 if (c.a < mix(0.5, 0.28, smoothstep(40.0, 220.0, vFar))) discard;
                 vec3 colour = c.rgb * c.rgb * vShade * mix(mix(1.0, 0.55, uWet), 0.2, uNight);
                 colour = mix(colour, vec3(1.6), vFlash * mix(0.0, 1.0, max(uNight, 0.25)) * step(0.72, fract(vUv.y * 4.0)) * step(0.12, fract(vUv.x * 16.0)));
-                gl_FragColor = vec4(mix(colour, fogColor, smoothstep(fogNear, fogFar, vFar)), 1.0);
+                gl_FragColor = vec4(colour, 1.0);
                 #include <encodings_fragment>
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFar));
             }`,
     });
     const crowd = new THREE.Mesh(geometry, material);
