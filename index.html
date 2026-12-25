@@ -1249,20 +1249,7 @@
     <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"}}
     </script>
-    <!-- 나중에 필요한 파일을 미리 받아 둔다. import map보다 뒤에 있어야 한다 -->
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/GLTFLoader.js">
-    <link rel="modulepreload" href="js/car-liveries.js">
-    <link rel="modulepreload" href="js/car-look.js">
-    <link rel="modulepreload" href="js/coast-path.js">
-    <link rel="modulepreload" href="js/driver-arms.js">
-    <link rel="modulepreload" href="js/forest.js">
-    <link rel="modulepreload" href="js/grove.js">
-    <link rel="modulepreload" href="js/livery.js">
-    <link rel="modulepreload" href="js/pile.js">
-    <link rel="modulepreload" href="js/pit-path.js">
-    <link rel="modulepreload" href="js/track-line.js">
-    <link rel="modulepreload" href="js/track-path.js">
+    <!-- modulepreload는 쓰지 않는다. import map보다 먼저 읽히면 "three"를 찾지 못해 게임이 열리지 않는다 -->
     <script>
     // 스파의 지형은 커서 코드가 준비되기 전에 받기 시작한다 (js/circuits.js와 같은 규칙)
     try {
