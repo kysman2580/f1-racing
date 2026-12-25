@@ -245,6 +245,7 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         const kind = swell(q.x * 1.7 + 400, q.z * 1.7) + random() * 0.3 > 0.62 ? OLIVE : ASH; planted.push([q.x, height(q.x, q.z) - 0.4, q.z, kind, (kind === OLIVE ? 1.35 : 1.25) + random() * 0.75]);
     }
     for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 2.5 + random() ** 2 * 26)); if (built(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
+    for (let i = planted.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [planted[i], planted[k]] = [planted[k], planted[i]]; }
     const grove = plantGrove(planted, { lite, anisotropy, random }); add(grove.mesh);
 
     // ───── 바닷가 산책로, 요트, 관람차, 등대, 건너편 도시 ─────
@@ -279,6 +280,8 @@ export function buildCoast({ centre }, line, { anisotropy, lite }) {
         root, pools, stands: [[seatMesh, lite ? 3500 : 12000]],
         /** 가장 가까운 방호벽 너머 (조명탑 자리). lat은 레이싱 라인이 아니라 중심선 기준 */
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left : right)[i] + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
+        /** 나무를 일부만 그린다 */
+        thin(share) { grove.mesh.geometry.instanceCount = Math.round(planted.length * share); },
         update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
     };
 }

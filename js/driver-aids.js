@@ -71,25 +71,3 @@ export class ERS {
         else this.charge = Math.min(1, this.charge + dt * (braking && speed > 0.6 ? 0.3 : 0.018) * this.refill);
     }
 }
-
-/** 프레임이 계속 밀리면 렌더 해상도를 단계적으로 낮춘다. */
-export class AdaptiveResolution {
-    constructor(renderer, onFloor) {
-        this.renderer = renderer;
-        this.onFloor = onFloor;
-        this.time = 0;
-        this.frames = 0;
-    }
-    frame(dt) {
-        if (dt >= 0.1) return; // 탭 전환 등 일시적인 멈춤은 제외
-        this.time += dt;
-        this.frames++;
-        if (this.time < 2) return;
-        const average = this.time / this.frames;
-        this.time = this.frames = 0;
-        if (average < 0.0215) return;
-        const ratio = this.renderer.getPixelRatio();
-        if (ratio > 0.65) this.renderer.setPixelRatio(Math.max(0.6, ratio * 0.85));
-        else if (this.onFloor) { this.onFloor(); this.onFloor = null; }
-    }
-}

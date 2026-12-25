@@ -7,6 +7,7 @@ export class Cinema {
     constructor(renderer, lite) {
         this.renderer = renderer;
         this.lite = lite;
+        this.samples = lite ? 2 : 4;
         this.size = new THREE.Vector2();
         this.scene = new THREE.Scene();
         this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -55,10 +56,16 @@ export class Cinema {
         this.dispose();
         const { x, y } = _size, options = { encoding: THREE.sRGBEncoding, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
         this.target = this.renderer.capabilities.isWebGL2 ? new THREE.WebGLMultisampleRenderTarget(x, y, { ...options, format: THREE.RGBAFormat }) : new THREE.WebGLRenderTarget(x, y, options);
-        if ('samples' in this.target) this.target.samples = this.lite ? 2 : 4;
+        if ('samples' in this.target) this.target.samples = this.samples;
         const small = n => [0, 1].map(() => new THREE.WebGLRenderTarget(Math.max(8, x / n | 0), Math.max(8, y / n | 0), { ...options, encoding: THREE.LinearEncoding, depthBuffer: false }));
         this.near = small(this.lite ? 6 : 4);
         this.wide = small(this.lite ? 20 : 14);
+    }
+
+    /** 가장자리를 다듬는 정도 (1이면 최대) */
+    smooth(share) {
+        this.samples = Math.max(2, (this.lite ? 2 : 4) * share);
+        if (this.target && 'samples' in this.target && this.target.samples !== this.samples) { this.target.samples = this.samples; this.target.dispose(); }
     }
 
     dispose() { for (const t of [this.target, ...(this.near || []), ...(this.wide || [])]) t?.dispose(); }

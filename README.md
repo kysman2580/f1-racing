@@ -41,6 +41,7 @@ python -m http.server 5401
 - `js/grove.js`: 여덟 방향 그림으로 그리는 나무와 야자수. 그림과 바닥 사진(`assets/nature/`)은 `tools/bake-nature.mjs`로 만든다 (원본 Poly Haven, CC0)
 - `js/trackside.js`, `js/pile.js`: 두 서킷에 함께 쓰는 트랙 옆 소품과, 코드로 모형을 쌓는 도구
 - `js/warm-shaders.js`: 셰이더를 한꺼번에 걸어 두고 화면을 막지 않고 기다린다. 첫 로딩, 상대 차, 차고의 차에 쓴다
+- `js/quality.js`: 프레임이 밀리면 화질을 여섯 단계로 낮추고, 여유가 생기면 다시 올린다. 고른 단계는 다음 접속 때도 쓴다
 - `js/shadow-casters.js`: 서킷 그림자를 구역마다 합쳐 그리기 호출을 줄인다
 - `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
 - `js/collision-grid.js`: 바닥·벽 충돌 검사
