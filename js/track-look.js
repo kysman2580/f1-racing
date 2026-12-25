@@ -172,6 +172,7 @@ const POOLS = `if (uNight > 0.01) for (int i = 0; i < ${LAMP_COUNT}; i++) {
 function surfaceOf(name) {
     if (/rmbl/.test(name)) return 'kerb';
     if (/roadroad|roadpit|grassxroad/.test(name)) return 'asphalt';
+    if (/sand/.test(name)) return 'rough';
     if (/grass/.test(name)) return 'grass';
     if (/gar2apx|bldgtp|bldgpk|bldne/.test(name)) return 'glass';
     if (/bld|segwall/.test(name) && !/tent|gurder|gsbar|bldgpc|bldgmm|twtpa/.test(name)) return 'wall';

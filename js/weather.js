@@ -4,6 +4,8 @@ import { LAMP_COUNT, LIGHTS, NIGHT, WET } from './track-look.js';
 const CLEAR = { fog: 0xb3bfcc, near: 500, far: 4000, sun: 1.35, sunColor: 0xfff0d6, sky: 0xa9c8ea, ground: 0x5c5a45, ambient: 0.85, exposure: 1.1 };
 const STORM = { fog: 0x8b959c, near: 25, far: 1050, sun: 0.16, sunColor: 0xdde6ee, sky: 0xa9b4bd, ground: 0x4c5054, ambient: 0.92, exposure: 1.0 };
 const DARK = { fog: 0x474e55, near: 0, far: 560, sun: 0.85, sunColor: 0xeef4ff, sky: 0x7c8894, ground: 0x34373b, ambient: 0.62, exposure: 1.06 };
+/** 비 없이 맑은 밤 */
+const MOON = { fog: 0x0e1826, near: 260, far: 5200, sun: 0.85, sunColor: 0xf3f0e6, sky: 0x7288ad, ground: 0x3a342c, ambient: 0.42, exposure: 1.15 };
 const LAMP_GAP = 62, LAMP_HEIGHT = 17;
 const FALL = 46;          // 빗방울이 떨어지는 속도 (단위/초)
 const BOX = [46, 26, 46]; // 카메라를 둘러싼, 비를 그리는 상자
@@ -65,6 +67,13 @@ export class Weather {
         this.lampGroup.add(pole, glow);
     }
 
+    /** 조명탑을 방호벽 너머로 옮긴다. clear(x, z, 쪽) → 놓을 자리 */
+    moveLamps(clear) {
+        const [pole, glow] = this.lampGroup.children, place = new THREE.Matrix4();
+        this.lamps.forEach((l, i) => { const [x, y, z] = clear(l.x, l.z, i % 2 ? 1 : -1); l.set(x, y + LAMP_HEIGHT, z); pole.setMatrixAt(i, place.makeTranslation(x, y + LAMP_HEIGHT / 2, z)); glow.geometry.attributes.position.setXYZ(i, x, l.y, z); });
+        pole.instanceMatrix.needsUpdate = glow.geometry.attributes.position.needsUpdate = true;
+    }
+
     /** s: 내 위치, red: 앞차들의 빨간 등 [{ x, y, z }] */
     lightUp(s, at, red) {
         if (this.night < 0.01) { this.lightDirection = null; return; }
@@ -89,9 +98,9 @@ export class Weather {
 
     buildSky() {
         const material = new THREE.ShaderMaterial({
-            uniforms: { uAmount: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 } },
+            uniforms: { uAmount: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 1 } },
             vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-            fragmentShader: `varying vec3 vDir; uniform float uAmount, uTime, uNight; ${NOISE}
+            fragmentShader: `varying vec3 vDir; uniform float uAmount, uTime, uNight, uWet; ${NOISE}
                 void main() {
                     vec3 d = normalize(vDir);
                     float up = max(d.y, 0.0);
@@ -101,7 +110,15 @@ export class Weather {
                     colour = mix(vec3(0.262, 0.305, 0.337), colour, smoothstep(0.0, 0.22, up)); // 지평선은 안개색과 잇는다
                     // 밤: 조명에 아래쪽만 희미하게 밝은 구름
                     vec3 dark = mix(vec3(0.063, 0.076, 0.09), mix(vec3(0.052, 0.061, 0.072), vec3(0.014, 0.018, 0.024), smoothstep(0.28, 0.72, c)), smoothstep(0.0, 0.42, up));
-                    colour = mix(colour, dark, uNight);
+                    // 맑은 밤: 별과 달, 수평선의 도시 불빛, 엷은 구름
+                    vec3 fair = mix(vec3(0.085, 0.080, 0.085), vec3(0.020, 0.034, 0.066), smoothstep(0.0, 0.16, up)); fair = mix(fair, vec3(0.005, 0.009, 0.022), smoothstep(0.1, 0.75, up));
+                    vec3 q = d * 210.0, cell = floor(q); float spark = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+                    float star = step(0.9965, spark) * smoothstep(0.55, 0.0, length(fract(q) - 0.5)) * (0.7 + 0.3 * sin(uTime * 3.0 + spark * 900.0));
+                    vec3 moon = normalize(vec3(-0.45, 0.32, 0.83)); float close = dot(d, moon), veil = smoothstep(0.45, 0.8, c);
+                    fair += vec3(0.75, 0.82, 1.0) * star * smoothstep(0.04, 0.2, up) * (1.0 - veil);
+                    fair += vec3(0.95, 0.93, 0.86) * smoothstep(0.99972, 0.99980, close) * (0.75 + 0.25 * noise(d.xy * 90.0)) + vec3(0.10, 0.13, 0.19) * pow(max(close, 0.0), 60.0) + vec3(0.12, 0.14, 0.18) * pow(max(close, 0.0), 900.0);
+                    fair = mix(fair, fair * 0.6 + vec3(0.026, 0.032, 0.045) * (0.6 + 3.0 * pow(max(close, 0.0), 14.0)), veil * smoothstep(0.02, 0.2, up) * 0.8);
+                    colour = mix(colour, mix(fair, dark, uWet), uNight);
                     gl_FragColor = vec4(colour, uAmount);
                     #include <encodings_fragment>
                 }`,
@@ -223,9 +240,11 @@ export class Weather {
         NIGHT.value = night;
         this.lampGroup.visible = night > 0.01;
         this.dome.material.uniforms.uNight.value = night;
-        this.group.visible = wet > 0.01;
-        const { scene, sun, ambient, renderer } = this, mix = key => { const bad = STORM[key] + (DARK[key] - STORM[key]) * night; return CLEAR[key] + (bad - CLEAR[key]) * wet; };
-        const colour = (target, key) => target.setHex(CLEAR[key]).lerp(_colour.setHex(STORM[key]).lerp(_colour2.setHex(DARK[key]), night), wet);
+        this.group.visible = wet > 0.01 || night > 0.01;
+        this.rain.visible = this.spray.visible = wet > 0.01;
+        this.dome.material.uniforms.uWet.value = wet;
+        const { scene, sun, ambient, renderer } = this, mix = key => { const bad = STORM[key] + (DARK[key] - STORM[key]) * night; const fair = CLEAR[key] + (MOON[key] - CLEAR[key]) * night; return fair + (bad - fair) * wet; };
+        const colour = (target, key) => target.setHex(CLEAR[key]).lerp(_colour2.setHex(MOON[key]), night).lerp(_colour.setHex(STORM[key]).lerp(_colour2.setHex(DARK[key]), night), wet);
         colour(scene.fog.color, 'fog');
         scene.fog.near = mix('near');
         scene.fog.far = mix('far');
@@ -235,7 +254,7 @@ export class Weather {
         colour(ambient.groundColor, 'ground');
         ambient.intensity = mix('ambient');
         renderer.toneMappingExposure = mix('exposure');
-        this.dome.material.uniforms.uAmount.value = Math.min(1, wet * 1.3);
+        this.dome.material.uniforms.uAmount.value = Math.min(1, Math.max(wet, night) * 1.3);
         this.rain.material.uniforms.uAmount.value = wet;
         if (!wet) for (const p of this.puffs) p.life = 0;
     }
@@ -291,7 +310,7 @@ export class Weather {
 
     /** 차에 붙은 카메라의 유리에 맺힌 물방울. 빨리 달리면 바깥으로 밀려난다. */
     renderLens(dt, speed, height) {
-        if (!this.group.visible) return;
+        if (this.wet < 0.01) return;
         const push = Math.min(1, speed / 150);
         this.drops.forEach((d, i) => {
             d.life -= dt * (0.22 + push * 0.5);

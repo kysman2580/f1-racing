@@ -1,0 +1,76 @@
+// 해안 야간 서킷의 코스: 꼭짓점과 코너 반지름만 적으면 중심선, 높낮이, 레이싱 라인을 계산한다. 렌더링과 무관하다.
+// 좌표: x가 동쪽, z가 바다 쪽. 1단위는 약 0.37m. 결승선은 바닷가 직선에 있고 -x 방향으로 달린다.
+
+export const HALF = 13;      // 도로 반폭
+const STEP = 8;              // 중심선 점 간격
+const START_X = 250;         // 결승선 위치
+
+/** [x, z, 코너 반지름, 높이] */
+const CORNERS = [
+    [-2050, 0, 50, 1], [-2030, -330, 72, 4], [-2430, -640, 90, 10], [-2480, -1040, 140, 18], [-3120, -1230, 35, 30], [-3130, -1340, 35, 31], // 1~4번과 언덕 위 헤어핀
+    [-2300, -1500, 170, 38], [-1850, -1180, 105, 34], [-1350, -1560, 105, 30], [-900, -1230, 115, 26], [-420, -1500, 125, 32], // 빠른 S자 구간
+    [-330, -2250, 66, 50], [900, -2420, 700, 68], [2350, -2230, 46, 54], // 산등성이 직선
+    [2330, -1800, 58, 44], [2820, -1650, 42, 36], [2860, -1180, 80, 24], [3500, -1020, 58, 15], [3560, -520, 105, 7], [3150, -330, 44, 3], [3080, 0, 66, 1], // 바다로 내려가는 구간
+];
+
+const mod = (i, n) => ((i % n) + n) % n;
+/** 닫힌 길에서 앞뒤 span개의 평균. 여러 번 겹치면 모서리가 부드럽게 이어진다 */
+function soften(values, span, rounds = 1) {
+    const n = values.length;
+    for (let r = 0; r < rounds; r++) {
+        const out = new Array(n); let sum = 0;
+        for (let k = -span; k <= span; k++) sum += values[mod(k, n)];
+        for (let i = 0; i < n; i++) { out[i] = sum / (span * 2 + 1); sum += values[mod(i + span + 1, n)] - values[mod(i - span, n)]; }
+        values = out;
+    }
+    return values;
+}
+/** 고른 간격으로 다시 나눈다 */
+function even(points, step) {
+    const n = points.length, dist = [0];
+    for (let i = 0; i < n; i++) { const a = points[i], b = points[(i + 1) % n]; dist.push(dist[i] + Math.hypot(b[0] - a[0], b[2] - a[2])); }
+    const count = Math.round(dist[n] / step), out = [];
+    for (let k = 0, i = 0; k < count; k++) { const s = k / count * dist[n]; while (dist[i + 1] < s) i++; const f = (s - dist[i]) / (dist[i + 1] - dist[i]), a = points[i], b = points[(i + 1) % n]; out.push(a.map((v, q) => v + (b[q] - v) * f)); }
+    return out;
+}
+
+function centreLine() {
+    const n = CORNERS.length, raw = [];
+    CORNERS.forEach(([x, z, r, y], i) => {
+        const [ax, az] = CORNERS[mod(i - 1, n)], [bx, bz] = CORNERS[(i + 1) % n], la = Math.hypot(x - ax, z - az), lb = Math.hypot(bx - x, bz - z);
+        const ux = (x - ax) / la, uz = (z - az) / la, vx = (bx - x) / lb, vz = (bz - z) / lb, turn = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz), cut = r * Math.tan(Math.abs(turn) / 2);
+        if (cut > Math.min(la, lb) * 0.62) throw new Error(`코너 ${i}의 반지름이 너무 크다`);
+        const side = Math.sign(turn), cx = x - ux * cut - uz * r * side, cz = z - uz * cut + ux * r * side, steps = Math.max(2, Math.ceil(Math.abs(turn) * r / 4)), from = Math.atan2(z - uz * cut - cz, x - ux * cut - cx);
+        for (let k = 0; k <= steps; k++) { const a = from + turn * k / steps; raw.push([cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]); }
+    });
+    let line = even(raw, 4);
+    const x = soften(line.map(p => p[0]), 9, 2), z = soften(line.map(p => p[2]), 9, 2), y = soften(line.map(p => p[1]), 40, 3); // 직선에서 코너로 서서히 감긴다
+    line = even(line.map((_, i) => [x[i], y[i], z[i]]), STEP);
+    // 결승선을 0번으로
+    let first = 0, best = Infinity; line.forEach((p, i) => { const d = Math.hypot(p[0] - START_X, p[2]); if (d < best) { best = d; first = i; } });
+    return [...line.slice(first), ...line.slice(0, first)];
+}
+
+/** 도로 안에서 가장 완만하게 도는 길. 중심에서 오른쪽으로 벗어난 거리를 돌려준다 */
+function racingOffsets(line, limit) {
+    const n = line.length, right = line.map((_, i) => { const a = line[mod(i - 1, n)], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[2] - a[2]); return [-(b[2] - a[2]) / l, (b[0] - a[0]) / l]; });
+    const off = new Float64Array(n), px = line.map(p => p[0]), pz = line.map(p => p[2]);
+    const settle = (i, gap, ease) => { // 앞뒤 gap만큼 떨어진 점을 잇는 선 쪽으로
+        const a = mod(i - gap, n), b = mod(i + gap, n), want = ((px[a] + px[b]) / 2 - line[i][0]) * right[i][0] + ((pz[a] + pz[b]) / 2 - line[i][2]) * right[i][1];
+        off[i] += (Math.max(-limit, Math.min(limit, want)) - off[i]) * ease;
+        px[i] = line[i][0] + right[i][0] * off[i]; pz[i] = line[i][2] + right[i][1] * off[i];
+    };
+    for (const [gap, rounds] of [[24, 160], [12, 260], [6, 500], [3, 700], [1, 300]]) for (let r = 0; r < rounds; r++) for (let i = 0; i < n; i++) settle(i, gap, 0.8);
+    return soften([...off], 3, 2);
+}
+
+export function coastPath() {
+    const line = centreLine(), n = line.length, centre = [];
+    line.forEach((p, i) => { const a = line[mod(i - 1, n)], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[2] - a[2]); centre.push({ x: p[0], y: p[1], z: p[2], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }); });
+    // 휨: 오른쪽으로 돌면 양수 (1/반지름)
+    const bend = soften(centre.map((c, i) => { const a = centre[mod(i - 2, n)], b = centre[(i + 2) % n]; return Math.atan2(a.fx * b.fz - a.fz * b.fx, a.fx * b.fx + a.fz * b.fz) / (STEP * 4); }), 2);
+    centre.forEach((c, i) => { c.bend = bend[i]; c.s = i * STEP; });
+    const off = racingOffsets(line, HALF - 3.2);
+    const points = centre.map((c, i) => [c.x - c.fz * off[i], c.y, c.z + c.fx * off[i], HALF + off[i], HALF - off[i]]).filter((_, i) => i % 2 === 0 || n % 2 && i === n - 1);
+    return { centre, off, points };
+}

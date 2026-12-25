@@ -1,0 +1,41 @@
+import { TRACK_PATH } from './track-path.js';
+import { coastPath } from './coast-path.js';
+import { TrackLine } from './track-line.js';
+
+// 서킷 목록. 페이지를 열 때 하나를 고르고, 바꾸면 페이지를 다시 연다.
+
+function spa() {
+    const line = new TrackLine(TRACK_PATH), start = { x: 1909.4692459009184, z: 1835.2055302532408 };
+    return {
+        id: 'spa', name: 'Spa-Francorchamps', line,
+        start: { x: 1908.6024632831025, z: 1844.1873402258923, rotation: -1.57 + Math.PI },
+        finish: { start, end: { x: 1909.621491001581, z: 1868.2498139538054 } },
+        pitFinish: { start, end: { x: 1909.8, z: 1916 } }, // 피트 레인에서는 벽 너머까지 이어진 결승선을 쓴다. 자동 주행 중에만 인정해 지름길로 쓸 수 없다
+        splits: [{ point: { x: -2449.531559541525, z: 1734.8179596580999 }, normal: { x: -1, z: 0 } }, { point: { x: -1348.5439309560843, z: -1411.0272020081534 }, normal: { x: 0, z: -1 } }],
+        // 광고판을 세울 곳 [시작, 끝, 왼쪽 -1 / 오른쪽 1]
+        boards: [[80, 480, -1], [1500, 1780, -1], [2700, 3000, 1], [6000, 6260, -1], [7600, 7850, -1], [8900, 9200, 1], [11700, 11950, -1], [13000, 13250, 1], [15300, 15600, -1], [17700, 18000, -1]],
+        pits: true, ranked: true, clearNight: 0,
+    };
+}
+
+function coast() {
+    const path = coastPath(), line = new TrackLine(path.points), at = (s, lat = 0) => line.sample(s, lat, {}), across = s => { const p = at(s); return { point: { x: p.x, z: p.z }, normal: { x: Math.sin(p.heading), z: Math.cos(p.heading) } }; };
+    const grid = at(-0.9, -5), p = at(0), a = at(0, -p.left - 5), b = at(0, p.right + 5);
+    const finish = { start: { x: a.x, z: a.z }, end: { x: b.x, z: b.z } };
+    return {
+        id: 'coast', name: 'Kysman Coast', line, path,
+        start: { x: grid.x, z: grid.z, rotation: grid.heading }, finish, pitFinish: finish,
+        splits: [across(line.length * 0.34), across(line.length * 0.67)],
+        boards: [[2450, 2700, 1], [3300, 3560, -1], [4300, 4600, 1], [6000, 6250, -1], [7300, 7560, 1], [8600, 9000, -1], [9700, 10050, 1], [11700, 11900, -1], [12900, 13150, 1], [13800, 14050, -1]],
+        pits: false, ranked: false, clearNight: 1, // 맑은 날에는 밤 레이스
+    };
+}
+
+const CIRCUITS = { spa, coast }, KEY = 'f1_circuit';
+export const CIRCUIT_IDS = Object.keys(CIRCUITS);
+export function chooseCircuit(id) { try { localStorage.setItem(KEY, id); } catch (e) {} }
+export function currentCircuit() {
+    let id = new URLSearchParams(location.search).get('circuit');
+    try { if (CIRCUITS[id]) chooseCircuit(id); else id = localStorage.getItem(KEY); } catch (e) {}
+    return (CIRCUITS[id] || spa)();
+}

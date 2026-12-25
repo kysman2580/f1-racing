@@ -876,7 +876,7 @@
         </header>
         <div class="start-main">
             <h2>Formula racing<br>simulator</h2>
-            <p>F1-style racing on the 1992 Spa circuit, with qualifying, pit stops and overtake mode. Free in your browser.</p>
+            <p>F1-style racing at Spa and on a night circuit by the sea, with qualifying, pit stops and overtake mode. Free in your browser.</p>
             <div class="start-form">
                 <input type="text" id="nicknameInput" class="modal-input" placeholder="Nickname" aria-label="Nickname, 3 to 12 characters" maxlength="12" autocomplete="username" />
                 <button type="button" id="nicknamePlayBtn" class="btn-primary">Join race</button>
@@ -1040,6 +1040,8 @@
         </div>
         <div class="garage-side">
             <div class="race-options" id="raceOptions">
+                <fieldset id="circuitOption"><legend>Circuit</legend>
+                    <button type="button" data-circuit="spa">Spa</button><button type="button" data-circuit="coast">Coast</button></fieldset>
                 <fieldset data-option="mode"><legend>Mode</legend>
                     <button type="button" data-value="race">Race vs AI</button><button type="button" data-value="time">Time Attack</button></fieldset>
                 <fieldset data-option="level"><legend>AI</legend>
@@ -1255,8 +1257,8 @@
     import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/DRACOLoader.js';
     import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/libs/meshopt_decoder.module.js';
 
-    import { TRACK_PATH } from './js/track-path.js';
-    import { TrackLine } from './js/track-line.js';
+    import { chooseCircuit, currentCircuit } from './js/circuits.js';
+    import { buildCoast } from './js/coast.js';
     import { AI_CARS, AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
     import { raceStats, traitOf } from './js/car-traits.js';
@@ -1363,7 +1365,7 @@
 
         createSky(scene, () => renderer, IS_TOUCH, envMap => {
             skyEnvMap = envMap;
-            if (weather.wet > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
+            if (weather.wet > 0.5 || weather.night > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
             carEnvMap = skyEnvMap;
             carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
             if (trackLook) trackLook.setEnvironment(carEnvMap);
@@ -1563,7 +1565,7 @@
         const loader = gltfLoader;
 
         // ========== Spa-Francorchamps 실사 스케일·GPS 앵커·지면 고정 ==========
-        const TRACK_DISPLAY_NAME = 'Spa-Francorchamps';  // HUD에 표시할 트랙 이름 (F1 스타일)
+        const circuit = currentCircuit();
         const TRACK_MAP_PATH = IS_TOUCH ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
         const SPA_CIRCUIT_LENGTH_M = 6940;      // 실주로 길이 6.94 km
         const USE_REAL_WORLD_SCALE = true;       // true면 트랙을 6.94km 기준으로 스케일
@@ -1574,36 +1576,22 @@
         const TRACK_ROAD_USE_MAX_Y = true;     // true=도로면이 bbox 맨 위(max.y)에 있음 → y=0에 맞춤. false=맨 아래(min.y)에 맞춤
         const TRACK_FLIP_X = false;            // X축 뒤집기 안 함 (원래대로)
         const TRACK_SCALE_FALLBACK = 0.1;
-        // Spa 1992: 스폰은 1번 스타트. 랩 완주/피니시 = FINISH_LINE_SEGMENT 가로선을 넘을 때
-        const TRACK_START_POSITION = { x: 1908.6024632831025, z: 1844.1873402258923 }; // 1번 섹터 스타트/스폰 위치
+        const TRACK_START_POSITION = circuit.start;
         const SPLIT_COOLDOWN_SEC = 1;    // 스플릿 중복 방지 (초)
         const SPLIT_NEAR_RADIUS = 150;  // 스플릿 지점에서 이 거리(m) 이내일 때만 통과 인정 (정확히 한 점이 아니라 구역 통과로 인정)
         const LAP_TIME_TOLERANCE_SEC = 0.05; // S1+S2+S3 ≈ 랩타임 검증 허용 오차
         const DEBUG_TIMING = false;      // true면 S1/S2/FINISH 통과 시 콘솔 로그 (렉 유발 가능)
 
-        // 스플릿 라인: point(직선 위 한 점), normal(진행 방향 수직, 단위벡터). 부호 변화 distPrev*distCurr<0 && distCurr>0 이면 정방 통과.
-        function _norm2(x, z) {
-            const len = Math.sqrt(x * x + z * z);
-            return len > 1e-6 ? { x: x / len, z: z / len } : { x: 0, z: 0 };
-        }
+        // 스플릿 라인: point(직선 위 한 점), normal(진행 방향, 단위벡터). 부호 변화 distPrev*distCurr<0 && distCurr>0 이면 정방 통과.
         // 주행 순서: 시작 → S1끝 → S2끝 → 피니시(아래 선분). 피니시는 가로선 선분: 이 선을 넘으면 S3+랩 갱신
-        const FINISH_LINE_SEGMENT = {
-            start: { x: 1909.4692459009184, z: 1835.2055302532408 },
-            end:   { x: 1909.621491001581, z: 1868.2498139538054 }
-        };
-        // 피트 레인에서는 벽 너머까지 이어진 결승선을 쓴다. 자동 주행 중에만 인정해 지름길로 쓸 수 없다.
-        const PIT_FINISH_SEGMENT = { start: FINISH_LINE_SEGMENT.start, end: { x: 1909.8, z: 1916 } };
-        const splitLines = [
-            { id: 'S1', point: { x: -2449.531559541525, z: 1734.8179596580999 }, normal: _norm2(-1, 0) },          // S1 끝
-            { id: 'S2', point: { x: -1348.5439309560843, z: -1411.0272020081534 }, normal: _norm2(0, -1) },        // S2 끝
-        ];
-        const TRACK_START_ROTATION_Y = -1.57 + Math.PI; // 스타트 시 차 방향 (180° 회전)
+        const FINISH_LINE_SEGMENT = circuit.finish;
+        const PIT_FINISH_SEGMENT = circuit.pitFinish;
+        const splitLines = circuit.splits;
+        const TRACK_START_ROTATION_Y = circuit.start.rotation;
         const TRACK_OBSTACLE_HEIGHT = 0.5;      // 도로면보다 이만큼 위에 있으면 장애물(배리어)로 간주
         const PLAYER_COLLISION_RADIUS = 2.5;   // 장애물과의 충돌 반경
 
-        const trackLine = new TrackLine(TRACK_PATH);
-        // 광고판을 세울 곳 [시작, 끝, 왼쪽 -1 / 오른쪽 1]
-        const BOARD_ZONES = [[80, 480, -1], [1500, 1780, -1], [2700, 3000, 1], [6000, 6260, -1], [7600, 7850, -1], [8900, 9200, 1], [11700, 11950, -1], [13000, 13250, 1], [15300, 15600, -1], [17700, 18000, -1]];
+        const trackLine = circuit.line;
         const FINISH_LINE_NEAR_DIST = 25;       // 이 거리 이내면 피니시 구간으로 보고 충돌 패널티 완화
         function distToFinishSegment(x, z) {
             const A = FINISH_LINE_SEGMENT.start, B = FINISH_LINE_SEGMENT.end;
@@ -1911,6 +1899,13 @@
         window.copyMyPosition = copyMyPosition;
 
         function loadTrackMap() {
+            if (circuit.id === 'coast') return new Promise(resolve => setTimeout(() => {
+                coast = buildCoast(circuit.path, trackLine, { anisotropy: Math.min(IS_TOUCH ? 2 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
+                weather.moveLamps(coast.clear);
+                reportProgress('track', { loaded: 1, total: 1, lengthComputable: true });
+                settleTrack(coast.root);
+                resolve(coast.root);
+            }));
             return new Promise((resolve, reject) => {
                 loader.load(TRACK_MAP_PATH, (gltf) => {
                     // console.log('[Track] GLTF 로드됨, 맵 구성 중…');
@@ -1946,36 +1941,39 @@
                     root.position.y += TRACK_POSITION.y;
                     root.position.z += TRACK_POSITION.z;
 
-                    trackMeshes = [];
-                    root.traverse(c => {
-                        if (c.isMesh) {
-                            c.castShadow = PERF_SHADOW_ENABLED;
-                            c.receiveShadow = PERF_SHADOW_ENABLED;
-                            // 비스듬히 보이는 노면이 뭉개지지 않게 한다.
-                            if (c.material.map) c.material.map.anisotropy = Math.min(IS_TOUCH ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
-                            trackMeshes.push(c);
-                        }
-                    });
-                    // console.log('[Track] 메시 개수:', trackMeshes.length);
-                    trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
-                    scene.add(trackLook.forest);
-                    if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
-                    trackContainer.add(root);
-                    trackContainer.updateMatrixWorld(true);
-                    window.trackRoot = root;
-                    buildTrackObstacleBoxes();
-                    shadowCasters = new ShadowCasters(trackMeshes);
-                    scene.add(shadowCasters.group);
-                    placePlayerOnTrack();
-                    dressCircuit(root);
-                    // console.log('[Track] Loaded. floor at y=0');
-                    // console.log('[Track] 19번 스타트라인 찾기: 원하는 위치로 이동한 뒤 콘솔에 copyStartPosition() 입력 → 나온 x,z를 TRACK_START_POSITION에 넣고 F5');
+                    settleTrack(root);
                     resolve(root);
                 }, e => reportProgress('track', e), (err) => {
                     // console.warn('[Track] 맵 로드 실패:', err);
                     reject(err);
                 });
             });
+        }
+
+        let coast = null;
+        /** 다 놓인 서킷에 질감, 충돌, 그림자, 관중을 붙인다. userData.decor인 메시는 보이기만 한다 */
+        function settleTrack(root) {
+            trackMeshes = [];
+            root.traverse(c => {
+                if (c.isMesh && !c.userData.decor) {
+                    c.castShadow = PERF_SHADOW_ENABLED;
+                    c.receiveShadow = PERF_SHADOW_ENABLED;
+                    // 비스듬히 보이는 노면이 뭉개지지 않게 한다.
+                    if (c.material.map) c.material.map.anisotropy = Math.min(IS_TOUCH ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+                    trackMeshes.push(c);
+                }
+            });
+            trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
+            scene.add(trackLook.forest);
+            if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
+            trackContainer.add(root);
+            trackContainer.updateMatrixWorld(true);
+            window.trackRoot = root;
+            buildTrackObstacleBoxes();
+            shadowCasters = new ShadowCasters(trackMeshes);
+            scene.add(shadowCasters.group);
+            placePlayerOnTrack();
+            dressCircuit(root);
         }
 
         let crowd = null, shadowCasters = null;
@@ -1989,7 +1987,9 @@
                 else if (/bldgpw/i.test(m.material.name)) stands.push([m, 5000 * share]);  // 지붕 있는 관중석
                 else if (/twtpa/i.test(m.material.name)) stands.push([m, 4500 * share]);   // 방호벽 뒤
             });
-            if (stands.length) {
+            if (coast) {
+                scene.add(crowd = seatCrowd(coast.stands, () => true, IS_TOUCH));
+            } else if (stands.length) {
                 // 피트 벽과 가드레일 위처럼 코스에 바짝 붙은 낮은 자리에는 아무도 없다
                 const settle = seat => {
                     const [x, y, z] = seat, at = trackLine.locate(x, z), side = Math.sign(at.lateral), p = trackLine.sample(at.s, 0, {});
@@ -2003,7 +2003,7 @@
                 scene.add(crowd = seatCrowd(stands, settle, IS_TOUCH));
             }
             const places = [], p = {};
-            for (const [from, to, side] of BOARD_ZONES) for (let s = from; s < to; s += 7.4) {
+            for (const [from, to, side] of circuit.boards) for (let s = from; s < to; s += 7.4) {
                 // 코스 바깥으로 나가며 가드레일 윗면을 찾는다
                 for (let d = 10; d < 34; d += 0.5) {
                     trackLine.sample(s, side * d, p);
@@ -2416,7 +2416,7 @@
         const ers = new ERS();
         let tow = 0; // 슬립스트림 세기 0~1
         const pitLane = new PitLane(trackLine);
-        const longRace = () => raceOptions.mode === 'race' && raceOptions.laps === '5';
+        const longRace = () => circuit.pits && raceOptions.mode === 'race' && raceOptions.laps === '5';
         let tyres = null;           // Tyres (5랩 레이스가 아니면 null)
         let pitRun = null;          // 피트 레인을 자동으로 달리는 동안의 상태
         let pitChoice = 'medium';
@@ -2695,7 +2695,7 @@
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
             tyreEffects.clear();
-            ghost.load(selectedVehicleId + (raceOptions.mode === 'race' ? '_race' : ''), trackLine);
+            ghost.load((circuit.id === 'spa' ? '' : circuit.id + '_') + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' : ''), trackLine);
             const stats = drivenStats();
             guide.enabled = raceOptions.guide === 'on';
             guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) });
@@ -2989,7 +2989,7 @@
             lastCrossTimeS1 = lastCrossTimeS2 = lastCrossTimeFinish = 0;
             hasLeftFinishLine = false;
             document.getElementById('hudNickname').textContent = playerNickname || '—';
-            document.getElementById('trackName').textContent = TRACK_DISPLAY_NAME;
+            document.getElementById('trackName').textContent = circuit.name;
             var raceEndWrap = document.getElementById('raceEndBtnWrap');
             if (raceEndWrap) raceEndWrap.classList.add('visible');
             document.body.classList.add('racing');
@@ -3021,6 +3021,8 @@
             loadedVehicleId = selectedVehicleId;
             if (loadingEl) loadingEl.style.display = 'none';
             showNicknameScreen();
+            // 서킷을 바꾸느라 다시 연 것이면 바로 차고로
+            try { if (sessionStorage.getItem('f1_to_garage')) { sessionStorage.removeItem('f1_to_garage'); document.getElementById('nicknamePlayBtn').click(); } } catch (e) {}
         }).catch(function (err) {
             // console.error('차량/트랙 초기 로드 실패:', err);
             if (loadingEl) loadingEl.style.display = 'none';
@@ -3162,7 +3164,7 @@
                 document.getElementById('resultModal').classList.add('hidden');
                 endRaceModal.classList.remove('hidden');
                 setPaused(true);
-                var hasRecord = raceOptions.mode === 'time' && bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
+                var hasRecord = circuit.ranked && raceOptions.mode === 'time' && bestLapTime != null && bestLapTime > 0 && bestS1 != null && bestS2 != null && bestS3 != null;
                 var lapMs = hasRecord ? Math.round(bestLapTime * 1000) : 0;
                 var s1Ms = (bestS1 != null && bestS1 > 0) ? Math.round(bestS1 * 1000) : 0;
                 var s2Ms = (bestS2 != null && bestS2 > 0) ? Math.round(bestS2 * 1000) : 0;
@@ -3172,7 +3174,7 @@
                     '<div class="row"><span>S1</span><span>' + msToDisplay(s1Ms) + '</span></div>' +
                     '<div class="row"><span>S2</span><span>' + msToDisplay(s2Ms) + '</span></div>' +
                     '<div class="row"><span>S3</span><span>' + msToDisplay(s3Ms) + '</span></div>' +
-                    (raceOptions.mode === 'race' ? '<p class="modal-desc">' + t('Only Time Attack laps count for the leaderboard.') + '</p>' : '');
+                    (!circuit.ranked ? '<p class="modal-desc">' + t('This circuit has no leaderboard yet.') + '</p>' : raceOptions.mode === 'race' ? '<p class="modal-desc">' + t('Only Time Attack laps count for the leaderboard.') + '</p>' : '');
                 endRaceSubmitBtn.disabled = !hasRecord || !RACING_API_BASE;
             });
 
@@ -3594,10 +3596,10 @@
         const rainLights = [];      // 상대 차 뒤의 깜빡이는 빨간 등
         const _travel = new THREE.Vector3();
         /** 고른 날씨 [비, 밤]. 타임어택은 기록을 비교할 수 있게 늘 맑다. */
-        const chosenWeather = () => raceOptions.mode !== 'race' || raceOptions.weather === 'clear' ? [0, 0] : [1, raceOptions.weather === 'night' ? 1 : 0];
+        const chosenWeather = () => raceOptions.mode !== 'race' || raceOptions.weather === 'clear' ? [0, circuit.clearNight] : [1, raceOptions.weather === 'night' ? 1 : 0];
         /** 차고에서는 고른 날씨가 잠깐 사이에 바뀌어 보인다. 첫 화면은 늘 맑다. */
         function showMenuWeather(dt, start) {
-            const [wet, night] = start ? [0, 0] : chosenWeather(), toward = (now, to) => now + Math.max(-dt * 2.2, Math.min(dt * 2.2, to - now));
+            const [wet, night] = start ? [0, circuit.clearNight] : chosenWeather(), toward = (now, to) => now + Math.max(-dt * 2.2, Math.min(dt * 2.2, to - now));
             setWeather(toward(weather.wet, wet), toward(weather.night, night));
             weather.render(dt, camera, _travel.set(0, 0, 0), [], renderer.domElement.height);
             weather.lightUp(playerLoc.s, player.position, []);
@@ -3605,7 +3607,7 @@
         function setWeather(wet, night = 0) {
             if (weather.wet === wet && weather.night === night) return;
             weather.set(wet, night);
-            const envMap = wet > 0.5 ? weather.environment(night > 0.5 ? 1 : 0) : skyEnvMap;
+            const envMap = wet > 0.5 || night > 0.5 ? weather.environment(night > 0.5 ? 1 : 0) : skyEnvMap;
             if (envMap && envMap !== carEnvMap) {
                 carEnvMap = envMap;
                 carMaterials.forEach(m => { m.envMap = envMap; m.needsUpdate = true; });
@@ -3983,7 +3985,7 @@
                     _hudSectorS3 = _sectorTimesContainer.querySelector('.sector-val[data-sector="S3"]');
                 }
             }
-            if (_hudTrackName && _hudTrackName.textContent === '—') _hudTrackName.textContent = TRACK_DISPLAY_NAME;
+            if (_hudTrackName && _hudTrackName.textContent === '—') _hudTrackName.textContent = circuit.name;
             if (!gameStarted) return;
 
             const speed = Math.abs(playerPhysics.speed * 100).toFixed(0);
@@ -4090,6 +4092,17 @@
         }
 
         for (const b of document.querySelectorAll('#pitPanel button')) b.addEventListener('pointerdown', () => choosePitTyre(b.dataset.tyre));
+
+        // 서킷을 바꾸면 페이지를 다시 열고 곧바로 차고로 돌아온다
+        for (const b of document.querySelectorAll('#circuitOption button')) {
+            b.setAttribute('aria-pressed', String(b.dataset.circuit === circuit.id));
+            b.addEventListener('click', () => {
+                if (b.dataset.circuit === circuit.id) return;
+                chooseCircuit(b.dataset.circuit);
+                try { sessionStorage.setItem('f1_to_garage', '1'); } catch (e) {}
+                location.replace(location.pathname);
+            });
+        }
 
         const menuScene = new MenuScene(trackLine, camera);
         let menuMode = null;        // 'start' | 'garage' | null(주행 중)
@@ -4296,6 +4309,7 @@
                 const red = cars.slice(1).filter(c => { const gap = racers.gap(playerProgress, racers.cars[c.key].progress); return gap > 3 && gap < 160; }).sort((a, b) => racers.gap(racers.cars[b.key].progress, racers.cars[a.key].progress)).slice(0, 2);
                 weather.lightUp(playerLoc.s, player.position, red.map(c => ({ x: c.x - Math.sin(c.heading) * 4, y: c.y + 0.9, z: c.z - Math.cos(c.heading) * 4 })));
             }
+            coast?.update(now / 1000, scene.fog);
             if (crowd) {
                 const { uniforms } = crowd.material;
                 uniforms.uTime.value = now / 1000 % 1000;

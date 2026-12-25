@@ -5,7 +5,7 @@ const KO = {
     // 첫 화면
     'How to play': '게임 방법', 'Leaderboard': '리더보드', 'Feedback · Bug · Idea': '후기 · 버그 · 아이디어',
     'Formula racing': '포뮬러 레이싱', 'simulator': '시뮬레이터',
-    'F1-style racing on the 1992 Spa circuit, with qualifying, pit stops and overtake mode. Free in your browser.':
+    'F1-style racing at Spa and on a night circuit by the sea, with qualifying, pit stops and overtake mode. Free in your browser.':
         '1992년 스파 서킷에서 달리는 F1 스타일 레이스. 예선, 피트스톱, 추월 모드까지 설치 없이 무료로 즐겨 보세요.',
     'Nickname': '닉네임', 'Nickname, 3 to 12 characters': '닉네임, 3~12자', 'Join race': '레이스 참가', 'Hide the address bar': '주소창 숨기기',
     'Fastest laps': '가장 빠른 랩', 'Loading…': '불러오는 중…', 'Terms of Service': '이용약관', 'Privacy Policy': '개인정보처리방침', 'Credits': '제작 정보',
@@ -47,6 +47,7 @@ const KO = {
     'Bruiser': '몸싸움', 'Pushes rivals aside and barely slows down in contact': '상대를 밀어내고, 부딪혀도 거의 느려지지 않아요',
     'Big battery': '대용량 배터리', 'ERS lasts twice as long and recharges twice as fast': 'ERS가 2배 오래가고 2배 빨리 충전돼요',
     'The fastest car on the straights': '직선에서 가장 빨라요', 'Downforce': '다운포스', 'Carries the most speed through corners': '코너에서 속도를 가장 잘 지켜요',
+    'Circuit': '서킷', 'Spa': '스파', 'Coast': '해안', 'This circuit has no leaderboard yet.': '이 서킷은 아직 순위표가 없어요.',
     'Regeneration': '회생 충전', 'ERS recharges three times as fast': 'ERS가 3배 빨리 충전돼요',
     'Slingshot': '새총', 'Slipstream pulls twice as hard': '앞차 뒤에 붙으면 2배로 빨려 들어가요',
     'Old school': '클래식', 'Gains more from slipstream and keeps its speed in contact': '앞차 뒤에서 더 빨라지고, 부딪혀도 덜 느려져요',
