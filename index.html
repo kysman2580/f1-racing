@@ -120,6 +120,14 @@
         @keyframes loading-spin {
             to { transform: rotate(360deg); }
         }
+        /* 서킷을 바꾸는 동안: 갈 서킷의 이름과 모양 */
+        #travel { display: none; flex-direction: column; align-items: flex-start; margin-bottom: 22px; }
+        #travel svg { height: min(34vh, 240px); max-width: 70vw; overflow: visible; }
+        #travel path { fill: none; stroke: #fff; stroke-width: 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+        #travel b { margin-top: 18px; font: 700 clamp(22px, 5vw, 34px)/1.2 "Titillium Web", sans-serif; }
+        #loading.travel #travel { display: flex; }
+        #loading.travel .wordmark { display: none; }
+        #loading.travel #loadingText { font-size: 16px; }
         #loadingText {
             font-size: 22px;
             margin-bottom: 0;
@@ -859,9 +867,24 @@
     <!-- 진입 시 먼저 표시: 차량·트랙 로드 후 닉네임 창으로 전환 -->
     <div id="loading">
         <div class="wordmark">RACE<span>.</span>KYSMAN</div>
+        <div id="travel"><svg aria-hidden="true"><path></path></svg><b></b></div>
         <div class="load-track"><div id="loadBar"></div></div>
         <div id="loadingText" role="status">Loading the circuit…</div>
     </div>
+    <script>
+    // 휴대폰에서 서킷을 바꾸면 페이지를 새로 연다. 열리기 전과 후에 같은 화면을 보여 이어지게 한다
+    function showTravel({ title, text, shape, box }) {
+        const el = document.getElementById('loading');
+        el.querySelector('#travel b').textContent = title;
+        el.querySelector('#travel svg').setAttribute('viewBox', box);
+        el.querySelector('#travel path').setAttribute('d', shape);
+        document.getElementById('loadingText').textContent = text;
+        document.getElementById('loadBar').style.transform = 'scaleX(0)';
+        el.classList.add('travel');
+        el.style.display = '';
+    }
+    try { const to = JSON.parse(sessionStorage.getItem('f1_to_garage')); if (to) showTravel(to); } catch (e) {}
+    </script>
 
     <!-- 첫 화면: 뒤에서는 실제 서킷에서 AI가 달린다 -->
     <div id="nicknameScreen" class="modal-overlay hidden">
@@ -4279,7 +4302,14 @@
             chooseCircuit(id);
             history.replaceState(null, '', location.pathname);
             // 휴대폰은 메모리가 적어 두 서킷을 함께 두지 않고 새로 연다
-            if (IS_TOUCH) { try { sessionStorage.setItem('f1_to_garage', '1'); } catch (e) {} return location.reload(); }
+            if (IS_TOUCH) {
+                changingTo = id;
+                const { points } = buildCircuit(id).line, xs = points.map(p => p[0]), zs = points.map(p => p[2]), x = Math.min(...xs), z = Math.min(...zs);
+                const travel = { title: t(id === 'spa' ? 'Heading to Spa' : 'Heading to the Coast'), text: t('Loading the circuit… {percent}%', { percent: 0 }), box: [x, z, Math.max(...xs) - x, Math.max(...zs) - z].map(Math.round).join(' '), shape: 'M' + points.filter((_, i) => i % 6 === 0).map(p => Math.round(p[0]) + ' ' + Math.round(p[2])).join('L') + 'Z' };
+                try { sessionStorage.setItem('f1_to_garage', JSON.stringify(travel)); } catch (e) {}
+                showTravel(travel);
+                return setTimeout(() => location.reload(), 250); // 이동 화면이 그려진 뒤에
+            }
             worlds.set(circuit.id, keepWorld());
             changingTo = id;
             markCircuit(); updateGarage();
