@@ -24,6 +24,7 @@ const KO = {
     // 도움말
     'How to Play': '게임 방법', 'Controls': '조작', 'Modes': '모드', 'Race': '레이스', 'Vehicles': '차량', 'Close': '닫기',
     'Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.': '드리프트: 100 km/h 이상에서 브레이크와 조향을 함께 하세요. 슬립스트림: 앞차 바로 뒤에 붙으면 더 빨라져요.',
+    '{n} laps': '{n}랩', 'Clear night': '맑은 밤', 'Rainy night': '밤비', 'WINNER!': '우승!', 'FINISH  P{place}': '완주  P{place}', 'Press any key to skip': '아무 키나 누르면 넘어가요', 'Tap to skip': '화면을 누르면 넘어가요',
     'TRACK LIMITS · Warning {n}/{of}': '트랙 이탈 · 경고 {n}/{of}',
     'LAP DELETED · Track limits': '이번 랩 기록 삭제 · 트랙 이탈',
     'LAP DELETED · Go again': '기록이 삭제됐어요. 한 바퀴 더 달려요',

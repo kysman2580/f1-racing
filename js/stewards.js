@@ -20,6 +20,7 @@ export class Stewards {
         this.race = laps > 0;
         this.allowed = (laps >= 5 ? 3 : laps >= 3 ? 2 : 1) + (lenient ? 2 : 0); // 봐주는 경고 수
         this.calm = 0;
+        this.most = lenient ? 3 : Infinity; // 트랙 이탈로 받는 페널티의 최대 횟수
         this.warnings = 0;
         this.total = 0;      // 받은 페널티(초)
         this.served = 0;     // 피트에서 치른 페널티
@@ -73,6 +74,7 @@ export class Stewards {
         if (o.slowest < o.speed * LOST_SPEED || o.speed < 48 || this.calm > 0) return;
         this.calm = CALM;
         this.warnings++;
+        if (this.warnings > this.allowed + this.most) return;
         if (this.warnings > this.allowed) this.punish('limits', events);
         else events.push({ type: 'warning', count: this.warnings, of: this.allowed });
     }

@@ -24,6 +24,11 @@ test('경고를 다 쓰면 이탈할 때마다 5초를 더한다', () => {
 test('쉬움과 휴대폰은 경고가 두 번 더 많다', () => {
     assert.deepEqual(drive(new Stewards(10000, 1, true), [...off, ...off, ...off, ...off]), ['warning', 'warning', 'warning', 'penalty:limits']);
 });
+test('쉬움과 휴대폰은 트랙 이탈 페널티가 15초를 넘지 않는다', () => {
+    const s = new Stewards(10000, 1, true);
+    drive(s, Array(12).fill(off).flat());
+    assert.equal(s.total, 15);
+});
 test('한 번 지적한 뒤 8초 안의 이탈은 다시 세지 않는다', () => {
     assert.deepEqual(drive(new Stewards(10000, 1), [[13, 1, 100], [0, 1, 100], [13, 1, 100], [0, 1, 100]]), ['warning']);
 });

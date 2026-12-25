@@ -1071,6 +1071,7 @@
     <div id="minimapWrap"><canvas id="minimap" width="420" height="340" aria-label="Track map"></canvas></div>
     <div id="raceToast" role="status"></div>
     <div id="flag" role="status"></div>
+    <div id="introTitle" role="status"><b id="introCircuit"></b><span id="introNote"></span><small id="introSkip"></small></div>
     <div id="pitPanel" hidden>
         <b id="pitStatus"></b>
         <div>
@@ -1199,6 +1200,9 @@
     import { buildCircuit, chooseCircuit, currentCircuit } from './js/circuits.js';
     import { buildCoast } from './js/coast.js';
     import { Stewards, YELLOW_BEFORE } from './js/stewards.js';
+    import { Director, FINALE_SECONDS } from './js/director.js';
+    import { PitCrew } from './js/pit-crew.js';
+    import { Flags, Party, crowdFlags } from './js/party.js';
     import { repairSpa } from './js/spa-repairs.js';
     import { buildTrackside } from './js/trackside.js';
     import { warmShaders } from './js/warm-shaders.js';
@@ -1801,7 +1805,7 @@
             dressCircuit(root);
         }
 
-        let crowd = null, shadowCasters = null, trackside = null, glowSet = null;
+        let crowd = null, shadowCasters = null, trackside = null, glowSet = null, flags = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
@@ -1839,6 +1843,8 @@
             trackside = buildTrackside(trackLine, behind, { name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
             glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
+            flags = crowd && crowdFlags(crowd, IS_TOUCH ? 45 : 130);
+            if (flags) stage.add(flags.mesh);
             const places = [], p = {};
             for (const [from, to, side] of circuit.boards) for (let s = from; s < to; s += 7.4) {
                 // 코스 바깥으로 나가며 가드레일 윗면을 찾는다
@@ -2041,6 +2047,7 @@
         }
 
         // ----- AI 상대와 고스트 모델 (폴리곤을 줄인 경량 버전) -----
+        const CREW_COLOURS = { kysman: '#2a62d6', tcrWhite: '#c9ccd2', redBlack: '#cf1a24', white: '#1fa39a', green: '#55b516', electric: '#6a35d8', turbo: '#e0641a', classic: '#d9a514' }; // 차마다 크루의 옷 색
         const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#5fe0d6', '#a4ff4f', '#ffa24a'];
         /** 트랙 옆 전광판에 띄울 순위와 위치 */
         const screenRows = () => (racers && standings.length ? standings : [{ me: true, name: playerNickname || 'YOU' }]).map(r => {
@@ -2216,7 +2223,8 @@
         // 신호등도 시뮬레이션 시계로 진행하므로 일시정지하면 함께 멈춘다.
         let lights = null;
         let ignoreHeldAccel = false;
-        function runF1LightsSequence() {
+        /** intro: 차고나 예선에서 막 왔을 때만 그리드를 소개한다. 다시 시작할 때는 바로 신호로 간다 */
+        function runF1LightsSequence({ intro = false } = {}) {
             leaveMenu();
             lightsOutHappened = false;
             ignoreHeldAccel = true;
@@ -2231,13 +2239,15 @@
             document.body.classList.toggle('auto-gear', raceOptions.gear === 'auto');
             document.getElementById('disqualifyOverlay').classList.add('hidden');
             document.getElementById('f1LightsOverlay').classList.remove('hidden');
+            const introduce = intro && !!racers && !feel.calm;
             const at = [1.4];
             for (let c = 0; c < F1_LIGHTS_COLS; c++) at.push(at[c] + 1 + Math.random() * 0.5);
             lights = { time: 0, step: 0, at };
             startGame(); // 신호 중에도 조작 가능. 불 다 꺼지기 전에 움직이면 실격 처리
+            if (introduce) startIntro();
         }
         function updateLights(dt) {
-            if (!lights) return;
+            if (!lights || director.is('intro')) return;
             lights.time += dt;
             if (lights.step <= F1_LIGHTS_COLS && lights.time >= lights.at[lights.step]) {
                 if (lights.step < F1_LIGHTS_COLS) {
@@ -2400,11 +2410,13 @@
             pedals.accel = playerPhysics.speed > before;
             pedals.brake = pitRun.stage === 'stop' || playerPhysics.speed < before;
             settlePlayer(prevX, prevZ, before);
+            player.position.y += PitCrew.lift(pitRun);
             document.getElementById('pitStatus').textContent = pitRun.stage === 'out' ? t('{tyre} tyres fitted. Go!', { tyre: tyreName(tyres.compound) })
                 : pitRun.stage === 'stop' ? t('Changing tyres  {left}', { left: Math.max(0, pitRun.timer).toFixed(1) }) : t('Pit limiter on. Pick your tyres') + (IS_TOUCH ? '' : ' (1 / 2 / 3)');
             if (pitRun.stage === 'out' && pitRun.d > pitLane.limitTo) document.getElementById('pitPanel').hidden = true;
             if (pitRun.d >= pitLane.release) {
                 pitRun = null;
+                playerLoc = trackLine.locate(player.position.x, player.position.z); // 굽은 피트 길을 지나는 동안 건너편 직선을 따라갔을 수 있다
                 pitExitUntil = raceClock + 9;
                 document.body.classList.remove('pitting');
                 showToast(t('PIT EXIT'), 'good', 1200);
@@ -2477,6 +2489,74 @@
             else if (type === 'giveback') showToast(t('YELLOW FLAG · Let {name} back past', { name: racer.name }), 'bad', 4000);
             else if (type === 'returned') showToast(t('Position returned'), 'good', 1600);
         }
+        // ─── 중계: 출발 전 소개, 피트 크루, 결승 장면 ───
+        const director = new Director(camera), crew = new PitCrew(), party = new Party(IS_TOUCH);
+        let chequered = null, finale = null; // finale: 결승 장면이 끝나면 띄울 결과
+        scene.add(crew.group, party.group);
+        const myPose = () => ({ x: player.position.x, y: player.position.y - PLAYER_HEIGHT_ABOVE_TRACK, z: player.position.z, heading: playerPhysics.rotation });
+        /** 결승선 옆 벽 위의 체커기 */
+        function raiseChequered() {
+            if (chequered) { scene.remove(chequered.mesh); chequered.mesh.geometry.dispose(); chequered.mesh.material.dispose(); }
+            const { start, end } = circuit.finish, long = Math.hypot(end.x - start.x, end.z - start.z), k = 1 - 1.5 / long, at = trackLine.sample(0);
+            chequered = new Flags([{ at: [start.x + (end.x - start.x) * k, at.y + 2.4, start.z + (end.z - start.z) * k], size: 4.2, pair: 'chequered' }]);
+            chequered.mesh.visible = false;
+            scene.add(chequered.mesh);
+        }
+        const boxPose = (run, out = {}) => pitLane.sample(run.box, 16, out);
+        function updateShow(dt, seconds) {
+            const stops = [];
+            if (gameStarted && racers && pitRun) stops.push({ run: pitRun, box: boxPose(pitRun), colour: CREW_COLOURS[selectedVehicleId], band: COMPOUNDS[pitChoice].color, old: COMPOUNDS[tyres.compound].color });
+            if (gameStarted && racers) racers.cars.forEach((c, i) => { if (c.pit) stops.push({ run: c.pit, box: boxPose(c.pit), colour: CREW_COLOURS[AI_CARS[i]], band: COMPOUNDS[c.next || 'medium'].color, old: COMPOUNDS[c.tyres.compound].color }); });
+            crew.update(stops.filter(({ run, box }) => run.d > run.box - 260 && run.d < run.box + 60 && Math.hypot(camera.position.x - box.x, camera.position.z - box.z) < 420), seconds);
+            party.update(dt, seconds);
+            if (!chequered) return;
+            const last = gameStarted && racers && standings.some(r => r.progress > Number(raceOptions.laps) * trackLine.length - 700);
+            chequered.mesh.visible = !!last || !!finale;
+            if (chequered.mesh.visible) chequered.update(seconds, scene.fog);
+        }
+        function startIntro() {
+            const place = racers.cars.filter(c => c.progress > 0).length + 1;
+            document.getElementById('introSkip').textContent = t(IS_TOUCH ? 'Tap to skip' : 'Press any key to skip');
+            document.getElementById('introCircuit').textContent = circuit.name;
+            document.getElementById('introNote').textContent = [t('{n} laps', { n: raceOptions.laps }), t({ clear: circuit.clearNight ? 'Clear night' : 'Clear', rain: 'Rain', night: 'Rainy night' }[raceOptions.weather]), t('You start P{place}', { place })].join('  ·  ');
+            document.body.classList.add('intro');
+            director.play({ kind: 'intro', line: trackLine, front: Math.max(0, ...racers.cars.map(c => c.progress)), done: endIntro });
+        }
+        function endIntro() {
+            document.body.classList.remove('intro');
+            resolution.restart(); // 소개 장면의 무거운 화면으로 화질을 정하지 않는다
+            ignoreHeldAccel = true; // 넘기려고 누른 가속은 떼었다가 다시 눌러야 듣는다
+            snapCameraToStartView();
+            director.cut = true;
+        }
+        /** 누르면 넘어간다. 넘길 장면이 있었으면 true */
+        function skipShow() {
+            if (director.is('intro')) { director.stop(); endIntro(); return true; }
+            if (finale && finale.time > 0.8) { finale.time = FINALE_SECONDS; return true; }
+            return false;
+        }
+        function startFinale(result) {
+            finale = { time: 0, result };
+            showToast(playerPosition === 1 ? t('WINNER!') : t('FINISH  P{place}', { place: playerPosition }), playerPosition <= 3 ? 'good' : '', 4200);
+            document.body.classList.add('finale');
+            if (!feel.calm) director.play({ kind: 'finale', line: trackLine, s: playerLoc.s });
+            if (weather.night > 0.5 && weather.wet < 0.5) party.launch(myPose(), 10);
+            if (playerPosition <= 3) party.throwPaper({ ...trackLine.sample(playerLoc.s + 330), heading: trackLine.sample(playerLoc.s + 330).heading });
+        }
+        function stepShow(dt) {
+            if (finale) {
+                finale.time += dt;
+                if (finale.time >= (feel.calm ? 1.6 : FINALE_SECONDS)) { const { result } = finale; finale = null; document.body.classList.remove('finale'); showResult(result); }
+            }
+            if (pitRun?.stage === 'stop' && !director.scene && cameraMode < 2 && !feel.calm) { const box = boxPose(pitRun); director.play({ kind: 'pitstop', box: { ...box }, run: () => pitRun || {}, done: () => { snapCameraToStartView(); director.cut = true; } }); }
+        }
+        function endShow() {
+            if (director.scene) director.stop();
+            finale = null;
+            party.stop();
+            document.body.classList.remove('intro', 'finale');
+        }
+
         let flagTimer = 0;
         function showFlag(kind) {
             const el = document.getElementById('flag');
@@ -2556,12 +2636,13 @@
                 const rivals = simulateQualifying(trackLine, raceOptions.level, splitPositions).sort((a, b) => a.time - b.time);
                 quali = { rivals, sectors: [0, 1, 2].map(i => Math.min(...rivals.map(r => r.sectors[i]))) };
             }
-            runF1LightsSequence();
+            runF1LightsSequence({ intro: true });
         }
 
         function startRace() {
+            const fromQualifying = !!quali;
             quali = null;
-            runF1LightsSequence();
+            runF1LightsSequence({ intro: fromQualifying });
         }
 
         function finishQualifying(time) {
@@ -2609,6 +2690,8 @@
             standings = [];
             document.getElementById('pauseModal').classList.add('hidden');
             document.getElementById('resultModal').classList.add('hidden');
+            endShow();
+            raiseChequered();
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
             tyreEffects.clear();
@@ -2658,6 +2741,7 @@
             gameStarted = false;
             gameOver = false;
             lights = null;
+            endShow();
             setPaused(true);
             paused = false;
             document.body.classList.remove('racing');
@@ -2689,7 +2773,7 @@
             cars.forEach((c, i) => {
                 const car = rivalCars[i];
                 if (!car) return;
-                car.position.set(c.pose.x, c.pose.y + PLAYER_HEIGHT_ABOVE_TRACK, c.pose.z);
+                car.position.set(c.pose.x, c.pose.y + PLAYER_HEIGHT_ABOVE_TRACK + (c.pit ? PitCrew.lift(c.pit) : 0), c.pose.z);
                 car.rotation.set(-Math.atan(c.pose.slope) + c.pose.pitch, c.pose.heading, c.pose.roll, 'YXZ');
                 // 멀리 있는 차는 바닥 그림자만으로 충분하다. 그림자를 다시 그리는 비용이 크다.
                 const near = car.position.distanceToSquared(shadowCenter) < 45 * 45;
@@ -2839,7 +2923,7 @@
             showFlag('');
             const winner = timeOf(standings[0]);
             radio.reset();
-            showResult({
+            startFinale({
                 title: playerPosition === 1 ? t('🏆 You win!') : t('Finished P{place}', { place: playerPosition }),
                 desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : '') + (penalty ? ' · ' + t('Includes a {n}s penalty', { n: penalty }) : ''),
                 rows: standings.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
@@ -2864,6 +2948,7 @@
                 for (const p of poses) { p.p0.copy(p.p1); p.q0.copy(p.q1); }
                 simStep();
                 capturePoses();
+                if (director.cut) { const own = poses.find(p => p.obj === camera); own.p0.copy(own.p1); own.q0.copy(own.q1); director.cut = false; } // 장면이 바뀔 때는 사이를 잇지 않는다
                 if (gameOver) break;
             }
             const t = simAcc / SIM_STEP;
@@ -2881,6 +2966,7 @@
             updateLights(SIM_STEP);
             updatePlayer();
             updateRace(SIM_STEP);
+            stepShow(SIM_STEP);
             feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow });
             updateCamera();
         }
@@ -3439,6 +3525,7 @@
                 e.stopPropagation();
             }
             setKeyFromEvent(keys, e, true);
+            if (gameStarted && !e.repeat && !['Escape', 'KeyP', 'KeyM', 'KeyR'].includes(e.code) && !document.querySelector('.modal-overlay:not(.hidden)')) skipShow();
         }
         function onKeyUp(e) {
             if (isInputFocused()) return;
@@ -3454,6 +3541,7 @@
         document.addEventListener('keyup', onKeyUp, { capture: true });
 
         // 창을 벗어나면 키가 눌린 채로 남지 않게 한다.
+        window.addEventListener('pointerdown', () => { if (gameStarted && !document.querySelector('.modal-overlay:not(.hidden)')) skipShow(); });
         window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
         window.addEventListener('keydown', (e) => {
             if (!gameStarted || e.repeat || e.ctrlKey || e.metaKey || e.altKey || isInputFocused()) return;
@@ -3574,6 +3662,7 @@
             camera.updateProjectionMatrix();
         }
         function updateCamera() {
+            if (director.step(SIM_STEP, myPose())) return;
             if (cameraMode >= 2) return updateMountedCamera(CAMERA_MODES[cameraMode]);
             const cam = CHASE_CAMERA;
             const topSpeed = F1_GEAR_MAX_SPEED[F1_GEARS - 1];
@@ -3681,6 +3770,13 @@
             }
         }
 
+        /** 완주한 뒤: 레이싱 라인을 따라 스스로 달린다 */
+        function cruise() {
+            if (playerPhysics.speed < 0.05) return;
+            const to = trackLine.sample(playerLoc.s + 16 + playerPhysics.speed * 14), e = Math.atan2(to.x - player.position.x, to.z - player.position.z) - playerPhysics.rotation;
+            playerPhysics.rotation += Math.max(-0.03, Math.min(0.03, Math.atan2(Math.sin(e), Math.cos(e)) * 0.12));
+        }
+
         function updatePlayer() {
             if (gameOver || !gameStarted) return;
 
@@ -3706,10 +3802,11 @@
             const accelHeld = !!(keys['w'] || keys['keyw'] || keys['arrowup'] || pad.accel);
             // 재시작 전부터 누르고 있던 가속은 키를 떼거나 소등될 때까지 무시한다 (의도치 않은 실격 방지).
             if (!accelHeld || lightsOutHappened) ignoreHeldAccel = false;
-            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld && !(falseStart && !lightsOutHappened);
-            const keyBrake = raceFinished ? playerPhysics.speed > 0 : !!(keys['s'] || keys['keys'] || keys['arrowdown'] || pad.brake);
-            const keyLeft = !!(keys['a'] || keys['keya'] || keys['arrowleft']);
-            const keyRight = !!(keys['d'] || keys['keyd'] || keys['arrowright'] || keys['numpad6'] || keys['controlright']);
+            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld && !(falseStart && !lightsOutHappened) && !director.is('intro');
+            if (raceFinished && racers) cruise();
+            const keyBrake = raceFinished ? playerPhysics.speed > (finale && !feel.calm ? 1.15 : 0) : !!(keys['s'] || keys['keys'] || keys['arrowdown'] || pad.brake);
+            const keyLeft = !(raceFinished && racers) && !!(keys['a'] || keys['keya'] || keys['arrowleft']);
+            const keyRight = !(raceFinished && racers) && !!(keys['d'] || keys['keyd'] || keys['arrowright'] || keys['numpad6'] || keys['controlright']);
             const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
             const isForward = playerPhysics.gear >= 1;
             const gearMax = isForward ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
@@ -4023,10 +4120,10 @@
         // ----- 서킷 바꾸기: 차와 화면 효과는 두고 서킷만 갈아 끼운다. 한 번 만든 서킷은 보관했다가 다시 쓴다 -----
         const worlds = new Map();
         let changingTo = null;
-        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
+        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, flags, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
         /** 서킷에 딸린 것을 모두 w의 것으로 바꾼다. 화면에 넣고 빼는 일은 showWorld가 한다 */
         function enterWorld(w) {
-            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet } = w);
+            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, flags } = w);
             Object.assign(trackLine, w.course);
             if (w.lamps) weather.useLamps(w.lamps);
             if (glowSet) showGlow(glowSet);
@@ -4288,11 +4385,12 @@
                     playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0 });
                 }
                 if (racers) rivalLooks.forEach((look, i) => look.update(dt, { speed: racers.cars[i].speed, steer: racers.cars[i].pose.steer }));
+                if (director.scene) guide.mesh.visible = false; // 중계 화면에는 주행 라인이 없다
                 tyreEffects.render(dt);
                 updateHUD();
                 updateTower(dt);
                 document.getElementById('keyHint').classList.toggle('done', raceClock > 8);
-                followShadow(player.position);
+                followShadow(director.is('intro') && director.scene.time < 4.2 && rivalCars[0] ? rivalCars[racers.cars.indexOf(racers.cars.reduce((a, b) => b.progress > a.progress ? b : a))].position : player.position);
                 minimapTime += dt;
                 if (minimapTime > 0.1) {
                     minimapTime = 0;
@@ -4303,10 +4401,10 @@
                 }
             }
 
-            if (!paused) resolution.frame(dt); // 차고에서부터 재서 출발할 때는 이미 이 기기에 맞는 화질이 되게 한다
+            if (!paused && !director.scene) resolution.frame(dt); // 차고에서부터 재서 출발할 때는 이미 이 기기에 맞는 화질이 되게 한다
             if (!gameStarted) updateMenu(dt);
-            const driving = gameStarted && !menuMode, inCockpit = driving && CAMERA_MODES[cameraMode] === 'Cockpit';
-            if (driving) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow);
+            const driving = gameStarted && !menuMode, inCockpit = driving && !director.scene && CAMERA_MODES[cameraMode] === 'Cockpit';
+            if (driving && !director.scene) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow);
             else feel.lines.visible = false;
             if (driving) {
                 const forward = playerPhysics.speed * 60;
@@ -4325,6 +4423,8 @@
             }
             coast?.update(now / 1000, scene.fog, directionalLight, ambientLight);
             trackside?.update(now / 1000, screenRows, screenNote);
+            flags?.update(now / 1000, scene.fog);
+            updateShow(paused ? 0 : dt, now / 1000);
             if (crowd) {
                 const { uniforms } = crowd.material;
                 uniforms.uTime.value = now / 1000 % 1000;
@@ -4343,7 +4443,7 @@
                 if (inCockpit) rearView.renderMirror(scene, player, resolution.level > 2);
                 renderer.render(scene, camera);
             }
-            if (film) cinema.end({ speed: feel.calm || paused || !driving || !resolution.tier.blur ? 0 : Math.max(0, Math.min(1, (Math.abs(playerPhysics.speed) - 0.8) / 2)), night: weather.night, fair: 1 - weather.wet, keep: inCockpit ? 0 : 1, time: now / 1000 });
+            if (film) cinema.end({ speed: feel.calm || paused || !driving || director.scene || !resolution.tier.blur ? 0 : Math.max(0, Math.min(1, (Math.abs(playerPhysics.speed) - 0.8) / 2)), night: weather.night, fair: 1 - weather.wet, keep: inCockpit ? 0 : 1, time: now / 1000 });
             if (inCockpit && !lookingBack) {
                 cockpit.prepare();
                 cockpit.light(player, carEnvMap, weather.wet, weather.night);
@@ -4371,7 +4471,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get stewards() { return stewards; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get stewards() { return stewards; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, crew, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }
