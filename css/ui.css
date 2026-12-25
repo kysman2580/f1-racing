@@ -205,3 +205,14 @@ body.racing #raceFeed { display: flex; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* 신호 중에 멈추면 신호등이 창을 가리지 않게 한다 */
 body:has(.modal-overlay:not(.hidden)) #f1LightsOverlay { visibility: hidden; }
+
+/* ----- 깃발과 페널티 ----- */
+#flag { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); z-index: 110; padding: 8px 20px; border-radius: 4px; font-size: 18px; font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap; }
+#flag.yellow { opacity: 1; background: #ffd400; color: #14161a; }
+#flag.green { opacity: 1; background: #1fa85a; color: #fff; }
+body:not(.racing) #flag { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { #flag.yellow { animation: flag-wave 0.7s steps(2) 6; } }
+@keyframes flag-wave { from { background: #ffd400; } to { background: #fff2a0; } }
+#tower .g[data-penalty]::after { content: attr(data-penalty); margin-left: 6px; padding: 0 4px; border-radius: 3px; background: #d3222a; color: #fff; font-weight: 700; }
+#currentLapTime.deleted { color: #ff7a6b; text-decoration: line-through; }
+body.touch #flag { top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); font-size: 14px; padding: 5px 14px; }

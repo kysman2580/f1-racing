@@ -3,6 +3,7 @@
 //   dive:   앞차 안쪽으로 늦게 브레이크를 밟고 들어간다
 //   mistake: 브레이크가 너무 늦어 바깥으로 밀려난다. 뒤에서 압박하면 더 자주 나온다
 import { HALF_LENGTH, halfWidthOf, overlap } from './car-contact.js';
+import { YELLOW_AFTER, YELLOW_BEFORE } from './stewards.js';
 import { Tyres } from './tyres.js';
 
 const LEVELS = {
@@ -30,6 +31,8 @@ const TIGHT_RADIUS = 210;  // 이보다 급하면 작전을 거는 코너로 본
 const DIVE_DELAY = 9;      // 늦게 브레이크를 밟는 거리
 const MISTAKE_DELAY = 24;
 export const GRID_GAP = 16;
+const SPIN_SHARE = 0.16;   // 브레이크 실수 가운데 스핀으로 번지는 몫
+const SPIN_TURN = 1.7, SPIN_REST = 2.6; // 한 바퀴 도는 시간과, 다시 출발하기까지 서 있는 시간(초)
 
 export class AIRacers {
     /** grid: 출발 순서대로 적은 이름 목록. 플레이어는 'me'. 없으면 AI는 무작위, 플레이어는 맨 뒤 */
@@ -71,6 +74,8 @@ export class AIRacers {
                 overtake: 0, // 남은 추월 모드(초)
                 nudged: 0,   // 플레이어가 뒤에서 받은 뒤 남은 시간(초). 같은 충돌을 여러 번 세지 않는다
                 pose: {},
+                spin: null,  // 스핀 중이면 { time, dir, out }
+                yaw: 0,      // 스핀으로 돌아간 각도
                 side: 0,     // 옆으로 움직이는 속도
                 view: null,  // 화면에 보일 자세(관성이 있는 값)
             };
@@ -88,6 +93,8 @@ export class AIRacers {
             if (car.pit) { this.drivePits(car, dt); continue; }
             const s = this.line.wrap(car.progress);
             if (car.tyres && s >= this.pitLane.entry && s < this.pitLane.entry + 20 && this.wantsPit(car, finishDistance)) { this.enterPits(car); continue; }
+            if (car.spin) { this.spinning(car, s, dt, others); continue; }
+            const yellow = this.underYellow(s);
             const i = this.line.indexAt(s);
             const grip = car.tyres ? car.tyres.grip : 1;
             const [left, right] = this.roomAhead(i);
@@ -100,8 +107,9 @@ export class AIRacers {
             if (inCorner && plan === 'mistake') target *= 0.8;
             else if (inCorner && plan === 'defend') target *= 0.97;
             if (target < car.top * 0.99) target *= grip;
+            if (yellow) target = Math.min(target * 0.86, car.top * 0.8);
             // 추월 모드는 직선에서만 쓴다.
-            const straight = target >= car.top * 0.99, boosting = straight && car.overtake > 0;
+            const straight = !yellow && target >= car.top * 0.99, boosting = straight && car.overtake > 0;
             const towed = straight && others.some(o => { const gap = this.gap(car.progress, o.progress); return gap > 6 && gap < 48 && Math.abs(o.lateral - car.lateral) < 4; });
             const top = car.top * (1 + (boosting ? 0.05 : 0) + (towed ? 0.04 : 0));
             if (straight) target = top;
@@ -125,7 +133,7 @@ export class AIRacers {
                 }
                 if (gap <= 0 || gap > 14 + car.speed * 0.8) continue;
                 const side = car.lateral - o.lateral;
-                if (plan !== 'mistake' && gap < nearest && o.speed < car.speed + 6 && Math.abs(side) < width + 2) {
+                if (plan !== 'mistake' && (!yellow || o.spin) && gap < nearest && o.speed < car.speed + 6 && Math.abs(side) < width + 2) {
                     nearest = gap;
                     const goRight = o.lateral + width + 2.5, goLeft = o.lateral - width - 2.5;
                     const canRight = goRight <= right, canLeft = goLeft >= -left;
@@ -156,7 +164,8 @@ export class AIRacers {
             else {
                 if (plan === 'mistake' && !car.lockup && car.speed > target + 8) {
                     car.lockup = 0.9;
-                    this.events.push({ type: 'mistake', racer: car });
+                    if (raceTime > 20 && !this.cars.some(c => c.spin) && Math.random() < SPIN_SHARE) this.startSpin(car);
+                    this.events.push({ type: car.spin ? 'spin' : 'mistake', racer: car });
                 }
                 car.speed = Math.max(target, car.speed - BRAKE * dt);
             }
@@ -205,11 +214,45 @@ export class AIRacers {
             v.roll += (Math.max(-0.045, Math.min(0.045, v.turn * car.speed * 0.0006)) - v.roll) * Math.min(1, dt * 6);
             this.line.sample(car.progress, v.lat, pose);
         }
-        pose.heading = v.heading;
-        pose.slope = v.slope;
+        pose.heading = v.heading + car.yaw;
+        pose.slope = v.slope * Math.cos(car.yaw);
         pose.roll = v.roll;
         pose.pitch = v.pitch;
         pose.steer = Math.max(-1, Math.min(1, -v.turn * 1.1)); // 앞바퀴가 꺾인 정도
+    }
+
+    /** 황색기 구간: 스핀한 차의 조금 앞에서부터 */
+    underYellow(s) {
+        return this.cars.some(c => { if (!c.spin) return false; const d = this.line.wrap(this.line.wrap(c.progress) - s); return d < YELLOW_BEFORE || d > this.line.length - YELLOW_AFTER; });
+    }
+
+    /** 황색기를 부른 차들 */
+    get incidents() { return this.cars.filter(c => c.spin).map(c => ({ racer: c, at: this.line.wrap(c.progress) })); }
+
+    startSpin(car) {
+        const out = car.corner ? -car.corner.side : Math.sign(car.lateral) || 1;
+        car.spin = { time: 0, out, dir: out };
+        car.lockup = SPIN_TURN;
+    }
+
+    /** 한 바퀴 돌며 코너 바깥 가장자리에 섰다가, 뒤가 비면 다시 달린다 */
+    spinning(car, s, dt, others) {
+        const { spin } = car, t = spin.time += dt, [left, right] = this.roomAhead(this.line.indexAt(s));
+        car.lockup = Math.max(0, SPIN_TURN - t);
+        const k = Math.min(1, t / SPIN_TURN);
+        car.yaw = spin.dir * Math.PI * 2 * (1 - (1 - k) ** 2.2);
+        const edge = spin.out > 0 ? right - 0.5 : -(left - 0.5);
+        car.speed = Math.max(0, car.speed - BRAKE * 0.75 * dt);
+        const drift = Math.max(-1, Math.min(1, edge - car.lateral)) * Math.min(9, car.speed * 0.16) * dt;
+        car.lateral += drift;
+        car.lane = car.lateral; car.side = 0;
+        car.progress += car.speed * dt;
+        if (k < 1 || t < SPIN_TURN + SPIN_REST || car.speed > 0.5) return;
+        // 달려오는 차가 있으면 보내고 나간다. 끝없이 기다리지는 않는다
+        const coming = others.some(o => { const gap = this.gap(car.progress, o.progress); return o !== car && !o.pit && o.speed > 15 && gap < 4 && gap > -150; });
+        if (coming && t < 14) return;
+        car.spin = null; car.yaw = 0; car.lockup = 0;
+        car.corner = car.plan = null;
     }
 
     wantsPit(car, finishDistance) {
@@ -276,7 +319,7 @@ export class AIRacers {
         }
         const pressed = close < 10 + car.speed * 0.45;
         if (Math.random() < car.errors * (pressed ? 1.8 : 1)) car.plan = 'mistake';
-        else if (ahead < 12 + car.speed * 0.2 && Math.random() < car.attack) car.plan = 'dive';
+        else if (!this.underYellow(s) && ahead < 12 + car.speed * 0.2 && Math.random() < car.attack) car.plan = 'dive';
         else if (pressed && Math.random() < car.defend) {
             car.plan = 'defend';
             this.events.push({ type: 'defend', racer: car, against: behind });

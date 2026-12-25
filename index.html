@@ -962,7 +962,9 @@
                     <h3>Race</h3>
                     <p data-t="overtake"><b>Overtake mode</b>: finish a sector within one second of the car ahead and your ERS is stronger for four seconds.</p>
                     <p data-t="pits"><b>Pit stops</b>: tyres wear out in 5-lap races. Turn right into the pit lane after the last corner and pick a fresh set. The car drives itself.</p>
-                    <p>When the F1-style lights go out, go! Moving before that results in disqualification.</p>
+                    <p>When the lights go out, go! Moving early costs five seconds in a race, and restarts qualifying and Time Attack.</p>
+                    <p data-t="rules"><b>Track limits</b>: keep at least one wheel inside the white lines. A race gives you a few warnings, then five seconds each time. In qualifying and Time Attack the lap is deleted.</p>
+                    <p data-t="flags"><b>Yellow flag</b>: a car has stopped ahead. Do not overtake until you are past it, or give the place back.</p>
                     <p>Off the track you hit grass: speed is limited and grip is reduced.</p>
                     <p>Only Time Attack laps can be submitted to the leaderboard.</p>
                     <p class="help-sector-caption">Sector layout (S1, S2, S3)</p>
@@ -1172,6 +1174,7 @@
     
     <div id="minimapWrap"><canvas id="minimap" width="420" height="340" aria-label="Track map"></canvas></div>
     <div id="raceToast" role="status"></div>
+    <div id="flag" role="status"></div>
     <div id="pitPanel" hidden>
         <b id="pitStatus"></b>
         <div>
@@ -1309,6 +1312,7 @@
 
     import { buildCircuit, chooseCircuit, currentCircuit } from './js/circuits.js';
     import { buildCoast } from './js/coast.js';
+    import { Stewards, YELLOW_BEFORE } from './js/stewards.js';
     import { repairSpa } from './js/spa-repairs.js';
     import { buildTrackside } from './js/trackside.js';
     import { warmShaders } from './js/warm-shaders.js';
@@ -1754,8 +1758,10 @@
                 lastCrossTimeS1 = nowMs;
                 const s1Time = currentTime - lastFinishTime;
                 showSplit(0, s1Time, bestS1);
-                if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
-                if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
+                if (!stewards.voided) {
+                    if (sessionBestS1 == null || s1Time < sessionBestS1) sessionBestS1 = s1Time;
+                    if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
+                }
                 lastS1Time = currentTime;
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S1 cross at ' + s1Time.toFixed(2) + 's!');
             }
@@ -1766,8 +1772,10 @@
                 lastCrossTimeS2 = nowMs;
                 const s2Time = currentTime - lastS1Time;
                 showSplit(1, s2Time, bestS2);
-                if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
-                if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
+                if (!stewards.voided) {
+                    if (sessionBestS2 == null || s2Time < sessionBestS2) sessionBestS2 = s2Time;
+                    if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
+                }
                 lastS2Time = currentTime;
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S2 cross at ' + s2Time.toFixed(2) + 's!');
             }
@@ -1783,6 +1791,7 @@
                     lapStartSessionTime = currentTime;
                     hasLeftFinishLine = true;
                     ghost.startLap();
+                    stewards.lap();
                     return;
                 }
                 // S1, S2를 순서대로 지나지 않았으면 랩으로 인정하지 않는다.
@@ -1794,9 +1803,12 @@
                 const lapTime = currentTime - lastFinishTime;
 
                 showSplit(2, s3Time, bestS3);
-                if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
-                if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
-                if (bestLapTime == null || lapTime < bestLapTime) bestLapTime = lapTime;
+                const deleted = stewards.lap();
+                if (!deleted) {
+                    if (sessionBestS3 == null || s3Time < sessionBestS3) sessionBestS3 = s3Time;
+                    if (bestS3 == null || s3Time < bestS3) bestS3 = s3Time;
+                    if (bestLapTime == null || lapTime < bestLapTime) bestLapTime = lapTime;
+                }
 
                 // 검증: S1+S2+S3 ≈ 랩타임 (오차 >0.05s 시 콘솔 에러). last* 갱신 전에 검증
                 const s1ThisLap = lastS1Time - lastFinishTime;
@@ -1809,7 +1821,7 @@
                 // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('FINISH cross! Lap ' + (lapCount + 1) + ', lap time ' + lapTime.toFixed(2) + 's, S3 ' + s3Time.toFixed(2) + 's');
 
                 lapCount++;
-                onLapComplete(lapTime);
+                onLapComplete(lapTime, deleted);
                 lastFinishTime = currentTime;
                 lastS1Time = currentTime;
                 lastS2Time = currentTime;
@@ -2545,6 +2557,9 @@
         let pitExitUntil = 0;       // 피트에서 나온 직후에는 코스 이탈로 보지 않는다
         let guideGrip = 1;
         let control = null;         // RaceControl (타임어택이면 null)
+        let stewards = null;        // 심판
+        let rivalTouched = false;   // 이번 스텝에 상대 차와 닿았는지
+        let falseStart = false;     // 부정 출발로 소등까지 묶여 있는지
         const radio = new TeamRadio(document.getElementById('radio'), () => engineAudio.radio());
         let splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
         let towerTime = 0;
@@ -2615,6 +2630,9 @@
             const at = pitLane.entryAt(player.position.x, player.position.z);
             if (!at || playerPhysics.speed <= 0 || Math.sin(playerPhysics.rotation) * circuit.pits.dir < 0.3) return;
             pitRun = pitLane.start({ ...at, speed: playerPhysics.speed * 60, box: 2 });
+            const owed = stewards.serve(); // 페널티는 타이어를 갈기 전에 서서 치른다
+            pitRun.timer += owed;
+            if (owed) showToast(t('Serving a {n}s penalty', { n: owed }), 'bad', 2600);
             choosePitTyre(Tyres.suggest(lapsLeft()));
             document.getElementById('pitPanel').hidden = false;
             document.body.classList.add('pitting');
@@ -2677,6 +2695,7 @@
                 return true;
             });
             if (!contact) return;
+            rivalTouched = true;
             hitStrength = Math.max(hitStrength, contact.strength);
             const speed = contact.speed / 60;
             if (playerPhysics.speed > speed) {
@@ -2691,6 +2710,36 @@
                 const turn = Math.atan2(velocity.x, velocity.z) - playerPhysics.rotation;
                 playerPhysics.rotation += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.15;
             }
+        }
+
+        /** 심판의 판정을 화면과 무전으로 알린다 */
+        function runStewards(dt) {
+            const [left, right] = circuit.edges(playerLoc.s);
+            const me = { s: playerLoc.s, lateral: playerLoc.lateral, left, right, halfWidth: halfWidthOf(selectedVehicleId), speed: playerPhysics.speed * 60, moved: Math.abs(playerPhysics.speed), hit: rivalTouched, excused: !!pitRun || raceClock < pitExitUntil || !hasLeftFinishLine && !racers };
+            rivalTouched = false;
+            for (const e of stewards.step(dt, me, racers ? racers.cars.map(c => ({ racer: c, gap: racers.gap(playerProgress, c.progress), pit: !!c.pit })) : [], racers ? racers.incidents : [])) judge(e);
+        }
+        const PENALTY_REASON = { limits: 'Track limits', cut: 'Cutting the track', start: 'False start', yellow: 'Overtaking under yellow' };
+        function judge({ type, count, of, why, seconds, racer }) {
+            if (type === 'warning') showToast(t('TRACK LIMITS · Warning {n}/{of}', { n: count, of }), 'bad', 2600);
+            else if (type === 'void') showToast(t('LAP DELETED · Track limits'), 'bad', 2600);
+            else if (type === 'penalty') {
+                showToast(t('+{n}s PENALTY · {why}', { n: seconds, why: t(PENALTY_REASON[why]) }), 'bad', 3400);
+                buzz(80);
+                radio.say('penalty' + stewards.total, tyres && lapsLeft() > 1 ? t('Five second penalty. We can serve it at the pit stop.') : t('Five second penalty. It is added to our finish time.'), { urgent: true });
+            }
+            else if (type === 'yellow') { showFlag('yellow'); radio.say('yellow', t('Yellow flag! A car has spun ahead. No overtaking.'), { urgent: true, every: 20 }); }
+            else if (type === 'green') { showFlag('green'); }
+            else if (type === 'giveback') showToast(t('YELLOW FLAG · Let {name} back past', { name: racer.name }), 'bad', 4000);
+            else if (type === 'returned') showToast(t('Position returned'), 'good', 1600);
+        }
+        let flagTimer = 0;
+        function showFlag(kind) {
+            const el = document.getElementById('flag');
+            clearTimeout(flagTimer);
+            el.className = kind;
+            el.textContent = kind === 'yellow' ? t('YELLOW FLAG · No overtaking') : kind === 'green' ? t('GREEN FLAG') : '';
+            if (kind === 'green') flagTimer = setTimeout(() => { el.className = ''; }, 1800);
         }
 
         /** 레이스 이벤트를 추월 모드와 팀 라디오로 옮긴다. */
@@ -2711,7 +2760,8 @@
             // 바로 앞뒤 차의 작전과 실수
             for (const { type, racer, against } of racers.events) {
                 const gap = racers.gap(playerProgress, racer.progress);
-                if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', t('{name} locked up! Go for it!', { name: racer.name }), { urgent: true, every: 8 });
+                if (type === 'spin' && gap > YELLOW_BEFORE) radio.say('spin', t('{name} has spun. Watch for yellow flags.', { name: racer.name }), { every: 10 });
+                else if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', t('{name} locked up! Go for it!', { name: racer.name }), { urgent: true, every: 8 });
                 else if (type === 'pit' && Math.abs(gap) < 260) radio.say('rivalpit', t(gap > 0 ? '{name} ahead is going into the pits.' : '{name} behind is going into the pits.', { name: racer.name }), { every: 15 });
                 else if (type === 'defend' && against.me) radio.say('blocking', t('{name} is covering the inside. Try the outside.', { name: racer.name }), { every: 25 });
             }
@@ -2847,6 +2897,9 @@
             document.body.classList.remove('pitting');
             showTyreColor();
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
+            stewards = new Stewards(trackLine.length, racers ? Number(raceOptions.laps) : 0, IS_TOUCH || raceOptions.level === 'easy');
+            rivalTouched = falseStart = false;
+            showFlag('');
             calledPosition = positionHeld = 0;
             towerOrder.clear();
             radio.reset();
@@ -2956,6 +3009,7 @@
             stuckTime = offTrack ? stuckTime + dt : 0;
             if (stuckTime > 2) { showToast(t(IS_TOUCH ? 'Tap “Back to track”' : 'Press T to return to the track')); stuckTime = 0; }
 
+            if (lightsOutHappened && !raceFinished) runStewards(dt);
             updateFeedback();
         }
 
@@ -3009,10 +3063,16 @@
             engineAudio.others(heard, SIM_STEP);
         }
 
-        function onLapComplete(lapTime) {
+        /** deleted: 트랙을 벗어나 기록이 삭제된 랩 */
+        function onLapComplete(lapTime, deleted) {
             if (racers) {
                 if (!raceFinished && lapCount - 1 >= Number(raceOptions.laps)) return finishRace();
                 showToast(t('LAP {n}  {time}', { n: lapCount - 1, time: formatTime(lapTime) }));
+                return;
+            }
+            if (deleted) {
+                ghost.startLap();
+                showToast(t(quali ? 'LAP DELETED · Go again' : 'LAP DELETED'), 'bad', 3000);
                 return;
             }
             const record = ghost.finishLap(lapTime);
@@ -3025,15 +3085,19 @@
             const total = Number(raceOptions.laps) * trackLine.length;
             const me = { me: true, name: playerNickname || 'YOU', progress: total, finishTime: raceClock };
             if (control.entry(me).sectors < Number(raceOptions.laps) * 3) control.lap(me, raceClock); // 마지막 랩은 결승선에서 바로 끝나 아직 적히지 않았다
-            standings = rankRacers([...racers.cars, me]);
-            playerPosition = standings.findIndex(r => r.me) + 1;
+            for (const e of stewards.close()) judge(e);
+            const penalty = stewards.pending;
+            me.finishTime += penalty;
             // 아직 달리는 차는 지금까지의 평균 속도로 도착 시간을 추정한다.
             const timeOf = r => r.finishTime !== null ? r.finishTime : raceClock + (total - r.progress) / Math.max(1, r.progress / raceClock);
+            standings = [...racers.cars, me].sort((a, b) => timeOf(a) - timeOf(b));
+            playerPosition = standings.indexOf(me) + 1;
+            showFlag('');
             const winner = timeOf(standings[0]);
             radio.reset();
             showResult({
                 title: playerPosition === 1 ? t('🏆 You win!') : t('Finished P{place}', { place: playerPosition }),
-                desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : ''),
+                desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : '') + (penalty ? ' · ' + t('Includes a {n}s penalty', { n: penalty }) : ''),
                 rows: standings.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
                 next: t('Race again'),
             });
@@ -3898,8 +3962,11 @@
 
             // 불이 다 꺼지기 전에 출발(속도 발생) 시 실격 (speed 단위: 표시 km/h의 1/100)
             if (!lightsOutHappened && Math.abs(playerPhysics.speed) > F1_DISQUALIFY_SPEED_INTERNAL) {
-                triggerDisqualify();
-                return;
+                if (!racers) { triggerDisqualify(); return; }
+                // 레이스에서는 제자리에 묶어 두고 시간 페널티를 준다
+                if (!falseStart) { falseStart = true; const events = []; stewards.punish('start', events); events.forEach(judge); }
+                playerPhysics.speed = 0;
+                playerPhysics.velocity.set(0, 0, 0);
             }
 
             // 상대 차에 밀린 거리까지 이어서 재야 그 사이에 넘은 결승선을 놓치지 않는다.
@@ -3915,7 +3982,7 @@
             const accelHeld = !!(keys['w'] || keys['keyw'] || keys['arrowup'] || pad.accel);
             // 재시작 전부터 누르고 있던 가속은 키를 떼거나 소등될 때까지 무시한다 (의도치 않은 실격 방지).
             if (!accelHeld || lightsOutHappened) ignoreHeldAccel = false;
-            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld;
+            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld && !(falseStart && !lightsOutHappened);
             const keyBrake = raceFinished ? playerPhysics.speed > 0 : !!(keys['s'] || keys['keys'] || keys['arrowdown'] || pad.brake);
             const keyLeft = !!(keys['a'] || keys['keya'] || keys['arrowleft']);
             const keyRight = !!(keys['d'] || keys['keyd'] || keys['arrowright'] || keys['numpad6'] || keys['controlright']);
@@ -4150,6 +4217,7 @@
             if (_hudLapCount && _hudLastLapCount !== lapStr) { _hudLapCount.textContent = lapStr; _hudLastLapCount = lapStr; }
             const currLapSec = survivalTime - lapStartSessionTime;
             const currLapStr = formatLapTime(currLapSec);
+            if (_hudCurrentLapTime) _hudCurrentLapTime.classList.toggle('deleted', stewards.voided);
             if (_hudCurrentLapTime && _hudLastCurrentLapStr !== currLapStr) { _hudCurrentLapTime.textContent = currLapStr; _hudLastCurrentLapStr = currLapStr; }
             const bestStr = formatLapTime(control ? control.myBestLap : bestLapTime);
             if (_hudBestLapTime && _hudLastBestLapStr !== bestStr) { _hudBestLapTime.textContent = bestStr; _hudLastBestLapStr = bestStr; }
@@ -4485,6 +4553,7 @@
             el.replaceChildren(...standings.map((r, i) => {
                 const gap = i ? control.gap(standings[0], r) : null;
                 const li = towerRow(i + 1, r.me ? '#ff3a2f' : RIVAL_COLORS[racers.cars.indexOf(r)], r.name, r.pit || (r.me && pitRun) ? t('PIT') : i === 0 ? t('Leader') : gap === null ? '' : '+' + gap.toFixed(1));
+                if (r.me && stewards.pending) li.lastChild.dataset.penalty = '+' + stewards.pending;
                 if (r.me) li.className = 'me';
                 // 휴대폰에서는 내 앞뒤 차만 보인다.
                 else if (Math.abs(i - Math.max(1, Math.min(standings.length - 2, playerPosition - 1))) > 1) li.className = 'far';
@@ -4596,7 +4665,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get stewards() { return stewards; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }
