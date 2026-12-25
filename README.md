@@ -34,7 +34,7 @@ python -m http.server 5401
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오.
 - `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 서킷만 가벼운 `scene-m.glb`를 불러오고, 차는 면을 줄인 `opt/m/`을 쓴다
 - `js/car-look.js`: 차 밑의 접지 그림자
-- `js/circuits.js`: 서킷 목록(스파, 해안)과 출발선·섹터·광고판 자리. 차고에서 고르면 페이지를 다시 연다. `?circuit=coast`로 바로 열 수 있다
+- `js/circuits.js`: 서킷 목록(스파, 해안)과 출발선·섹터·광고판 자리. `?circuit=coast`로 바로 열 수 있다 차고에서 바꾸면 페이지를 다시 열지 않고 서킷에 딸린 것만 갈아 끼운다(index.html의 raiseWorld, showWorld). 휴대폰은 메모리 때문에 새로 연다
 - `js/coast-path.js`, `js/coast.js`: 코드로 그린 해안 야간 서킷. 꼭짓점과 코너 반지름(`CORNERS`)만 고치면 도로, 벽, AI 라인, 미니맵이 함께 바뀐다. 피트와 순위표는 아직 없다
 - `js/track-look.js`: 서킷의 노면·잔디 질감, 타이어 자국, 재질 반사
 - `js/sky.js`: 실제 하늘 사진(Poly Haven, CC0)과 햇빛 방향, 차체에 비칠 환경맵

@@ -208,8 +208,10 @@ export function bakeGlow(lights, lite) {
     }
     for (let k = 0, i = 0, t = 0; k < W * H; k++, i += 4, t += 5) { if (!sum[t + 4]) continue; for (let q = 0; q < 3; q++) data[i + q] = 255 * Math.sqrt(Math.min(1, sum[t + q] / GLOW_MOST)); data[i + 3] = 255 * (sum[t + 3] / sum[t + 4] - y0) / tall; }
     const map = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
-    GLOW.map.value?.dispose(); GLOW.map.value = map; GLOW.area.value.set(x0, z0, 1 / w, 1 / d); GLOW.ground.value.set(y0, tall);
+    return showGlow({ map, area: new THREE.Vector4(x0, z0, 1 / w, 1 / d), ground: new THREE.Vector2(y0, tall) });
 }
+/** 구워 둔 불빛 지도를 쓴다 */
+export function showGlow(baked) { GLOW.map.value = baked.map; GLOW.area.value.copy(baked.area); GLOW.ground.value.copy(baked.ground); return baked; }
 const GLOW_HEAD = 'uniform sampler2D uGlow; uniform vec4 uGlowArea; uniform vec2 uGlowGround;';
 export const GLOW_POOL = GLOW_MOST.toFixed(1);
 export const useGlow = shader => Object.assign(shader.uniforms, { uGlow: GLOW.map, uGlowArea: GLOW.area, uGlowGround: GLOW.ground });

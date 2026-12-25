@@ -1277,7 +1277,7 @@
     import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/DRACOLoader.js';
     import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/libs/meshopt_decoder.module.js';
 
-    import { chooseCircuit, currentCircuit } from './js/circuits.js';
+    import { buildCircuit, chooseCircuit, currentCircuit } from './js/circuits.js';
     import { buildCoast } from './js/coast.js';
     import { buildTrackside } from './js/trackside.js';
     import { warmShaders } from './js/warm-shaders.js';
@@ -1302,7 +1302,7 @@
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
-    import { bakeGlow, enhanceTrack } from './js/track-look.js';
+    import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
@@ -1387,7 +1387,6 @@
         scene.fog = new THREE.Fog(0xa8c4d6, SCENE_FOG_NEAR, SCENE_FOG_FAR);
         scene.background = new THREE.Color(0x87ceeb); // 스카이박스 안 나올 때 기본 하늘색
 
-        let skyReady; const skyLoaded = Promise.race([new Promise(done => { skyReady = done; }), new Promise(done => setTimeout(done, 8000))]);
 
         // near·far: far가 너무 크면 멀리 지형이 깨져 보이고, 너무 작으면 스카이박스(SKYBOX_SCALE 10000)가 잘려서 하늘이 안 보임
         const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 1, 90000);
@@ -1429,8 +1428,8 @@
         const entityManager = new YUKA.EntityManager();
 
         // 트랙·오브젝트를 담는 그룹 (AR/GPS 제거 후 단순화)
-        const trackContainer = new THREE.Group();
-        scene.add(trackContainer);
+        let stage = new THREE.Group(); // 지금 서킷에 딸린 것 전부
+        scene.add(stage);
 
         // 위에서는 하늘빛, 아래에서는 땅에서 반사된 빛
         const ambientLight = new THREE.HemisphereLight(0xa9c8ea, 0x5c5a45, 0.85);
@@ -1583,16 +1582,17 @@
         const loader = gltfLoader;
 
         // ========== Spa-Francorchamps 실사 스케일·GPS 앵커·지면 고정 ==========
-        const circuit = currentCircuit();
-        if (circuit.clearNight) skyReady(); // 밤에만 달리는 곳에는 낮 하늘이 필요 없다
-        else createSky(scene, () => renderer, IS_TOUCH, envMap => {
+        let circuit = currentCircuit(), skyLoaded = null;
+        /** 낮 하늘은 필요한 서킷을 처음 열 때 만든다 */
+        const needSky = () => skyLoaded ||= Promise.race([new Promise(done => setTimeout(done, 8000)), new Promise(done => createSky(scene, () => renderer, IS_TOUCH, envMap => {
             skyEnvMap = envMap;
-            skyReady();
+            done();
             if (weather.wet > 0.5 || weather.night > 0.5) return; // 이미 비 오는 하늘을 비추고 있다
             carEnvMap = skyEnvMap;
             carMaterials.forEach(m => { m.envMap = carEnvMap; m.needsUpdate = true; });
             if (trackLook) trackLook.setEnvironment(carEnvMap);
-        });
+        }))]);
+        if (!circuit.clearNight) needSky();
         const TRACK_MAP_PATH = IS_TOUCH ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
         const SPA_CIRCUIT_LENGTH_M = 6940;      // 실주로 길이 6.94 km
         const USE_REAL_WORLD_SCALE = true;       // true면 트랙을 6.94km 기준으로 스케일
@@ -1603,7 +1603,7 @@
         const TRACK_ROAD_USE_MAX_Y = true;     // true=도로면이 bbox 맨 위(max.y)에 있음 → y=0에 맞춤. false=맨 아래(min.y)에 맞춤
         const TRACK_FLIP_X = false;            // X축 뒤집기 안 함 (원래대로)
         const TRACK_SCALE_FALLBACK = 0.1;
-        const TRACK_START_POSITION = circuit.start;
+        let TRACK_START_POSITION = circuit.start;
         const SPLIT_COOLDOWN_SEC = 1;    // 스플릿 중복 방지 (초)
         const SPLIT_NEAR_RADIUS = 150;  // 스플릿 지점에서 이 거리(m) 이내일 때만 통과 인정 (정확히 한 점이 아니라 구역 통과로 인정)
         const LAP_TIME_TOLERANCE_SEC = 0.05; // S1+S2+S3 ≈ 랩타임 검증 허용 오차
@@ -1611,14 +1611,14 @@
 
         // 스플릿 라인: point(직선 위 한 점), normal(진행 방향, 단위벡터). 부호 변화 distPrev*distCurr<0 && distCurr>0 이면 정방 통과.
         // 주행 순서: 시작 → S1끝 → S2끝 → 피니시(아래 선분). 피니시는 가로선 선분: 이 선을 넘으면 S3+랩 갱신
-        const FINISH_LINE_SEGMENT = circuit.finish;
-        const PIT_FINISH_SEGMENT = circuit.pitFinish;
-        const splitLines = circuit.splits;
-        const TRACK_START_ROTATION_Y = circuit.start.rotation;
+        let FINISH_LINE_SEGMENT = circuit.finish;
+        let PIT_FINISH_SEGMENT = circuit.pitFinish;
+        let splitLines = circuit.splits;
+        let TRACK_START_ROTATION_Y = circuit.start.rotation;
         const TRACK_OBSTACLE_HEIGHT = 0.5;      // 도로면보다 이만큼 위에 있으면 장애물(배리어)로 간주
         const PLAYER_COLLISION_RADIUS = 2.5;   // 장애물과의 충돌 반경
 
-        const trackLine = circuit.line;
+        const trackLine = circuit.line; // 서킷을 바꾸면 내용만 바뀐다. 여러 곳에서 이 하나를 함께 쓴다
         const FINISH_LINE_NEAR_DIST = 25;       // 이 거리 이내면 피니시 구간으로 보고 충돌 패널티 완화
         function distToFinishSegment(x, z) {
             const A = FINISH_LINE_SEGMENT.start, B = FINISH_LINE_SEGMENT.end;
@@ -1925,14 +1925,14 @@
         window.copySectorPosition = copySectorPosition;
         window.copyMyPosition = copyMyPosition;
 
-        function loadTrackMap() {
-            if (circuit.id === 'coast') return new Promise(resolve => setTimeout(() => {
+        /** settle: 받은 지형을 놓는 함수 */
+        function loadTrackMap(target = circuit, settle = settleTrack) {
+            if (target.id === 'coast') return new Promise((resolve, reject) => setTimeout(() => { try { settle(() => {
                 coast = buildCoast(circuit.path, trackLine, { anisotropy: Math.min(IS_TOUCH ? 2 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
                 weather.moveLamps(coast.clear);
                 reportProgress('track', { loaded: 1, total: 1, lengthComputable: true });
-                settleTrack(coast.root);
-                resolve(coast.root);
-            }));
+                return coast.root;
+            }); resolve(); } catch (err) { reject(err); } }));
             return new Promise((resolve, reject) => {
                 loader.load(TRACK_MAP_PATH, (gltf) => {
                     // console.log('[Track] GLTF 로드됨, 맵 구성 중…');
@@ -1968,8 +1968,7 @@
                     root.position.y += TRACK_POSITION.y;
                     root.position.z += TRACK_POSITION.z;
 
-                    settleTrack(root);
-                    resolve(root);
+                    try { settle(() => root); resolve(root); } catch (err) { reject(err); }
                 }, e => reportProgress('track', e), (err) => {
                     // console.warn('[Track] 맵 로드 실패:', err);
                     reject(err);
@@ -1979,7 +1978,9 @@
 
         let coast = null;
         /** 다 놓인 서킷에 질감, 충돌, 그림자, 관중을 붙인다. userData.decor인 메시는 보이기만 한다 */
-        function settleTrack(root) {
+        function settleTrack(raise) {
+            coast = null;
+            const root = raise();
             trackMeshes = [];
             root.traverse(c => {
                 if (c.isMesh && !c.userData.decor) {
@@ -1991,24 +1992,24 @@
                 }
             });
             trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
-            scene.add(trackLook.forest);
+            stage.add(trackLook.forest);
             if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
-            trackContainer.add(root);
-            trackContainer.updateMatrixWorld(true);
+            stage.add(root);
+            stage.updateMatrixWorld(true);
             // 서킷은 움직이지 않으니 매 프레임 위치를 다시 계산하지 않는다 (관람차만 빼고)
             (function rest(o) { if (o.userData.moving) return; o.matrixAutoUpdate = false; o.children.forEach(rest); })(root);
             window.trackRoot = root;
             buildTrackObstacleBoxes();
             shadowCasters = new ShadowCasters(trackMeshes);
-            scene.add(shadowCasters.group);
+            stage.add(shadowCasters.group);
             placePlayerOnTrack();
             dressCircuit(root);
         }
 
-        let crowd = null, shadowCasters = null, trackside = null;
+        let crowd = null, shadowCasters = null, trackside = null, glowSet = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
-            scene.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
+            stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
             const stands = [], share = IS_TOUCH ? 0.3 : 1;
             root.traverse(m => {
                 if (!m.isMesh) return;
@@ -2017,7 +2018,7 @@
                 else if (/twtpa/i.test(m.material.name)) stands.push([m, 4500 * share]);   // 방호벽 뒤
             });
             if (coast) {
-                scene.add(crowd = seatCrowd(coast.stands, () => true, IS_TOUCH));
+                stage.add(crowd = seatCrowd(coast.stands, () => true, IS_TOUCH));
             } else if (stands.length) {
                 // 피트 벽과 가드레일 위처럼 코스에 바짝 붙은 낮은 자리에는 아무도 없다
                 const settle = seat => {
@@ -2029,7 +2030,7 @@
                     seat[2] += Math.sin(p.heading) * side * 2.4;
                     return Math.abs(at.lateral) > 24;
                 };
-                scene.add(crowd = seatCrowd(stands, settle, IS_TOUCH));
+                stage.add(crowd = seatCrowd(stands, settle, IS_TOUCH));
             }
             // 방호벽 바로 뒤의 자리. 스파에서는 코스 바깥으로 나가며 가드레일을 찾는다
             const behind = (s, side) => {
@@ -2041,8 +2042,8 @@
             // 스파의 조명탑도 가드레일 뒤로 물린다
             if (!coast) weather.moveLamps((x, z, side) => { const at = trackLine.locate(x, z), p = behind(at.s, side); return p ? [p.x, p.y, p.z] : [x, trackLine.points[at.index][1], z]; });
             trackside = buildTrackside(trackLine, behind, { name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
-            scene.add(trackside.group);
-            bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
+            stage.add(trackside.group);
+            glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
             const places = [], p = {};
             for (const [from, to, side] of circuit.boards) for (let s = from; s < to; s += 7.4) {
                 // 코스 바깥으로 나가며 가드레일 윗면을 찾는다
@@ -2055,7 +2056,7 @@
                     break;
                 }
             }
-            if (places.length) scene.add(raiseBoards(places));
+            if (places.length) stage.add(raiseBoards(places));
         }
 
         // 첫 로딩 진행률 (맵이 대부분을 차지한다)
@@ -2493,12 +2494,12 @@
             shadow.camera.updateProjectionMatrix();
             shadow.needsUpdate = true; shadow.autoUpdate = tier.shadow;
         });
-        const minimap = new Minimap(document.getElementById('minimap'), trackLine);
+        let minimap = new Minimap(document.getElementById('minimap'), trackLine);
         const ghost = new Ghost();
         const guide = new RacingLineGuide(scene, trackLine);
         const ers = new ERS();
         let tow = 0; // 슬립스트림 세기 0~1
-        const pitLane = new PitLane(trackLine);
+        let pitLane = new PitLane(trackLine);
         const longRace = () => circuit.pits && raceOptions.mode === 'race' && raceOptions.laps === '5';
         let tyres = null;           // Tyres (5랩 레이스가 아니면 null)
         let pitRun = null;          // 피트 레인을 자동으로 달리는 동안의 상태
@@ -2507,7 +2508,7 @@
         let guideGrip = 1;
         let control = null;         // RaceControl (타임어택이면 null)
         const radio = new TeamRadio(document.getElementById('radio'), () => engineAudio.radio());
-        const splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
+        let splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
         let towerTime = 0;
         const towerOrder = new Map(); // 차 → { place, moved, left }
         let calledPosition = 0, positionHeld = 0;
@@ -3105,7 +3106,7 @@
         ]).then(async function () {
             loadedVehicleId = selectedVehicleId;
             // 하늘이 준비된 뒤에 셰이더를 만든다. 먼저 만들면 하늘이 비치기 시작할 때 전부 다시 만들게 된다
-            await skyLoaded;
+            if (!circuit.clearNight) await needSky();
             setWeather(0, circuit.clearNight);
             resolution.apply(resolution.tier);
             cinema.resize();
@@ -3418,6 +3419,7 @@
             document.getElementById('buyTerms').hidden = !buying;
             btn.disabled = locked && !(buying && agree.checked);
             btn.textContent = !locked ? t('Start race') : buying ? t('Buy for {price} with PayPal', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale');
+            if (changingTo) { btn.disabled = true; btn.textContent = t('Loading…'); }
         }
         /** 잠긴 유료 차량도 3D로 미리 볼 수 있다. 결제는 구매 버튼을 눌러야 진행된다. */
         function selectVehicle(id) {
@@ -4187,16 +4189,84 @@
 
         for (const b of document.querySelectorAll('#pitPanel button')) b.addEventListener('pointerdown', () => choosePitTyre(b.dataset.tyre));
 
-        // 서킷을 바꾸면 페이지를 다시 열고 곧바로 차고로 돌아온다
-        for (const b of document.querySelectorAll('#circuitOption button')) {
-            b.setAttribute('aria-pressed', String(b.dataset.circuit === circuit.id));
-            b.addEventListener('click', () => {
-                if (b.dataset.circuit === circuit.id) return;
-                chooseCircuit(b.dataset.circuit);
-                try { sessionStorage.setItem('f1_to_garage', '1'); } catch (e) {}
-                location.replace(location.pathname);
-            });
+        // ----- 서킷 바꾸기: 차와 화면 효과는 두고 서킷만 갈아 끼운다. 한 번 만든 서킷은 보관했다가 다시 쓴다 -----
+        const worlds = new Map();
+        let changingTo = null;
+        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
+        /** 서킷에 딸린 것을 모두 w의 것으로 바꾼다. 화면에 넣고 빼는 일은 showWorld가 한다 */
+        function enterWorld(w) {
+            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet } = w);
+            Object.assign(trackLine, w.course);
+            if (w.lamps) weather.useLamps(w.lamps);
+            if (glowSet) showGlow(glowSet);
+            TRACK_START_POSITION = circuit.start; TRACK_START_ROTATION_Y = circuit.start.rotation;
+            FINISH_LINE_SEGMENT = circuit.finish; PIT_FINISH_SEGMENT = circuit.pitFinish;
+            splitLines = circuit.splits; splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
         }
+        async function raiseWorld(id) {
+            const target = buildCircuit(id), { line } = target;
+            if (!target.clearNight) await needSky();
+            let made = null;
+            await loadTrackMap(target, raise => {
+                const now = keepWorld(), at = player.position.clone(), facing = player.quaternion.clone();
+                try {
+                    enterWorld({ circuit: target, stage: new THREE.Group(), coast: null, trackMeshes: [], trackObstacleMeshes: [], course: { points: line.points, count: line.count, dist: line.dist, length: line.length } });
+                    weather.buildLamps(target.lampHeight);
+                    settleTrack(raise);
+                    made = keepWorld();
+                } finally { enterWorld(now); player.position.copy(at); player.quaternion.copy(facing); playerPhysics._lastSurfaceHit = null; }
+            });
+            made.stage.updateMatrixWorld(true);
+            await warm([made.stage, scene.getObjectByName('clear sky')].filter(Boolean), true).catch(() => {});
+            return made;
+        }
+        function showWorld(w) {
+            scene.remove(stage);
+            enterWorld(w);
+            scene.add(stage);
+            const sky = scene.getObjectByName('clear sky');
+            if (sky) sky.visible = !circuit.clearNight;
+            rearView.skipped = null;
+            minimap = new Minimap(document.getElementById('minimap'), trackLine);
+            pitLane = new PitLane(trackLine);
+            document.getElementById('trackName').textContent = circuit.name;
+            const [wet, night] = chosenWeather();
+            setWeather(wet, night);
+            if (carEnvMap && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
+            resolution.apply(resolution.tier);
+            resolution.restart();
+            menuScene.reset();
+            enterMenu(menuMode || 'garage');
+            window.trackRoot = stage;
+        }
+        function markCircuit() {
+            for (const b of document.querySelectorAll('#circuitOption button')) { b.setAttribute('aria-pressed', String(b.dataset.circuit === (changingTo || circuit.id))); b.disabled = !!changingTo; }
+        }
+        async function changeCircuit(id) {
+            if (id === circuit.id || changingTo) return;
+            chooseCircuit(id);
+            history.replaceState(null, '', location.pathname);
+            // 휴대폰은 메모리가 적어 두 서킷을 함께 두지 않고 새로 연다
+            if (IS_TOUCH) { try { sessionStorage.setItem('f1_to_garage', '1'); } catch (e) {} return location.reload(); }
+            worlds.set(circuit.id, keepWorld());
+            changingTo = id;
+            markCircuit(); updateGarage();
+            try {
+                if (!worlds.has(id)) {
+                    await new Promise(done => setTimeout(done, 60)); // 버튼이 눌린 모습부터 보여준다
+                    worlds.set(id, await raiseWorld(id));
+                }
+                showWorld(worlds.get(id));
+            } catch (err) {
+                console.error('circuit change failed', err);
+                chooseCircuit(circuit.id);
+                showToast(t('Load failed. Refresh (F5) to retry.'));
+            }
+            changingTo = null;
+            markCircuit(); updateGarage();
+        }
+        markCircuit();
+        for (const b of document.querySelectorAll('#circuitOption button')) b.addEventListener('click', () => changeCircuit(b.dataset.circuit));
 
         const menuScene = new MenuScene(trackLine, camera);
         let menuMode = null;        // 'start' | 'garage' | null(주행 중)
@@ -4451,7 +4521,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, pitLane, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, isGrassMesh, getTrackSurfaceHit,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

@@ -36,6 +36,7 @@ function coast() {
 const CIRCUITS = { spa, coast }, KEY = 'f1_circuit';
 export const CIRCUIT_IDS = Object.keys(CIRCUITS);
 export function chooseCircuit(id) { try { localStorage.setItem(KEY, id); } catch (e) {} }
+export const buildCircuit = id => CIRCUITS[id]();
 export function currentCircuit() {
     let id = new URLSearchParams(location.search).get('circuit');
     try { if (CIRCUITS[id]) chooseCircuit(id); else id = localStorage.getItem(KEY); } catch (e) {}

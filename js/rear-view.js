@@ -37,8 +37,8 @@ export class RearView {
             scene.traverse(m => { if (m.isMesh && !Array.isArray(m.material) && SKIP.test(m.material.name)) this.skipped.push(m); });
         }
         // 비구름은 거울이 보는 거리보다 멀리 있다. 맑은 하늘을 감추고 안개색으로 채운다.
-        const stormy = scene.fog.near < 200, sky = this.sky ||= scene.getObjectByName('clear sky');
-        if (sky) sky.visible = !stormy;
+        const stormy = scene.fog.near < 200, sky = this.sky ||= scene.getObjectByName('clear sky'), shown = sky?.visible;
+        if (sky) sky.visible = shown && !stormy;
         for (const m of this.skipped) m.visible = false;
         car.visible = false;
         scene.background = null;
@@ -50,7 +50,7 @@ export class RearView {
         renderer.setClearColor(_clear, alpha);
         renderer.shadowMap.autoUpdate = shadows;
         scene.background = background;
-        if (sky) sky.visible = true;
+        if (sky) sky.visible = shown;
         car.visible = true;
         for (const m of this.skipped) m.visible = true;
     }

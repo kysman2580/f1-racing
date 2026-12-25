@@ -29,11 +29,17 @@ export class Weather {
         this.buildRain(lite ? 420 : 1100);
         this.buildSpray(lite ? 190 : 640);
         this.buildLens(lite ? 26 : 44);
-        this.buildLamps();
+        this.buildLamps(tall);
     }
 
-    /** 코스를 따라 양쪽에 번갈아 선 조명탑 */
-    buildLamps() {
+    /** 서킷을 바꿀 때 조명탑 한 벌을 챙겨 두거나(lampSet) 다시 꺼내 쓴다(useLamps) */
+    get lampSet() { const { tall, lampGap, lamps, lampGroup, bank, glow, pole } = this; return { tall, lampGap, lamps, lampGroup, bank, glow, pole }; }
+    useLamps(set) { this.lampGroup.visible = false; Object.assign(this, set); this.lampGroup.visible = this.night > 0.01; }
+
+    /** 코스를 따라 양쪽에 번갈아 선 조명탑. tall: 높이 */
+    buildLamps(tall = LAMP_HEIGHT) {
+        if (this.lampGroup) this.lampGroup.visible = false;
+        this.tall = tall;
         const { line } = this, count = Math.floor(line.length / LAMP_GAP), p = {};
         this.lampGap = line.length / count;
         this.lamps = Array.from({ length: count }, (_, i) => {
