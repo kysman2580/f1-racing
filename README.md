@@ -8,9 +8,15 @@ python -m http.server 5401
 ```
 브라우저에서 http://localhost:5401 을 엽니다. (index.html을 더블클릭으로 열면 3D 모델을 불러오지 못합니다.)
 
-## 복구되지 않은 것
-- `recorded-path.js`: AI 경로 파일. 이제 `js/track-path.js`가 대신하므로 필요 없음
-- 기록·피드백 API 서버(`racing-api.kysman2580.workers.dev`): 별도 Cloudflare Worker라 이 폴더에 없음. Cloudflare 대시보드 > Workers에서 코드를 확인할 수 있습니다.
+기록·피드백·결제 API 서버는 별도 비공개 저장소 `racing-api`(Cloudflare Workers)에 있습니다.
+
+## 검사
+```
+npm test          # 규칙, 피트, AI 레이스, 서킷, 번역과 파일 연결 (몇 초, 설치할 것 없음)
+npm install       # 처음 한 번
+npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울한 페널티를 찾는다 (약 1분)
+```
+배포하기 전에 둘 다 통과해야 합니다.
 
 ## 구조
 - `index.html`: 화면, 차량 물리, 랩 판정, 레이스 진행
@@ -35,8 +41,8 @@ python -m http.server 5401
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오.
 - `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 서킷만 가벼운 `scene-m.glb`를 불러오고, 차는 면을 줄인 `opt/m/`을 쓴다
 - `js/car-look.js`: 차 밑의 접지 그림자
-- `js/circuits.js`: 서킷 목록(스파, 해안)과 출발선·섹터·광고판 자리. `?circuit=coast`로 바로 열 수 있다 차고에서 바꾸면 페이지를 다시 열지 않고 서킷에 딸린 것만 갈아 끼운다(index.html의 raiseWorld, showWorld). 휴대폰은 메모리 때문에 새로 연다
-- `js/coast-path.js`, `js/coast.js`: 코드로 그린 해안 야간 서킷. 꼭짓점과 코너 반지름(`CORNERS`)만 고치면 도로, 벽, AI 라인, 미니맵이 함께 바뀐다. 피트와 순위표는 아직 없다
+- `js/circuits.js`: 서킷 목록(스파, 해안)과 출발선·섹터·광고판 자리. `?circuit=coast`로 바로 열 수 있다. 차고에서 바꾸면 페이지를 다시 열지 않고 서킷에 딸린 것만 갈아 끼운다(index.html의 raiseWorld, showWorld). 휴대폰은 메모리 때문에 새로 연다
+- `js/coast-path.js`, `js/coast.js`: 코드로 그린 해안 야간 서킷. 꼭짓점과 코너 반지름(`CORNERS`)만 고치면 도로, 벽, AI 라인, 미니맵이 함께 바뀐다. 피트 길은 `pitRoad`, 바깥벽은 `pitEdge`
 - `js/track-look.js`: 서킷의 노면·잔디 질감, 타이어 자국, 재질 반사
 - `js/sky.js`: 실제 하늘 사진(Poly Haven, CC0)과 햇빛 방향, 차체에 비칠 환경맵
 - `js/grove.js`: 여덟 방향 그림으로 그리는 나무와 야자수. 그림과 바닥 사진(`assets/nature/`)은 `tools/bake-nature.mjs`로 만든다 (원본 Poly Haven, CC0)
@@ -45,8 +51,9 @@ python -m http.server 5401
 - `js/quality.js`: 프레임이 밀리면 화질을 여섯 단계로 낮추고, 여유가 생기면 다시 올린다. 고른 단계는 다음 접속 때도 쓴다
 - 배포: `node tools/pack-site.mjs <폴더>`로 배포용 폴더를 만든다. 코드를 버전별 주소에 두어 옛 파일과 섞이지 않는다
 - `js/shadow-casters.js`: 서킷 그림자를 구역마다 합쳐 그리기 호출을 줄인다
-- `js/driver-aids.js`: 주행 라인 표시, ERS 부스트, 느린 PC용 자동 해상도 조절
-- `js/collision-grid.js`: 바닥·벽 충돌 검사
+- `js/driver-aids.js`: 주행 라인 표시와 ERS 부스트
+- `js/collision-grid.js`: 바닥·벽 충돌 검사. 벽을 가로지르면 되돌리는 안전장치는 `index.html`의 `holdInside`
+- `js/spa-repairs.js`: 스파 모델에서 가드레일이 끊긴 곳과 빠진 땅을 메운다
 - `js/ghost.js`, `js/minimap.js`, `js/effects.js`: 고스트, 미니맵, 연기·스키드 마크
 - `js/cockpit.js`, `js/driver-arms.js`: 1인칭 조종석, 핸들, 장갑 낀 손과 팔. 손 모델 `assets/cockpit/driver.bin`은 `node tools/bake-driver.mjs`로 다시 굽는다
 - `js/road-wear.js`, `js/crowd.js`: 노면의 고무·제동 자국·덧댄 자리, 관중과 광고판

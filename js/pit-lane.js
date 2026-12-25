@@ -1,7 +1,7 @@
 // 피트 레인: 제한 속도, 정비 칸에 서기, 다시 출발하기. 플레이어와 AI가 같은 규칙으로 움직인다.
 // 서킷마다 다른 길과 정비 칸은 circuits.js의 pits에 있다.
 
-export const PIT_LIMIT = 48;        // 단위/초 (80 km/h)
+const PIT_LIMIT = 48;        // 단위/초 (80 km/h)
 const STOP_SECONDS = 2.3;
 const BOX_SIDE = 16;                // 중심선에서 정비 칸까지
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

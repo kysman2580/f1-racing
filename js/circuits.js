@@ -4,7 +4,7 @@ import { PIT_ENTRY_S, PIT_EXIT_S, PIT_PATH } from './pit-path.js';
 import { SPA_EDGES } from './spa-edges.js';
 import { TrackLine } from './track-line.js';
 
-// 서킷 목록. 페이지를 열 때 하나를 고르고, 바꾸면 페이지를 다시 연다.
+// 서킷 목록. 차고에서 바꾸면 PC는 그 자리에서 갈아 끼우고, 휴대폰은 메모리를 아끼려고 페이지를 새로 연다.
 
 function spa() {
     const line = new TrackLine(TRACK_PATH), start = { x: 1909.4692459009184, z: 1835.2055302532408 };
@@ -39,7 +39,6 @@ function coast() {
 }
 
 const CIRCUITS = { spa, coast }, KEY = 'f1_circuit';
-export const CIRCUIT_IDS = Object.keys(CIRCUITS);
 export function chooseCircuit(id) { try { localStorage.setItem(KEY, id); } catch (e) {} }
 export const buildCircuit = id => CIRCUITS[id]();
 export function currentCircuit() {

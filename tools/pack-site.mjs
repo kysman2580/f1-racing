@@ -12,7 +12,7 @@ fs.mkdirSync(path.join(home, 'js'), { recursive: true });
 for (const f of files) fs.copyFileSync(path.join(root, 'js', f), path.join(home, 'js', f));
 fs.utimesSync(home, new Date(), new Date());
 for (const f of ['css', 'assets']) fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true, filter: from => !SOURCES.test(from.replace(/\\/g, '/')) });
-for (const f of ['404.html', '_headers', 'manifest.json', 'nomalDrive.mp3', 'og-image.png', 'privacy.html', 'robots.txt', 'sitemap.xml', 'terms.html']) fs.copyFileSync(path.join(root, f), path.join(out, f));
+for (const f of ['404.html', '_headers', 'manifest.json', 'og-image.png', 'privacy.html', 'robots.txt', 'sitemap.xml', 'terms.html']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), ready = page.replaceAll("from './js/", `from './v/${version}/js/`).replace(/href="css\/(\w+\.css)"/g, `href="css/$1?v=${version}"`);
 if (ready === page || /from '\.\/js\//.test(ready)) throw new Error('코드 주소를 바꾸지 못했다');
 fs.writeFileSync(path.join(out, 'index.html'), ready);

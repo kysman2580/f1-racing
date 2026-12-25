@@ -9,7 +9,7 @@ const NONE = {
     tow: 1,        // 슬립스트림 효과
 };
 
-export const TRAITS = {
+const TRAITS = {
     kysman: { ...NONE, name: 'Bruiser', text: 'Pushes rivals aside and barely slows down in contact', shove: 3.5, hold: 0.25, bump: true, tow: 1.3 },
     tcrWhite: { ...NONE, name: 'Big battery', text: 'ERS lasts twice as long and recharges twice as fast', drain: 0.5, refill: 2 },
     redBlack: { ...NONE, name: 'Top speed', text: 'The fastest car on the straights' },

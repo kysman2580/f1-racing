@@ -161,3 +161,5 @@ body.touch .f1-light { width: 22px; height: 22px; }
     .install-steps { margin: 2px 0 6px 20px; font-size: 14px; line-height: 1.55; }
     body.touch #installModal .modal-desc { font-size: 12px; margin: 0; }
 }
+body.touch #recordsModal .records-tabs { display: inline-flex; margin: 0 16px 8px 0; }
+body.touch #recordsModal .records-list { min-height: 0; max-height: 34vh; }

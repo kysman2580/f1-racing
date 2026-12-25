@@ -30,7 +30,7 @@ export const AI_NAMES = Object.keys(DRIVERS);
 const TIGHT_RADIUS = 210;  // 이보다 급하면 작전을 거는 코너로 본다
 const DIVE_DELAY = 9;      // 늦게 브레이크를 밟는 거리
 const MISTAKE_DELAY = 24;
-export const GRID_GAP = 16;
+const GRID_GAP = 16;
 const SPIN_SHARE = 0.16;   // 브레이크 실수 가운데 스핀으로 번지는 몫
 const SPIN_TURN = 1.7, SPIN_REST = 2.6; // 한 바퀴 도는 시간과, 다시 출발하기까지 서 있는 시간(초)
 

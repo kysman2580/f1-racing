@@ -108,18 +108,6 @@
             z-index: 2000;
             color: white;
         }
-        #loading .loading-spinner {
-            width: 48px;
-            height: 48px;
-            margin-bottom: 24px;
-            border: 4px solid rgba(255,255,255,0.2);
-            border-top-color: #00d4aa;
-            border-radius: 50%;
-            animation: loading-spin 0.9s linear infinite;
-        }
-        @keyframes loading-spin {
-            to { transform: rotate(360deg); }
-        }
         /* 서킷을 바꾸는 동안: 갈 서킷의 사진 위에 이름과 모양 */
         #travel { display: none; flex-direction: column; align-items: flex-start; margin-bottom: 22px; }
         #travel svg { height: min(17vh, 130px); max-width: 40vw; overflow: visible; }
@@ -302,19 +290,6 @@
         .f1-dashboard-footer span { font-weight: 600; color: #fff; }
         
         
-        #gameOver {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 72px;
-            color: #ff0000;
-            text-shadow: 0 0 30px #ff0000;
-            display: none;
-            text-align: center;
-            z-index: 1000;
-            animation: pulse 1s infinite;
-        }
         
         @keyframes pulse {
             0%, 100% { transform: translate(-50%, -50%) scale(1); }
@@ -431,31 +406,6 @@
             border-radius: 12px;
             box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
         }
-        .help-trigger {
-            position: absolute;
-            top: 14px;
-            right: 14px;
-            min-width: 28px;
-            height: 28px;
-            border-radius: 0;
-            border: 1px solid transparent;
-            background: transparent;
-            color: rgba(255,255,255,0.85);
-            font-size: 13px;
-            font-weight: 600;
-            line-height: 1;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0 10px;
-            transition: background 0.2s, border-color 0.2s, color 0.2s;
-        }
-        .help-trigger:hover {
-            border-color: rgba(255,255,255,0.35);
-            background: rgba(255,255,255,0.1);
-            color: #fff;
-        }
         #gameHelpModal .modal-box {
             width: min(95vw, 480px);
             max-height: 85vh;
@@ -517,16 +467,6 @@
             color: #fff;
             margin-bottom: 4px;
             line-height: 1.1;
-            text-align: center;
-        }
-        .modal-stack {
-            font-size: 11px;
-            font-weight: 400;
-            color: rgba(255, 255, 255, 0.38);
-            margin-bottom: 20px;
-            letter-spacing: 0.03em;
-        }
-        #nicknameScreen .modal-stack {
             text-align: center;
         }
         .modal-title {
@@ -611,50 +551,8 @@
             border-radius: 8px;
             margin-top: 0;
         }
-        #nicknameScreen .modal-footer {
-            margin-top: 24px;
-            padding-top: 16px;
-            border-top: 1px solid rgba(255,255,255,0.1);
-            font-size: 11px;
-            color: rgba(255,255,255,0.5);
-            line-height: 1.5;
-        }
-        #nicknameScreen .modal-footer .footer-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px 16px;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-        #nicknameScreen .modal-footer .footer-row:last-child { margin-bottom: 0; }
-        #nicknameScreen .modal-footer a {
-            color: rgba(255,255,255,0.65);
-            text-decoration: none;
-        }
         #nicknameScreen .modal-footer a:hover { text-decoration: underline; color: rgba(255,255,255,0.85); }
-        #nicknameScreen .modal-footer .footer-sep { color: rgba(255,255,255,0.25); }
-        #nicknameScreen .modal-footer .map-credit { color: rgba(255,255,255,0.45); font-size: 10px; margin-top: 8px; }
         /* 시작 화면 우측 하단: 후기·버그·아이디어 */
-        .feedback-trigger {
-            position: fixed;
-            right: 20px;
-            bottom: 20px;
-            z-index: 1501;
-            font-size: 13px;
-            color: rgba(255,255,255,0.55);
-            text-decoration: none;
-            padding: 8px 14px;
-            border: 1px solid rgba(255,255,255,0.2);
-            border-radius: 8px;
-            background: rgba(0,0,0,0.35);
-            transition: color 0.2s, border-color 0.2s, background 0.2s;
-        }
-        .feedback-trigger:hover { color: rgba(255,255,255,0.9); border-color: rgba(0,212,170,0.5); background: rgba(0,0,0,0.5); }
-        #nicknameScreen.hidden .feedback-trigger { display: none; }
-        #nicknameScreen.hidden .records-trigger { display: none; }
-        .records-trigger { position: absolute; left: 20px; bottom: 20px; padding: 10px 16px; font-size: 13px; border-radius: 8px; background: rgba(0,0,0,0.4); color: rgba(255,255,255,0.9); text-decoration: none; border: 1px solid rgba(255,255,255,0.2); }
-        .records-trigger:hover { background: rgba(0,212,170,0.2); color: #00d4aa; border-color: #00d4aa; }
         #raceEndBtnWrap { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: none; }
         #raceEndBtnWrap.visible { display: block; }
         #raceEndBtn { padding: 10px 18px; font-size: 13px; border-radius: 8px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.3); cursor: pointer; }
@@ -791,7 +689,6 @@
         .vehicle-card .vehicle-price { font-size: 13px; font-weight: 300; color: #fff; margin-bottom: 12px; }
         .vehicle-card .specs { list-style: none; font-size: 12px; font-weight: 400; color: rgba(255,255,255,0.7); line-height: 1.8; margin-bottom: 0; text-align: center; padding: 0 4px 6px; }
         .vehicle-card .specs li { margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vehicle-card .badge { display: none; }
         #paymentSuccessBanner { display: none; margin-bottom: 12px; padding: 12px 14px; background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.5); border-radius: 8px; color: #86efac; font-size: 13px; line-height: 1.5; }
         #paymentSuccessBanner.show { display: block; }
         .unlock-link-request { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.15); }
@@ -807,7 +704,6 @@
         .unlock-link-btn:hover { background: rgba(34,197,94,0.4); }
         .unlock-link-result { font-size: 12px; color: rgba(255,255,255,0.8); line-height: 1.5; }
         .unlock-link-result a { color: #22c55e; }
-        .vehicle-select-notice { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 10px; margin-bottom: 4px; text-align: center; }
         .vehicle-select-notice .emph { text-decoration: underline; }
         /* ----- 레이스 모드 / 일시정지 / 미니맵 ----- */
         .race-options { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 18px 0; }
@@ -1220,12 +1116,6 @@
     </div>
 
     <div id="raceEndBtnWrap"><button type="button" id="raceEndBtn">Submit record</button></div>
-    <div id="gameOver">
-        Busted!<br>
-        <div style="font-size: 36px; margin-top: 20px;">GAME OVER</div>
-        <div style="font-size: 24px; margin-top: 20px;">Press F5 to restart</div>
-    </div>
-
     <!-- F1 스타팅 라이트 (차량 선택 후 시작 시 연출) -->
     <div id="f1LightsOverlay" class="f1-lights-overlay hidden">
         <div class="f1-lights-gantry">
@@ -1271,14 +1161,11 @@
         </div>
     </div>
 
-    <audio id="bgmNormal" loop preload="none">
-        <source src="nomalDrive.mp3" type="audio/mpeg">
-    </audio>
     <audio id="bgmCrowd" loop preload="none">
         <source src="assets/Sound/200809__webbfilmsuk__f1-crowd-air-horns.wav" type="audio/wav">
     </audio>
     <audio id="bgmRace" loop preload="auto"></audio>
-    <!-- Three.js (ES module for GLTFLoader) + Yuka -->
+    <!-- Three.js (ES module) -->
     <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"}}
     </script>
@@ -1290,7 +1177,6 @@
         if ((asked || localStorage.getItem('f1_circuit')) !== 'coast') document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: touch ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb' }));
     } catch (e) {}
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/yuka@0.7.8/build/yuka.min.js"></script>
     
     <script>
     // 배포가 퍼지는 몇 초 사이에는 코드 일부를 못 받을 수 있다. 게임이 시작되지 않았으면 조금 뒤 다시 연다
@@ -1358,7 +1244,6 @@
         window.__booted = true;
         // ========== 게임 상태 ==========
         let gameOver = false;
-        let gameStartTime = Date.now();
         let survivalTime = 0;
         let raceStartTime = null;  // 출발한 순간(차량이 움직이기 시작할 때)부터 시간 측정
         const DEPART_SPEED_THRESHOLD = 0.03;  // 이 속도(약 3km/h) 이상이면 출발로 간주
@@ -1380,11 +1265,6 @@
         let simMs = 10000;
         // 다음에 통과해야 할 지점: 1=S1, 2=S2, 3=피니시. 순서대로 지나야 랩이 인정된다.
         let nextSplit = 1;
-        // 한 바퀴 경로 기록 (50ms 간격). 완주 시 recordedPath에 저장 후 클립보드 복사
-        const RECORD_PATH_INTERVAL_MS = 50;
-        let recordPathBuffer = [];
-        let recordedPath = [];
-        let lastRecordTime = 0;
         let lightsOutHappened = false;  // F1 신호 전부 꺼진 시점 (이전에 움직이면 실격)
         // 닉네임/차량 (로컬 저장, 추후 레이싱카 멀티 확장용)
         let playerNickname = '';
@@ -1398,22 +1278,14 @@
         const PRODUCTION_API_BASE = 'https://racing-api.kysman2580.workers.dev';
         const isLocal = typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
         const RACING_API_BASE = isLocal ? LOCAL_API_BASE : PRODUCTION_API_BASE;
-        // 배포 시 콘솔 로그 숨김. 로컬 또는 ?debug=true 일 때만 출력 (디버깅 시 아래 if 블록 주석 처리)
-        const DEBUG_LOGS = isLocal || (typeof location !== 'undefined' && location.search.includes('debug=true'));
-        // if (!DEBUG_LOGS && typeof console !== 'undefined') {
-        //     const noop = function () {};
-        //     console.log = console.warn = console.error = console.info = console.debug = noop;
-        // }
         const PLAYER_HEIGHT_ABOVE_TRACK = 0.5; // 트랙 바닥(y=0) 기준 차량 높이 (공중에 뜨면 줄이기)
 
-        const bgmNormal = document.getElementById('bgmNormal');
         const bgmCrowd = document.getElementById('bgmCrowd');
         const bgmRace = document.getElementById('bgmRace');
         const BGM_RACE_TRACKS = [
             'assets/Sound/freesound_community-f1practice3melbgp2012dr066-23465.mp3',
             'assets/Sound/freesound_community-long-beach-indy-car-2014-04-13-20067.mp3'
         ];
-        let audioStarted = false;
 
         // ========== Three.js 기본 세팅 ==========
         const scene = new THREE.Scene();
@@ -1456,11 +1328,8 @@
             ctx.fillRect(0, 0, size, size);
             carEnvMap = new THREE.CubeTexture(Array(6).fill(canvas));
             carEnvMap.needsUpdate = true;
-        } catch (e) { /* console.warn('[PBR] 차량 envMap 생성 실패:', e); */ }
+        } catch (e) { }
 
-        // Yuka 초기화
-        const time = new YUKA.Time();
-        const entityManager = new YUKA.EntityManager();
 
         // 트랙·오브젝트를 담는 그룹 (AR/GPS 제거 후 단순화)
         let stage = new THREE.Group(); // 지금 서킷에 딸린 것 전부
@@ -1522,21 +1391,15 @@
         const F1_SPEED_STEER_HIGH = 0.42;      // 고속(직선) 시 조향 42% (핸들 무거움)
         const F1_STALL_SPEED = 0.02;           // 이하면 런치 보정만 (너무 크면 출발이 답답함)
         const F1_STALL_ACCEL_RATIO = 0.85;     // 스톨 구간에서 가속 배율 (기존 0.4 → 출발이 너무 느림)
-        const F1_LAUNCH_RAMP = 0.6;            // 출발 시 0→1초 가속 완만 (런치 컨트롤)
         const F1_GRASS_FRICTION = 0.965;       // 풀 위 마찰 (도로보다 강한 감속)
         const F1_GRASS_GRIP_RATIO = 0.5;       // 풀 위 그립 (50%)
         const F1_GRASS_MAX_SPEED_RATIO = 0.65; // 풀 위 최대속도 (기어 최대의 65%)
 
         // F1 현실형 가속/감속 (점진 가속, 자연 감속, 조향 드래그)
-        const F1_REAL_MAX_SPEED = 3.6;         // 360 km/h (게임 단위: ×100 = km/h)
         const F1_REAL_ACCEL_BASE = 0.0125;     // 초반 가속 (실제 F1: 0→100 약 2.5초, 0→200 약 5~6초)
         const F1_REAL_ACCEL_TAPER = 0.62;      // 후반 완만 (1~2g): (1 - speed/max)^TAPER
         const F1_REAL_COAST_FRICTION = 0.992;  // ↑ 뗐을 때 자연 감속
         const F1_REAL_BRAKE_FORCE = 0.022;    // ↓ 브레이크 (실제처럼 점진 감속, 360→0 약 2.5초)
-        const F1_REAL_STEER_DRAG_LIGHT = 0.02; // 살짝 틀 때 1~3% 감속
-        const F1_REAL_STEER_DRAG_HEAVY = 0.12; // 30° 이상 세게 틀 때 감속
-        const F1_REAL_STEER_ANGLE_LIGHT = 15;  // 이 각도 미만 = 살짝
-        const F1_REAL_STEER_ANGLE_HEAVY = 30;  // 이 각도 이상 = 세게 (도)
         const F1_REAL_MAX_STEER_DEG = 45;      // steerInput -1~1 → 0~45도
 
         const playerPhysics = {
@@ -1545,8 +1408,6 @@
             speed: 0,
             gear: 1,                            // 1~8 전진, 0 = 후진(R)
             shiftLockUntil: 0,                  // 이 시간까지 변속 불가
-            launchTime: 0,                     // 출발 후 경과 (0이면 아직 출발 전)
-            reverseHoldTime: 0,                 // S 길게 눌러 후진 진입
             maxSpeed: F1_GEAR_MAX_SPEED[0],    // 현재 기어 최대속도 (동적)
             acceleration: F1_BASE_ACCEL,
             friction: F1_FRICTION,
@@ -1554,13 +1415,8 @@
             grip: F1_GRIP_BASE,
             steerInput: 0,                     // -1~1 보간된 조향 (확확 꺾임 방지)
             steeringAngle: 0,                   // 현재 조향 각도 (도, 0~F1_REAL_MAX_STEER_DEG)
-            enginePlaybackRate: 0.5,            // RPM 피치: 0.5 + (speed/max)*2.5
         };
 
-        const playerVehicle = new YUKA.Vehicle();
-        playerVehicle.position.set(0, PLAYER_HEIGHT_ABOVE_TRACK, 0);
-        playerVehicle.maxSpeed = 20;
-        entityManager.add(playerVehicle);
 
         // 바닥에 붙이기용 오프셋 (양수면 더 내림, 차가 떠 보이면 값 올리기)
         const CAR_CLEARANCE = 0.06; // 바퀴 밑면을 노면에서 살짝 띄운다
@@ -1630,19 +1486,10 @@
         if (!circuit.clearNight) needSky();
         const TRACK_MAP_PATH = IS_TOUCH ? 'assets/map/scene-m.glb' : 'assets/map/scene.glb'; // .glb 로 바꿔도 동일하게 적용됨 (예: assets/map/scene.glb)
         const SPA_CIRCUIT_LENGTH_M = 6940;      // 실주로 길이 6.94 km
-        const USE_REAL_WORLD_SCALE = true;       // true면 트랙을 6.94km 기준으로 스케일
-        const TRACK_POSITION = { x: 0, y: 0, z: 0 };
         const TRACK_ROTATION_Y = -Math.PI / 2;
-        const TRACK_CENTER_AT_ORIGIN = true;
-        const TRACK_FLOOR_AT_Y_ZERO = true;     // 도로면을 y=0에 맞춤
-        const TRACK_ROAD_USE_MAX_Y = true;     // true=도로면이 bbox 맨 위(max.y)에 있음 → y=0에 맞춤. false=맨 아래(min.y)에 맞춤
-        const TRACK_FLIP_X = false;            // X축 뒤집기 안 함 (원래대로)
-        const TRACK_SCALE_FALLBACK = 0.1;
         let TRACK_START_POSITION = circuit.start;
         const SPLIT_COOLDOWN_SEC = 1;    // 스플릿 중복 방지 (초)
         const SPLIT_NEAR_RADIUS = 150;  // 스플릿 지점에서 이 거리(m) 이내일 때만 통과 인정 (정확히 한 점이 아니라 구역 통과로 인정)
-        const LAP_TIME_TOLERANCE_SEC = 0.05; // S1+S2+S3 ≈ 랩타임 검증 허용 오차
-        const DEBUG_TIMING = false;      // true면 S1/S2/FINISH 통과 시 콘솔 로그 (렉 유발 가능)
 
         // 스플릿 라인: point(직선 위 한 점), normal(진행 방향, 단위벡터). 부호 변화 distPrev*distCurr<0 && distCurr>0 이면 정방 통과.
         // 주행 순서: 시작 → S1끝 → S2끝 → 피니시(아래 선분). 피니시는 가로선 선분: 이 선을 넘으면 S3+랩 갱신
@@ -1650,7 +1497,6 @@
         let PIT_FINISH_SEGMENT = circuit.pitFinish;
         let splitLines = circuit.splits;
         let TRACK_START_ROTATION_Y = circuit.start.rotation;
-        const TRACK_OBSTACLE_HEIGHT = 0.5;      // 도로면보다 이만큼 위에 있으면 장애물(배리어)로 간주
         const PLAYER_COLLISION_RADIUS = 2.5;   // 장애물과의 충돌 반경
 
         const trackLine = circuit.line; // 서킷을 바꾸면 내용만 바뀐다. 여러 곳에서 이 하나를 함께 쓴다
@@ -1725,24 +1571,6 @@
             const s = sec % 60;
             return m + ':' + s.toFixed(2).padStart(5, '0');
         }
-        function formatLapTime(sec) {
-            return formatTime(sec);
-        }
-
-        /** UI: 섹터 표시 (purple=세션 베스트, green=개인 베스트, yellow=일반) */
-        function showSector(id, timeSec, kind) {
-            const el = document.querySelector('.sector-val[data-sector="' + id + '"]');
-            if (!el) return;
-            el.textContent = formatTime(timeSec);
-            el.classList.remove('sector-purple', 'sector-green', 'sector-yellow');
-            if (kind === 'purple') el.classList.add('sector-purple');
-            else if (kind === 'green') el.classList.add('sector-green');
-            else if (kind === 'yellow') el.classList.add('sector-yellow');
-        }
-        function showBestLap(timeSec) {
-            const el = document.getElementById('bestLapTime');
-            if (el) el.textContent = formatTime(timeSec);
-        }
 
         /**
          * 매 프레임 호출: currentTime = 세션 누적 초, carPos = {x,z}, prevPos = 이전 프레임 {x,z}.
@@ -1763,7 +1591,6 @@
                     if (bestS1 == null || s1Time < bestS1) bestS1 = s1Time;
                 }
                 lastS1Time = currentTime;
-                // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S1 cross at ' + s1Time.toFixed(2) + 's!');
             }
 
             // S2 끝 통과 (상태만 갱신, DOM은 updateHUD에서 한 번만)
@@ -1777,7 +1604,6 @@
                     if (bestS2 == null || s2Time < bestS2) bestS2 = s2Time;
                 }
                 lastS2Time = currentTime;
-                // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('S2 cross at ' + s2Time.toFixed(2) + 's!');
             }
 
             // 피니시 라인 통과 (가로선 선분: 시작~끝 anywhere 넘으면 S3 + 랩 완주)
@@ -1810,16 +1636,6 @@
                     if (bestLapTime == null || lapTime < bestLapTime) bestLapTime = lapTime;
                 }
 
-                // 검증: S1+S2+S3 ≈ 랩타임 (오차 >0.05s 시 콘솔 에러). last* 갱신 전에 검증
-                const s1ThisLap = lastS1Time - lastFinishTime;
-                const s2ThisLap = lastS2Time - lastS1Time;
-                const sum = s1ThisLap + s2ThisLap + s3Time;
-                const err = Math.abs(sum - lapTime);
-                if (DEBUG_TIMING && err > LAP_TIME_TOLERANCE_SEC && typeof console !== 'undefined' && console.error) {
-                    // console.error('[Timing] S1+S2+S3 != lapTime: ' + sum.toFixed(3) + ' vs ' + lapTime.toFixed(3) + ' (err ' + err.toFixed(3) + 's)');
-                }
-                // if (DEBUG_TIMING && typeof console !== 'undefined' && console.log) console.log('FINISH cross! Lap ' + (lapCount + 1) + ', lap time ' + lapTime.toFixed(2) + 's, S3 ' + s3Time.toFixed(2) + 's');
-
                 lapCount++;
                 onLapComplete(lapTime, deleted);
                 lastFinishTime = currentTime;
@@ -1835,20 +1651,15 @@
             const y = getTrackSurfaceY(player.position.x, player.position.z);
             if (y != null) {
                 player.position.y = y + PLAYER_HEIGHT_ABOVE_TRACK;
-                playerVehicle.position.y = player.position.y;
             }
             playerPhysics.rotation = TRACK_START_ROTATION_Y;
             player.rotation.set(0, TRACK_START_ROTATION_Y, 0);
             playerPhysics.velocity.set(0, 0, 0);
             playerPhysics._lastSurfaceHit = null;
-            playerVehicle.rotation.fromEuler(0, TRACK_START_ROTATION_Y, 0);
             playerPhysics.gear = 1;
             playerPhysics.speed = 0;
             playerPhysics.steerInput = 0;
-            playerPhysics.launchTime = 0;
-            playerPhysics.reverseHoldTime = 0;
             playerPhysics.maxSpeed = F1_GEAR_MAX_SPEED[0];
-            // console.log('[Track] Start line:', player.position.x.toFixed(1), player.position.y.toFixed(1), player.position.z.toFixed(1), '방향:', (TRACK_START_ROTATION_Y * 180 / Math.PI).toFixed(0) + '°');
         }
 
         function isRoadMesh(mesh) {
@@ -1870,12 +1681,10 @@
             }
             surfaceGrid = new CollisionGrid(trackMeshes);
             obstacleGrid = new CollisionGrid(trackObstacleMeshes);
-            // console.log('[Track] Obstacles:', trackObstacleMeshes.length, 'meshes (raycast only these)');
         }
 
         const _rayObstacle = new THREE.Raycaster();
         const _moveDir = new THREE.Vector3();
-        const _originObstacle = new THREE.Vector3();
         const _dirObstacle = new THREE.Vector3();
         const _axisY = new THREE.Vector3(0, 1, 0);
         const _camOffset = new THREE.Vector3();
@@ -1932,49 +1741,6 @@
             return false;
         }
 
-        // 19번 스타트라인: 게임에서 그 위치로 가서 콘솔에 copyStartPosition() 치면 현재 좌표가 복사됨
-        function copyStartPosition() {
-            const x = player.position.x.toFixed(1);
-            const z = player.position.z.toFixed(1);
-            const msg = "TRACK_START_POSITION = { x: " + x + ", z: " + z + " }; // 19번 스타트라인";
-            // console.log(msg);
-            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText("const TRACK_START_POSITION = { x: " + x + ", z: " + z + " };").then(() => { /* console.log('[클립보드에 복사됨] 코드에 붙여넣고 F5'); */ });
-            }
-            return { x: player.position.x, z: player.position.z };
-        }
-        // 스플릿 좌표 복사: 원하는 위치에 서서 copySectorPosition('S1') → splitLines용 point 출력
-        function copySectorPosition(name) {
-            const x = player.position.x;
-            const z = player.position.z;
-            const nameStr = (name != null && name !== '') ? String(name) : 'S1';
-            const line = "{ point: { x: " + x + ", z: " + z + " }, normal: _norm2(0.707, -0.707) }, // " + nameStr;
-            // console.log('[스플릿] splitLines 항목 point 수정용:', line);
-            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(JSON.stringify({ x: x, z: z })).then(() => { /* console.log('[클립보드에 복사됨]'); */ });
-            }
-            return { x: x, z: z };
-        }
-        // 현재 위치 좌표 찍기: 콘솔에 출력 + 클립보드 복사 (게임 중 F12 → copyMyPosition() 호출)
-        function copyMyPosition() {
-            const x = player.position.x;
-            const y = player.position.y;
-            const z = player.position.z;
-            const rotY = playerPhysics.rotation;
-            const obj = { x: x, y: y, z: z, rotY: rotY };
-            const msg = "x:" + x.toFixed(4) + " y:" + y.toFixed(4) + " z:" + z.toFixed(4) + " rotY:" + rotY.toFixed(6);
-            console.log("[위치]", msg);
-            console.log("[위치] 객체:", obj);
-            const clip = JSON.stringify(obj);
-            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(clip).then(function () { console.log("[위치] 클립보드에 복사됨:", clip.slice(0, 60) + "..."); });
-            }
-            return obj;
-        }
-        window.copyStartPosition = copyStartPosition;
-        window.copySectorPosition = copySectorPosition;
-        window.copyMyPosition = copyMyPosition;
-
         /** settle: 받은 지형을 놓는 함수 */
         function loadTrackMap(target = circuit, settle = settleTrack) {
             if (target.id === 'coast') return new Promise((resolve, reject) => setTimeout(() => { try { settle(() => {
@@ -1985,42 +1751,21 @@
             }); resolve(); } catch (err) { reject(err); } }));
             return new Promise((resolve, reject) => {
                 loader.load(TRACK_MAP_PATH, (gltf) => {
-                    // console.log('[Track] GLTF 로드됨, 맵 구성 중…');
                     const root = gltf.scene;
                     root.updateMatrixWorld(true);
                     const box0 = new THREE.Box3().setFromObject(root);
                     const size0 = box0.getSize(new THREE.Vector3());
                     const modelHorizontalSize = Math.max(size0.x, size0.z);
 
-                    if (TRACK_CENTER_AT_ORIGIN) {
-                        const center = box0.getCenter(new THREE.Vector3());
-                        root.position.sub(center);
-                    }
+                    root.position.sub(box0.getCenter(new THREE.Vector3()));
                     root.rotation.y = TRACK_ROTATION_Y;
-                    if (TRACK_FLIP_X) root.rotation.x = Math.PI;
                     root.updateMatrixWorld(true);
-
-                    let scale;
-                    if (USE_REAL_WORLD_SCALE && modelHorizontalSize > 0) {
-                        scale = SPA_CIRCUIT_LENGTH_M / modelHorizontalSize;
-                        // console.log('[Track] Real-world scale: circuit', SPA_CIRCUIT_LENGTH_M, 'm, model size', modelHorizontalSize.toFixed(0), '→ scale', scale.toFixed(4));
-                    } else {
-                        scale = TRACK_SCALE_FALLBACK;
-                    }
-                    root.scale.setScalar(scale);
-
+                    root.scale.setScalar(SPA_CIRCUIT_LENGTH_M / modelHorizontalSize);
                     root.updateMatrixWorld(true);
-                    if (TRACK_FLOOR_AT_Y_ZERO) {
-                        const box = new THREE.Box3().setFromObject(root);
-                        root.position.y -= TRACK_ROAD_USE_MAX_Y ? box.max.y : box.min.y;
-                    }
-                    root.position.x += TRACK_POSITION.x;
-                    root.position.y += TRACK_POSITION.y;
-                    root.position.z += TRACK_POSITION.z;
+                    root.position.y -= new THREE.Box3().setFromObject(root).max.y; // 모델에서 가장 높은 곳이 y=0
 
                     try { settle(() => repairSpa(root)); resolve(root); } catch (err) { reject(err); }
                 }, e => reportProgress('track', e), (err) => {
-                    // console.warn('[Track] 맵 로드 실패:', err);
                     reject(err);
                 });
             });
@@ -2214,7 +1959,7 @@
         function isPaidVehicle(vehicleId) { return PAID_VEHICLE_PRICE[vehicleId] != null; }
         const store = new Store(RACING_API_BASE);
         const isUnlockedPaid = id => !isPaidVehicle(id) || store.canDrive(id);
-        const storeReady = store.refresh().then(redeemFromUrl).then(refreshGarageCards);
+        store.refresh().then(redeemFromUrl).then(refreshGarageCards);
 
         /** 주문이 서버에 기록된 결제창으로만 보낸다. 기록 없이 결제되면 차량을 열어줄 수 없기 때문이다. */
         function goToPayPalCheckout(vehicleId) {
@@ -2409,7 +2154,6 @@
             }).catch(function (err) {
                 if (loadOverlay) loadOverlay.classList.add('hidden');
                 if (startBtn) { startBtn.disabled = false; startBtn.textContent = t('Start'); }
-                // console.error('차량/트랙 로드 실패:', err);
                 alert(t('Failed to load vehicle or track. Refresh (F5) and try again.'));
             });
             var params = new URLSearchParams(window.location.search);
@@ -3137,7 +2881,6 @@
             updateLights(SIM_STEP);
             updatePlayer();
             updateRace(SIM_STEP);
-            entityManager.update(SIM_STEP);
             feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow });
             updateCamera();
         }
@@ -3157,7 +2900,6 @@
             if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
             document.body.focus();
             gameStarted = true;
-            gameStartTime = Date.now();
             raceStartTime = null;  // 출발할 때까지 0으로 두고, 출발 시점에 설정
             const t0 = 0;
             lapStartSessionTime = t0;
@@ -3200,7 +2942,7 @@
             if (savedVehicle && CAR_MODELS[savedVehicle]) selectedVehicleId = savedVehicle;
         } catch (e) {}
         // 트랙 + 기본 차량 미리 로드. 완료 시 로딩 화면 숨기고 닉네임 창 표시
-        const trackLoadPromise = loadTrackMap().catch((e) => { /* console.warn('트랙 맵 로드 실패 (맵 없으면 무시):', e); */ return null; });
+        const trackLoadPromise = loadTrackMap().catch((e) => { return null; });
         const warm = (objects, hidden = false) => warmShaders(renderer, scene, camera, objects, { target: cinema.target, hidden, progress: v => { loadProgress.shaders = v; } });
         const loadingEl = document.getElementById('loading');
         const loadingTextEl = document.getElementById('loadingText');
@@ -3221,7 +2963,6 @@
             // 서킷을 바꾸느라 다시 연 것이면 바로 차고로
             try { if (sessionStorage.getItem('f1_to_garage')) { sessionStorage.removeItem('f1_to_garage'); document.getElementById('nicknamePlayBtn').click(); } } catch (e) {}
         }).catch(function (err) {
-            // console.error('차량/트랙 초기 로드 실패:', err);
             shadersReady = true;
             if (loadingEl) loadingEl.style.display = 'none';
             if (loadingTextEl) loadingTextEl.textContent = t('Load failed. Refresh (F5) to retry.');
@@ -3603,7 +3344,6 @@
                     .catch((err) => {
                         btn.disabled = false;
                         btn.textContent = origText;
-                        // console.error('차량 로드 실패:', err);
                         alert(t('Failed to load vehicle. Refresh (F5) and try again.'));
                     });
             });
@@ -3657,8 +3397,6 @@
         // 키보드 (방향키 조합 시 브라우저 가로채기 방지: keyCode 폴백 + preventDefault)
         const keys = {};
         let spacePressedLastFrame = false;  // 스페이스 한 번 누를 때마다 업시프트 1회
-        const DEBUG_KEYS = false;
-        let lastSteerLog = 0;
         const GAME_KEYS = ['shift', 'keyw', 'keys', 'keya', 'keyd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'controlright'];
         const ARROW_KEY_CODES = { 37: 'arrowleft', 38: 'arrowup', 39: 'arrowright', 40: 'arrowdown' };
         const NUMPAD_TO_ARROW = { 'numpad4': 'arrowleft', 'numpad6': 'arrowright', 'numpad8': 'arrowup', 'numpad2': 'arrowdown' };
@@ -3701,9 +3439,6 @@
                 e.stopPropagation();
             }
             setKeyFromEvent(keys, e, true);
-            if (DEBUG_KEYS && isGameKey(e)) {
-                // console.log('[keydown]', { key: e.key, code: e.code, keyCode: e.keyCode, which: e.which, shiftKey: e.shiftKey });
-            }
         }
         function onKeyUp(e) {
             if (isInputFocused()) return;
@@ -3712,9 +3447,6 @@
                 e.stopPropagation();
             }
             setKeyFromEvent(keys, e, false);
-            if (DEBUG_KEYS && isGameKey(e)) {
-                // console.log('[keyup]', { key: e.key, code: e.code, keyCode: e.keyCode });
-            }
         }
         window.addEventListener('keydown', onKeyDown, { capture: true });
         window.addEventListener('keyup', onKeyUp, { capture: true });
@@ -3776,14 +3508,6 @@
                 steer: Math.abs(x) < 0.12 ? 0 : x
             };
         }
-
-        // BGM·효과음 비활성화
-        // window.addEventListener('click', () => {
-        //     if (!audioStarted && gameStarted) {
-        //         bgmNormal.play().catch(e => console.log('BGM 시작 실패:', e));
-        //         audioStarted = true;
-        //     }
-        // }, { once: false });
 
         const CAMERA_HEIGHT_MIN = 2.5; // 카메라 최소 높이 (너무 낮으면 지면에 박힘)
         const CAMERA_FOV_BASE = 65;     // 기본 FOV (저속)
@@ -4095,8 +3819,6 @@
             }
             if (Math.abs(playerPhysics.speed) < 0.001) playerPhysics.speed = 0;
 
-            // RPM 피치 (엔진 사운드용: playbackRate = 0.5 + (speed/max)*2.5)
-            playerPhysics.enginePlaybackRate = 0.5 + (Math.abs(playerPhysics.speed) / vehicleMaxSpeedInternal) * 2.5;
 
             _playerDirection.set(Math.sin(playerPhysics.rotation), 0, Math.cos(playerPhysics.rotation));
             _playerTargetVel.copy(_playerDirection).multiplyScalar(playerPhysics.speed);
@@ -4158,22 +3880,6 @@
             updateTiming(sessionTimeSec, _timingPrevPos, _timingCurrPos);
             _heldAt.copy(player.position);
 
-            playerVehicle.position.set(player.position.x, player.position.y, player.position.z);
-            playerVehicle.rotation.fromEuler(0, playerPhysics.rotation, 0);
-        }
-
-        function triggerGameOver() {
-            gameOver = true;
-            document.getElementById('gameOver').style.display = 'block';
-            bgmNormal.pause();
-            bgmCrowd.pause();
-            bgmRace.pause();
-        }
-
-        function updateBGM() {
-            return; // BGM·효과음 비활성화
-            // if (!audioStarted || !gameStarted) return;
-            // ...
         }
 
         let playerPosition = 1;  // 현재 순위 (추후 AI 차량 추가 시 1/20 등으로 갱신)
@@ -4216,10 +3922,10 @@
             const lapStr = racers ? Math.min(lapCount, Number(raceOptions.laps)) + '/' + raceOptions.laps : quali ? t('Quali') : String(lapCount);
             if (_hudLapCount && _hudLastLapCount !== lapStr) { _hudLapCount.textContent = lapStr; _hudLastLapCount = lapStr; }
             const currLapSec = survivalTime - lapStartSessionTime;
-            const currLapStr = formatLapTime(currLapSec);
+            const currLapStr = formatTime(currLapSec);
             if (_hudCurrentLapTime) _hudCurrentLapTime.classList.toggle('deleted', stewards.voided);
             if (_hudCurrentLapTime && _hudLastCurrentLapStr !== currLapStr) { _hudCurrentLapTime.textContent = currLapStr; _hudLastCurrentLapStr = currLapStr; }
-            const bestStr = formatLapTime(control ? control.myBestLap : bestLapTime);
+            const bestStr = formatTime(control ? control.myBestLap : bestLapTime);
             if (_hudBestLapTime && _hudLastBestLapStr !== bestStr) { _hudBestLapTime.textContent = bestStr; _hudLastBestLapStr = bestStr; }
             // 오른쪽: S1, S2, S3 베스트 (캐시된 span, 값/색 바뀔 때만 DOM 갱신)
             if (_hudSectorS1 && _hudSectorS2 && _hudSectorS3) {

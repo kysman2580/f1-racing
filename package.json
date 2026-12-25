@@ -1,0 +1,13 @@
+{
+  "name": "f1-racing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs 5401",
+    "test": "node --test \"test/*.test.js\"",
+    "check": "node tools/check-game.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

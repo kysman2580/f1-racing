@@ -1,6 +1,6 @@
 // 심판: 트랙 이탈, 질러가기, 부정 출발, 황색기 추월을 보고 경고와 시간 페널티를 준다. 화면과는 무관하다.
 
-export const PENALTY = 5;           // 초
+const PENALTY = 5;           // 초
 const OFF_ROOM = 0.5;               // 차 전체가 흰 선을 이만큼 더 벗어나야 이탈로 본다
 const OFF_SECONDS = 0.3;            // 이보다 짧게 스친 것은 넘어간다
 const LOST_SPEED = 0.62;            // 이탈하는 동안 이만큼까지 느려졌으면 얻은 것이 없으니 봐준다

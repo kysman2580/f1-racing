@@ -1,5 +1,5 @@
 /** 약관을 바꾸면 이 값, terms.html의 날짜, racing-api의 TERMS_VERSION을 함께 바꾼다. */
-export const TERMS_VERSION = '2026-12-23';
+const TERMS_VERSION = '2026-12-23';
 
 const LICENSES = 'f1_licenses';
 const CHECKED = 'f1_licenses_checked';

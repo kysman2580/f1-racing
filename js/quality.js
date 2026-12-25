@@ -1,6 +1,6 @@
 // 프레임이 밀리면 화질을 단계적으로 낮추고, 여유가 있으면 다시 올린다. 눈에 덜 띄면서 많이 가벼워지는 것부터 줄인다.
 // ratio: 해상도, smooth: 가장자리를 다듬는 정도, crowd·trees: 그리는 비율, blur: 속도에 따른 흐림, film: 빛 번짐과 색 보정, shadow: 그림자
-export const TIERS = [
+const TIERS = [
     { ratio: 1, smooth: 1, crowd: 1, trees: 1, blur: true, film: true, shadow: true },
     { ratio: 0.86, smooth: 0.5, crowd: 1, trees: 1, blur: true, film: true, shadow: true },
     { ratio: 0.75, smooth: 0.5, crowd: 0.8, trees: 1, blur: true, film: true, shadow: true },
