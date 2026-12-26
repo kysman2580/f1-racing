@@ -61,6 +61,26 @@ export class EngineAudio {
         src.start();
     }
 
+    /** 중계 헬리콥터: 낮은 소음을 날개가 도는 박자로 끊는다 */
+    buildChopper() {
+        const { ctx } = this, src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), beat = ctx.createGain(), blade = ctx.createOscillator(), depth = ctx.createGain(), level = ctx.createGain(), pan = ctx.createStereoPanner();
+        src.buffer = this.noise; src.loop = true;
+        low.type = 'lowpass'; low.frequency.value = 260; low.Q.value = 2;
+        beat.gain.value = 0.35; blade.type = 'sawtooth'; blade.frequency.value = 17; depth.gain.value = 0.55;
+        blade.connect(depth).connect(beat.gain);
+        level.gain.value = 0;
+        src.connect(low).connect(beat).connect(level).connect(pan).connect(this.master);
+        src.start(); blade.start();
+        return { level, pan };
+    }
+    /** distance: 듣는 사람과의 거리, side: 왼쪽 -1 ~ 오른쪽 1 */
+    chopper(distance, side) {
+        if (!this.ctx || (!this.copter && distance === Infinity)) return;
+        const { level, pan } = this.copter ||= this.buildChopper(), t = this.ctx.currentTime;
+        level.gain.setTargetAtTime(0.2 / (1 + (distance / 90) ** 2), t, 0.15);
+        pan.pan.setTargetAtTime(side * 0.7, t, 0.15);
+    }
+
     /** 관중석과 방호벽에 부딪혀 돌아오는 울림, 그리고 상대 차마다 거리·방향을 입히는 길 */
     build3d() {
         const { ctx } = this, length = Math.floor(ctx.sampleRate * 0.9);

@@ -25,14 +25,14 @@ function brakingCorners(line) {
 }
 
 /** 한 장에 모은 표지판 그림. 자리: 이름 → [x, y, 폭, 높이] (1024×1024) */
-const PLACES = { 150: [0, 0, 192, 160], 100: [192, 0, 192, 160], 50: [384, 0, 192, 160], light: [576, 0, 160, 160], a: [0, 160, 1024, 112], b: [0, 272, 1024, 112], c: [0, 384, 1024, 112] };
+const PLACES = { 150: [0, 0, 192, 160], 100: [192, 0, 192, 160], 50: [384, 0, 192, 160], light: [576, 0, 160, 160], a: [0, 160, 1024, 112], b: [0, 272, 1024, 112], c: [0, 384, 1024, 112], d: [0, 496, 1024, 112], e: [0, 608, 1024, 112] };
 function drawSigns(g) {
     for (const text of ['150', '100', '50']) {
         const [x, y, w, h] = PLACES[text]; g.fillStyle = '#eceeef'; g.fillRect(x, y, w, h); g.fillStyle = '#111317'; g.fillRect(x, y + h - 22, w, 22);
         g.font = `900 104px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x + w / 2, y + 74, w - 16);
     }
     { const [x, y, w, h] = PLACES.light; g.fillStyle = '#06080a'; g.fillRect(x, y, w, h); for (let r = 0; r < 12; r++) for (let k = 0; k < 12; k++) { g.fillStyle = '#19d85c'; g.beginPath(); g.arc(x + 14 + k * 12, y + 14 + r * 12, 4.4, 0, 7); g.fill(); } }
-    for (const [key, text, back, ink] of [['a', 'LATE BRAKE CLUB', '#c8161d', '#fff'], ['b', 'PITWALL RADIO', '#10357c', '#fff'], ['c', 'RACE.KYSMAN', '#0d0f13', '#ff3a2f']]) {
+    for (const [key, text, back, ink] of [['a', 'LATE BRAKE CLUB', '#c8161d', '#fff'], ['b', 'PITWALL RADIO', '#10357c', '#fff'], ['c', 'RACE.KYSMAN', '#0d0f13', '#ff3a2f'], ['d', 'SECTOR PURPLE', '#5c2a9d', '#fff'], ['e', 'FULL SEND', '#157a48', '#fff']]) {
         const [x, y, w, h] = PLACES[key]; g.fillStyle = back; g.fillRect(x, y, w, h); g.fillStyle = ink; g.globalAlpha = 0.12; for (let k = -1; k < 11; k++) { g.beginPath(); g.moveTo(k * 104, y + h); g.lineTo(k * 104 + 56, y); g.lineTo(k * 104 + 92, y); g.lineTo(k * 104 + 36, y + h); g.fill(); }
         g.globalAlpha = 1; g.font = `italic 900 84px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x + w / 2, y + h / 2 + 4, w - 60);
     }
@@ -60,7 +60,7 @@ class LiveScreen {
 }
 
 export function buildTrackside(line, spot, { name, screens = [], bridges = [], anisotropy, lite }) {
-    const group = new THREE.Group(), props = new Pile(), signs = new Pile(), lights = [], live = new LiveScreen(line, name, lite), screenPile = new Pile();
+    const group = new THREE.Group(), props = new Pile(), signs = new Pile(), lights = [], slabs = [], live = new LiveScreen(line, name, lite), screenPile = new Pile();
     /** p에 서서 heading을 보는 자리. (왼쪽 a, 위 b, 앞 e) → 월드 좌표 */
     const stand = (p, heading) => {
         const c = Math.cos(heading), s = Math.sin(heading), at = (a, b, e) => [p.x + a * c + e * s, p.y + b, p.z - a * s + e * c];
@@ -119,8 +119,9 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], a
         const mid = { x: (l.x + r.x) / 2, y: Math.max(l.y, r.y), z: (l.z + r.z) / 2 }, W = Math.hypot(l.x - r.x, l.z - r.z) + 7, f = stand(mid, Math.atan2(l.x - r.x, l.z - r.z) - Math.PI / 2), B = 14.5, back = stand(mid, Math.atan2(l.x - r.x, l.z - r.z) + Math.PI / 2);
         for (const a of [-W / 2, W / 2]) { for (const e of [-1.8, 1.8]) f.box(a, -5, e, 1.1, B + 9, 1.1, METAL); f.box(a, 0, 0, 0.5, B, 3.4, [0.1, 0.11, 0.13]); }
         f.box(0, B, 0, W, 0.7, 4.4, METAL); f.box(0, B + 5.2, 0, W, 0.5, 4.4, METAL); f.box(0, B + 0.7, 0, W, 4.5, 3.4, DARK);
-        const cells = Math.max(1, Math.round(W / 40)), key = 'ab'[i % 2]; for (const g of [f, back]) for (let k = 0; k < cells; k++) g.panel(signs, (k - (cells - 1) / 2) * W / cells, B + 0.75, -1.85, W / cells, 4.4, PLACES[key]);
+        const cells = Math.max(1, Math.round(W / 40)), key = 'abde'[i % 4]; for (const g of [f, back]) for (let k = 0; k < cells; k++) g.panel(signs, (k - (cells - 1) / 2) * W / cells, B + 0.75, -1.85, W / cells, 4.4, PLACES[key]);
         for (let a = -W / 2 + 6; a < W / 2 - 3; a += 6) { f.box(a, B - 0.12, 0, 2.6, 0.14, 0.7, [4, 4.2, 4.4]); }
+        slabs.push({ a: l, b: r, low: B, high: B + 5.7, deep: 4.4 });
         lights.push([mid.x, mid.y, mid.z, 24, [1.0, 1.05, 1.1]]);
     });
 
@@ -130,7 +131,7 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], a
     add(signs, sign);
     const screen = new THREE.MeshBasicMaterial({ map: live.map, side: THREE.DoubleSide }); add(screenPile, screen);
     return {
-        group, lights, corners,
+        group, lights, corners, slabs,
         /** rows가 null이면 화면을 그대로 둔다 */
         update(time, rows, note) {
             sign.emissiveIntensity = 0.04 + 0.5 * NIGHT.value; screen.color.setScalar(0.95 - 0.3 * NIGHT.value);

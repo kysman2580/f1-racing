@@ -215,7 +215,7 @@ export function seatCrowd(seats, lite) {
 /** 실제 상표가 아닌, 게임 안의 가상 광고 [글자, 바탕, 글자색] */
 const BOARDS = [['RACE.KYSMAN', '#0d0f13', '#ff3a2f'], ['LATE BRAKE CLUB', '#e8eaed', '#14171c'], ['TURN TEN', '#c8161d', '#ffffff'], ['PITWALL RADIO', '#12408f', '#ffffff'], ['GRAVEL TRAP', '#d9a514', '#14171c'], ['BOX BOX BOX', '#14171c', '#f4f5f6'], ['SECTOR PURPLE', '#5c2a9d', '#ffffff'], ['FULL SEND', '#157a48', '#ffffff']];
 
-/** 가드레일 뒤에 세우는 광고판. places: [{ x, y, z, heading }] (heading은 판이 바라보는 방향) */
+/** 가드레일 뒤에 세우는 광고판. places: [{ x, y, z, heading, size }] (heading은 판이 바라보는 방향) */
 export function raiseBoards(places) {
     const canvas = document.createElement('canvas');
     canvas.width = 1024; canvas.height = 128 * BOARDS.length;
@@ -236,11 +236,11 @@ export function raiseBoards(places) {
     map.encoding = THREE.sRGBEncoding;
     map.anisotropy = 8;
     const position = [], normal = [], uv = [], index = [], W = 6.6, H = 1.65;
-    places.forEach(({ x, y, z, heading }, i) => {
+    places.forEach(({ x, y, z, heading, size = 1 }, i) => {
         const c = Math.cos(heading), s = Math.sin(heading), n = position.length / 3, row = (i * 5 + (i / 9 | 0)) % BOARDS.length;
         for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-            const side = (u - 0.5) * W;
-            position.push(x + c * side, y + v * H, z - s * side);
+            const side = (u - 0.5) * W * size;
+            position.push(x + c * side, y + v * H * size, z - s * side);
             normal.push(s, 0, c);
             uv.push(u, 1 - (row + 1 - v) / BOARDS.length);
         }

@@ -1221,7 +1221,9 @@
     import { TyreEffects } from './js/effects.js';
     import { lang, setLanguage, t, translatePage } from './js/i18n.js';
     import { Cockpit } from './js/cockpit.js';
+    import { railSpots, runoffSpots } from './js/board-spots.js';
     import { raiseBoards, seatCrowd, seatsOn } from './js/crowd.js';
+    import { Helicopter } from './js/helicopter.js';
     import { Cinema } from './js/cinema.js';
     import { createDriver } from './js/driver.js';
     import { Weather } from './js/weather.js';
@@ -1867,22 +1869,12 @@
             shadeSet = showShade(null);
             if (!coast) {
                 const xs = trackLine.points.map(q => q[0]), zs = trackLine.points.map(q => q[2]);
-                shadeSet = bakeShade(trackLook.forest.userData.trees, { x0: Math.min(...xs) - 160, x1: Math.max(...xs) + 160, z0: Math.min(...zs) - 160, z1: Math.max(...zs) + 160 }, SUN_DIRECTION, IS_TOUCH);
+                shadeSet = bakeShade(trackLook.forest.userData.trees, trackside.slabs, { x0: Math.min(...xs) - 160, x1: Math.max(...xs) + 160, z0: Math.min(...zs) - 160, z1: Math.max(...zs) + 160 }, SUN_DIRECTION, IS_TOUCH);
             }
             flags = crowd && crowdFlags(crowd, IS_TOUCH ? 45 : 130);
             if (flags) stage.add(flags.mesh);
-            const places = [], p = {};
-            for (const [from, to, side] of circuit.boards) for (let s = from; s < to; s += 7.4) {
-                // 코스 바깥으로 나가며 가드레일 윗면을 찾는다
-                for (let d = 10; d < 34; d += 0.5) {
-                    trackLine.sample(s, side * d, p);
-                    const hit = getTrackSurfaceHit(p.x, p.z);
-                    if (!hit || !/grdrl/i.test(hit.object.material.name)) continue;
-                    trackLine.sample(s, side * (d + 0.9), p);
-                    places.push({ x: p.x, y: hit.point.y + 0.12, z: p.z, heading: p.heading + side * Math.PI / 2 });
-                    break;
-                }
-            }
+            const wallAt = (x, z) => { const hit = getTrackSurfaceHit(x, z), kind = /grdrl/i.test(hit?.object.material.name) ? 'rail' : /twall|twtpa/i.test(hit?.object.material.name) ? 'tyres' : null; return kind && { y: hit.point.y, kind }; };
+            const places = [...railSpots(trackLine, circuit.boards, wallAt), ...runoffSpots(trackLine, circuit.runoffs || [], wallAt, 1.7)];
             if (places.length) stage.add(raiseBoards(places));
         }
 
@@ -2532,6 +2524,18 @@
             scene.add(chequered.mesh);
         }
         const boxPose = (run, out = {}) => pitLane.sample(run.box, 16, out);
+        // 중계 헬리콥터는 플레이어 앞쪽 하늘을 난다. 코스가 굽어 있으면 멀리 가는 방향을 따른다
+        const helicopter = new Helicopter(), _ahead = {}, _below = {}, _right = new THREE.Vector3();
+        helicopter.group.visible = false;
+        scene.add(helicopter.group);
+        function updateHelicopter(dt, seconds, driving) {
+            helicopter.group.visible = driving;
+            if (!driving) return engineAudio.chopper(Infinity, 0);
+            trackLine.sample(playerLoc.s, 0, _below); trackLine.sample(playerLoc.s + 260, 0, _ahead);
+            helicopter.update(dt, seconds, { x: _below.x, y: Math.max(_below.y, _ahead.y), z: _below.z, heading: Math.atan2(_ahead.x - _below.x, _ahead.z - _below.z) });
+            const { x, y, z } = helicopter.group.position, dx = x - camera.position.x, dz = z - camera.position.z, flat = Math.hypot(dx, dz) || 1, right = _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+            engineAudio.chopper(paused ? Infinity : Math.hypot(flat, y - camera.position.y), (dx * right.x + dz * right.z) / flat);
+        }
         function updateShow(dt, seconds) {
             const stops = [];
             if (gameStarted && racers && pitRun) stops.push({ run: pitRun, box: boxPose(pitRun), colour: CREW_COLOURS[selectedVehicleId], band: COMPOUNDS[pitChoice].color, old: COMPOUNDS[tyres.compound].color });
@@ -4474,6 +4478,7 @@
             trackside?.update(now / 1000, screenRows, screenNote);
             trackside?.start?.show(lights && !lightsOutHappened ? Math.min(F1_LIGHTS_COLS, lights.step) : 0);
             flags?.update(now / 1000, scene.fog);
+            updateHelicopter(paused ? 0 : dt, now / 1000, driving);
             updateShow(paused ? 0 : dt, now / 1000);
             if (crowd) {
                 const { uniforms } = crowd.material;

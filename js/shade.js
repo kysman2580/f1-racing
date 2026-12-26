@@ -7,8 +7,8 @@ const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, 
 const SHADE = { map: { value: blank }, area: { value: new THREE.Vector4(0, 0, 1, 1) }, drift: { value: new THREE.Vector2() }, noise: { value: blank } };
 const NONE = { map: blank, area: new THREE.Vector4(0, 0, 1, 1) };
 
-export function bakeShade(trees, area, sun, lite) {
-    const { data, W, H, unit } = drawShade(trees, area, sun, lite ? 1536 : 3072), map = new THREE.DataTexture(data, W, H, THREE.LuminanceFormat);
+export function bakeShade(trees, slabs, area, sun, lite) {
+    const { data, W, H, unit } = drawShade(trees, area, sun, lite ? 1536 : 3072, slabs), map = new THREE.DataTexture(data, W, H, THREE.LuminanceFormat);
     map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
     return showShade({ map, area: new THREE.Vector4(area.x0, area.z0, 1 / (W * unit), 1 / (H * unit)) });
 }

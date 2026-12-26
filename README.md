@@ -42,6 +42,8 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
 - `js/pit-wall.js`: 두 서킷의 팀 지휘석과, 해안 서킷 차고 위층의 불 켜진 라운지
 - `js/start-lights.js`: 그리드 앞 코스 위의 출발 신호등
+- `js/helicopter.js`, `js/flight.js`: 경주를 따라다니는 중계 헬리콥터의 모습과 나는 길. 소리는 `js/engine-audio.js`의 `chopper`
+- `js/board-spots.js`: 가드레일 뒤와 모래밭 너머 타이어 벽 앞의 광고판 자리. 구간은 `js/circuits.js`의 `boards`, `runoffs`
 - `js/fans.js`: 스파 숲길의 나무 관람대와 구경하는 사람들
 - `js/verge.js`, `js/sow.js`: 코스 옆에 풀을 심는다. 자리는 `js/verge-map.js`에 있고, 서킷 모델이나 레이싱 라인을 바꾸면 `node tools/measure-verge.mjs`로 다시 잰다
 - `js/shade.js`, `js/shade-map.js`: 나무 그림자 지도와 흘러가는 구름 그림자
