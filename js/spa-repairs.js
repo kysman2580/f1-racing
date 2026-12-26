@@ -25,6 +25,15 @@ const GROUND = [
     [[215.51,-311.78,1207.91,213.57,-311.78,1216.56],[227.11,-311.55,1210.61,222.47,-311.55,1231.36],[238.81,-311.32,1213.51,232.86,-311.32,1239.36],[250.41,-311.13,1216.11,244.66,-311.13,1241.06],[262.21,-310.93,1218.81,256.66,-310.93,1242.86],[273.91,-310.76,1221.51,268.77,-310.76,1244.26],[285.51,-310.6,1224.41,280.77,-310.6,1245.46],[297.11,-310.45,1227.11,292.46,-310.45,1247.36],[308.81,-310.31,1229.71,304.27,-310.31,1249.56],[320.41,-310.17,1232.51,314.96,-310.17,1255.66],[332.11,-310.03,1235.01,326.86,-310.03,1257.46],[343.91,-309.89,1237.71,338.96,-309.89,1258.96],[355.42,-309.75,1240.41,350.65,-309.75,1260.26],[366.82,-309.6,1243.21,362.24,-309.6,1261.76],[378.42,-309.45,1245.92,374.13,-309.45,1262.95],[390.22,-309.31,1248.62,386.23,-309.3,1264.45],[401.62,-309.15,1251.22,397.83,-309.1,1266.05],[413.23,-308.99,1253.52,409.42,-308.99,1267.95]],
 ];
 
+/** 풀밭 끝과 뒤쪽 숲 그림 사이로 하늘이 보이던 비탈: [x, 아래 y, 위 y, z] */
+const SLOPE = [[-216, -290, -262, -905], [-214, -290, -256, -864], [-210, -288, -244, -842], [-207, -286, -227, -802], [-203, -290, -208, -755], [-198, -292, -186, -712], [-188, -294, -186, -690], [-170, -290, -206, -655], [-140, -285, -240, -612]];
+/** 그 비탈을 덮는 나무 [x, y, z, 키] */
+export const SLOPE_TREES = SLOPE.slice(1).flatMap(([x1, , top1, z1], k) => {
+    const [x0, , top0, z0] = SLOPE[k], trees = [];
+    for (let i = 0; i < 5; i++) for (let y = -284, row = 0; y < top0 + (top1 - top0) * i / 5 - 6; y += 19, row++) { const t = (i + (row % 2) * 0.5) / 5; trees.push([x0 + (x1 - x0) * t - 7 + row * 1.5, y, z0 + (z1 - z0) * t, 40 + (i * 7 + row * 11 + k * 5) % 17]); }
+    return trees;
+});
+
 export function repairSpa(root) {
     const group = new THREE.Group(), wall = new Pile(), ground = new Pile();
     for (const line of BARRIERS) for (let k = 0; k + 1 < line.length; k++) {
@@ -43,6 +52,13 @@ export function repairSpa(root) {
     guard.visible = false;
     let gravel = null;
     root.traverse(m => { if (m.isMesh && /grvlax/i.test(m.material.name)) gravel = m.material; });
+    const slope = new Pile(); SLOPE.forEach(([x, low, high, z], k) => { slope.point(x, low, z, 0, 0, 0.8); slope.point(x + 3, high, z); if (k) slope.quad(k * 2 - 2, k * 2, k * 2 - 1, k * 2 + 1); });
+    group.add(slope.mesh(paint('repairslope', { color: 0x1a2410, side: THREE.DoubleSide })));
+    // 자갈밭 테두리 그림은 노면 쪽이 투명한데 그 밑에 땅이 없다. 같은 모양의 흙바닥을 깐다
+    const soil = paint('repairgrasssoil', { color: 0x59613a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), rims = [];
+    root.updateMatrixWorld(true);
+    root.traverse(m => { if (m.isMesh && /gbrm/i.test(m.material.name) && m.material.transparent) rims.push(m); });
+    for (const m of rims) { const under = new THREE.Mesh(m.geometry, soil); under.applyMatrix4(m.matrixWorld); under.userData.decor = true; group.add(under); }
     group.add(guard, wall.mesh(paint('repairsegwall', { vertexColors: true }), true), ground.mesh(gravel || paint('repairgrvlax', { color: 0xb09a72, side: THREE.DoubleSide }), true));
     const world = new THREE.Group();
     world.add(root, group);

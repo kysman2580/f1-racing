@@ -159,7 +159,7 @@ export function seatsOn(places, settle) {
     return seats;
 }
 
-/** seats: [[x, y, z]] 자리마다 한 사람씩 */
+/** seats: [[x, y, z, 키 배율]] 자리마다 한 사람씩. 배율이 없으면 앉은 사람 */
 export function seatCrowd(seats, lite) {
     const random = randomFrom(29);
     for (let i = seats.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [seats[i], seats[k]] = [seats[k], seats[i]]; } // 섞어 두면 일부만 그려도 고르게 줄어든다
@@ -168,7 +168,7 @@ export function seatCrowd(seats, lite) {
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
     geometry.setIndex([0, 1, 2, 1, 3, 2]);
     const seat = new Float32Array(seats.length * 3), look = new Float32Array(seats.length * 3);
-    seats.forEach((s, i) => { seat.set(s, i * 3); look.set([Math.floor(random() * PEOPLE), random(), 0.9 + random() * 0.22], i * 3); });
+    seats.forEach((s, i) => { seat.set(s.slice(0, 3), i * 3); look.set([Math.floor(random() * PEOPLE), random(), (0.9 + random() * 0.22) * (s[3] || 1)], i * 3); });
     geometry.setAttribute('aSeat', new THREE.InstancedBufferAttribute(seat, 3));
     geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
     geometry.instanceCount = seats.length;

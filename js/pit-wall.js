@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Pile, canvasMap, paint, randomFrom } from './pile.js';
-import { NIGHT } from './track-look.js';
+import { NIGHT, lampLit } from './track-look.js';
 
 // 해안 서킷의 피트 벽 지휘석과, 차고 위층의 불 켜진 라운지.
 export const TEAMS = [['NORTHLINE', '#a8141c'], ['HALCYON', '#143c8c'], ['VERDANT', '#146a3c'], ['SOLARIS', '#c47a10'], ['MONOLITH', '#3a3f48']];
@@ -43,34 +43,46 @@ const loungeMap = (anisotropy, lite) => canvasMap(lite ? 1024 : 2048, lite ? 128
     });
 }, anisotropy);
 
-/** x, w: 피트 건물의 가운데와 길이, front: 차고 앞면의 z, row: 지휘석이 놓이는 z */
+// 면 하나: (x0, y0, z0)에서 (x1, y1, z1)까지. 그림은 [u0, u1, v0, v1] 자리를 쓴다
+const face = (pile, [x0, y0, z0], [x1, y1, z1], [u0, u1, v0, v1]) => pile.quad(pile.point(x0, y0, z0, u0, v0), pile.point(x1, y0, z0, u1, v0), pile.point(x0, y1, z1, u0, v1), pile.point(x1, y1, z1, u1, v1));
+const glowing = (name, options) => new THREE.MeshBasicMaterial({ name, ...options }), STANDING = 1.6;
+
+/** 팀 지휘석. places: [{ x, y, z, turn }] turn은 코스를 바라보는 방향 */
+export function buildStations(places, { pool = () => {}, anisotropy }) {
+    const body = new Pile(), faces = new Pile(), strip = new Pile(), people = [], random = randomFrom(613), dark = [0.055, 0.06, 0.07];
+    places.forEach(({ x, y, z, turn }, k) => {
+        const from = [body, faces, strip].map(p => p.p.length), cos = Math.cos(turn), sin = Math.sin(turn), put = (a, b, e) => [x + a * cos + e * sin, y + b, z - a * sin + e * cos];
+        const team = k % TEAMS.length, tint = rgb(TEAMS[team][1]), v = 1 - (team + 1) / 5;
+        body.box(0, -0.4, 0, 12, 0.75, 4.6, 0, 0.16);                    // 발판
+        body.box(0, 0.3, 1.1, 11, 1.25, 0.9, 0, dark);                   // 책상
+        body.box(0, 1.4, 1.25, 11.2, 1.75, 0.22, 0, dark);               // 화면을 받치는 판
+        for (const a of [-5.5, 5.5]) { body.box(a, 0, 1.3, 0.28, 5.5, 0.28, 0, dark); body.box(a, 4.9, -0.3, 0.2, 0.3, 3.4, 0, dark); }
+        body.box(0, 5.2, -0.3, 12, 0.22, 4.4, 0, tint.map(c => 0.03 + c * 0.7)); body.box(0, 5.42, -0.3, 11.2, 0.12, 3.6, 0, dark);
+        face(faces, [-5.5, 1.45, 1.38], [5.5, 3.1, 1.38], [0.002, 0.498, v + 0.004, v + 0.196]);     // 코스 쪽 이름판
+        face(faces, [5.4, 1.6, 1.1], [-5.4, 3.15, 1.24], [0.502, 0.998, v + 0.004, v + 0.196]);      // 레인 쪽 화면
+        strip.box(0, 5.1, 1.9, 11.6, 0.09, 0.08, 0, [1, 0.94, 0.82]);
+        for (let q = 0; q < 5; q++) if (random() < 0.85) people.push([...put(-4.2 + q * 2.1 + random() * 0.5, 0.7, -0.4 - random() * 0.6), STANDING]);
+        // 원점에 만든 것을 제자리로 돌려 옮긴다
+        [body, faces, strip].forEach((p, i) => { for (let q = from[i]; q < p.p.length; q += 3) [p.p[q], p.p[q + 1], p.p[q + 2]] = put(p.p[q], p.p[q + 1], p.p[q + 2]); });
+        pool(...put(0, 0, -2.5), 8, [0.8, 0.88, 1], 0.4);
+    });
+    return { people, meshes: [body.mesh(lampLit(paint('perch', { vertexColors: true, roughness: 0.5 }))), faces.mesh(glowing('station', { map: stationMap(anisotropy), color: 0xc4c4c4 })), strip.mesh(glowing('stationlight', { vertexColors: true }))] };
+}
+
+/** 해안의 피트. x, w: 피트 건물의 가운데와 길이, front: 차고 앞면의 z, row: 지휘석이 놓이는 z */
 export function buildPitWall({ x, w, front, row, pool, anisotropy, lite }) {
-    const body = new Pile(), faces = new Pile(), lounge = new Pile(), strip = new Pile(), people = [], random = randomFrom(613);
-    // 면 하나: (x0, y0, z0)에서 (x1, y1, z1)까지. 그림은 [u0, u1, v0, v1] 자리를 쓴다
-    const face = (pile, [x0, y0, z0], [x1, y1, z1], [u0, u1, v0, v1]) => pile.quad(pile.point(x0, y0, z0, u0, v0), pile.point(x1, y0, z0, u1, v0), pile.point(x0, y1, z1, u0, v1), pile.point(x1, y1, z1, u1, v1));
-    for (let k = 0; k < 15; k++) {
-        const cx = x - w / 2 + 48 + k * 83, team = k % TEAMS.length, tint = rgb(TEAMS[team][1]), v = 1 - (team + 1) / 5, dark = [0.055, 0.06, 0.07];
-        body.box(cx, 0.8, row, 12, 0.35, 4.6, 0, 0.16);                       // 발판
-        body.box(cx, 1.1, row + 1.1, 11, 1.25, 0.9, 0, dark);                 // 책상
-        body.box(cx, 2.2, row + 1.25, 11.2, 1.75, 0.22, 0, dark);             // 화면을 받치는 판
-        for (const a of [-5.5, 5.5]) { body.box(cx + a, 0.8, row + 1.3, 0.28, 4.7, 0.28, 0, dark); body.box(cx + a, 4.9, row - 0.3, 0.2, 0.3, 3.4, 0, dark); }
-        body.box(cx, 5.2, row - 0.3, 12, 0.22, 4.4, 0, tint.map(c => 0.03 + c * 0.7)); body.box(cx, 5.42, row - 0.3, 11.2, 0.12, 3.6, 0, dark);
-        face(faces, [cx - 5.5, 2.25, row + 1.38], [cx + 5.5, 3.9, row + 1.38], [0.002, 0.498, v + 0.004, v + 0.196]);   // 코스 쪽 이름판
-        face(faces, [cx + 5.4, 2.4, row + 1.1], [cx - 5.4, 3.95, row + 1.24], [0.502, 0.998, v + 0.004, v + 0.196]);    // 레인 쪽 화면
-        strip.box(cx, 5.12, row + 1.9, 11.6, 0.09, 0.08, 0, [1, 0.94, 0.82]);
-        for (let q = 0; q < 5; q++) { const px = cx - 4.2 + q * 2.1; body.box(px, 1.1, row - 0.75, 0.55, 0.85, 0.55, 0, dark); if (random() < 0.85) people.push([px, 1.75, row - 0.6]); }
-        pool(cx, 0.8, row - 2.5, 8, [0.8, 0.88, 1], 0.4);
-    }
+    const stations = buildStations(Array.from({ length: 15 }, (_, k) => ({ x: x - w / 2 + 48 + k * 83, y: 0.8, z: row, turn: 0 })), { pool, anisotropy });
+    const body = new Pile(), lounge = new Pile(), strip = new Pile(), people = [], random = randomFrom(614);
     const half = w / 2 - 10, tile = 124, base = 9, z = front - 2.9;
     face(lounge, [x - half, base, z], [x + half, base + 9, z], [0, half * 2 / tile, 0, 1]);
     // 라운지 앞 발코니: 유리 난간과 내려다보는 손님들
     for (let q = -half; q <= half; q += 10) body.box(x + q, base, front - 0.3, 0.14, 1.5, 0.14, 0, 0.5);
     body.box(x, base + 1.45, front - 0.3, half * 2, 0.12, 0.2, 0, 0.6);
     strip.box(x, base - 0.35, front + 0.08, half * 2 + 20, 0.22, 0.12, 0, [1, 0.24, 0.14]);
-    for (let q = -half + 2; q < half - 2; q += 1.5 + random() * (lite ? 6 : 3)) people.push([x + q, base + 0.35, front - 1.5]);
+    for (let q = -half + 2; q < half - 2; q += 1.5 + random() * (lite ? 6 : 3)) people.push([x + q, base + 0.35, front - 1.5, STANDING]);
 
-    const glowing = (name, options) => new THREE.MeshBasicMaterial({ name, ...options }), inside = glowing('coastglowinglounge', { map: loungeMap(anisotropy, lite) });
-    const meshes = [body.mesh(paint('coastperch', { vertexColors: true, roughness: 0.5 })), faces.mesh(glowing('coastglowingstation', { map: stationMap(anisotropy), color: 0xc4c4c4 })), lounge.mesh(inside), strip.mesh(glowing('coastglowingstrip', { vertexColors: true }))];
-    meshes[2].onBeforeRender = () => inside.color.setScalar(0.42 + 0.5 * NIGHT.value);   // 낮에는 유리 안이 바깥보다 어둡다
-    return { meshes, people };
+    const inside = glowing('coastglowinglounge', { map: loungeMap(anisotropy, lite) });
+    const panes = lounge.mesh(inside), meshes = [body.mesh(paint('coastbalcony', { vertexColors: true, roughness: 0.5 })), panes, strip.mesh(glowing('coastglowingstrip', { vertexColors: true })), ...stations.meshes];
+    panes.onBeforeRender = () => inside.color.setScalar(0.42 + 0.5 * NIGHT.value);   // 낮에는 유리 안이 바깥보다 어둡다
+    return { meshes, people: [...people, ...stations.people] };
 }

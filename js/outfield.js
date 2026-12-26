@@ -44,7 +44,7 @@ export function lightOutfield({ centre, walls, at, height, clearOf, taken, seate
         }
         // 천막 사이에 늘어진 전구 줄
         for (let k = 0; k <= 26; k++) { const t = k / 26, sag = Math.sin(t * 3 % 1 * Math.PI) * 1.3; lamp(...spot((t - 0.5) * (DECK - 1), -DEEP / 2 + 0.8, 7.2 - sag), 1.5, k % 2 ? WARM : tint); }
-        for (let i = 0; i < (lite ? 26 : 60); i++) people.push(spot((random() - 0.5) * (DECK - 2), -DEEP / 2 + 1 + random() ** 1.7 * (DEEP - 3), 0.35));
+        for (let i = 0; i < (lite ? 26 : 60); i++) people.push(spot((random() - 0.5) * (DECK - 2), -DEEP / 2 + 1 + random() ** 1.7 * (DEEP - 3), 0.35).concat(1.6));
         return c;
     });
 
