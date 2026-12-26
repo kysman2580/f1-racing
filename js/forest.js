@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { NIGHT, WET } from './track-look.js';
+import { SHADE_HEAD, useShade } from './shade.js';
 
 const CELL = 1700;  // 화면 밖의 숲을 건너뛰려고 나누는 구역 크기
 
@@ -15,7 +17,7 @@ function treeGeometry(cards) {
             const shift = off * (1 - y);
             position.push(x * side - z * shift, y, z * side + x * shift);
             normal.push(x * side * 0.8, 0.85, z * side * 0.8);
-            uv.push(flip ? 0.5 - side : side + 0.5, y);
+            uv.push(flip ? 0.5 - side : side + 0.5, 0.988 - y * 0.98); // 모델의 그림은 위아래가 뒤집혀 있지 않다(v=0이 꼭대기). 끝까지 쓰면 반복되는 밑동이 꼭대기에 비친다
             const shade = 0.72 + 0.28 * y;
             color.push(shade, shade, shade);
         }
@@ -66,8 +68,9 @@ function readTrees(meshes) {
 }
 
 /** 판자 나무를 입체 전나무로 바꾼다. 원래 메시는 숨긴다. */
-export function plantForest(meshes, lite) {
-    const trees = readTrees(meshes), group = new THREE.Group(), cells = new Map();
+export function plantForest(meshes, lite, more = []) {
+    const pines = meshes.map((m, i) => /pinepine/i.test(m.material.name) ? i : -1).filter(i => i >= 0);
+    const trees = [...readTrees(meshes), ...(meshes.length ? more.map(([x, y, z, height], i) => ({ kind: pines[i % pines.length] || 0, x, y, z, height, wide: height * 0.5 })) : [])], group = new THREE.Group(), cells = new Map();
     for (const t of trees) {
         const key = t.kind + ',' + Math.floor(t.x / CELL) + ',' + Math.floor(t.z / CELL);
         cells.set(key, [...(cells.get(key) || []), t]);
@@ -77,7 +80,7 @@ export function plantForest(meshes, lite) {
     const materials = meshes.map(m => {
         const material = new THREE.MeshLambertMaterial({ map: m.material.map, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.75, 1.7, 1.42) });
         // 뒷면도 앞면처럼 빛을 받게 해 판자마다 밝기가 튀지 않게 한다
-        material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\n#ifdef DOUBLE_SIDED\nvLightBack = vLightFront;\nvIndirectBack = vIndirectFront;\n#endif'); };
+        material.onBeforeCompile = shader => { useShade(shader); shader.uniforms.uWet = WET; shader.uniforms.uNight = NIGHT; shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWet, uNight;\n' + SHADE_HEAD).replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\nvLightFront *= mix(1.0, cloudShade((modelMatrix * instanceMatrix[3]).xz), (1.0 - uWet) * (1.0 - uNight));\n#ifdef DOUBLE_SIDED\nvLightBack = vLightFront;\nvIndirectBack = vIndirectFront;\n#endif'); };
         return material;
     });
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
@@ -101,6 +104,6 @@ export function plantForest(meshes, lite) {
         group.add(mesh);
     }
     for (const m of meshes) m.visible = false;
-    group.userData.count = trees.length;
+    group.userData.trees = trees;
     return group;
 }

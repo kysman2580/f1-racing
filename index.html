@@ -1230,6 +1230,8 @@
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
+    import { bakeShade, driftClouds, showShade } from './js/shade.js';
+    import { SPA_TREES } from './js/spa-trees.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
@@ -1790,7 +1792,7 @@
                     trackMeshes.push(c);
                 }
             });
-            trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH });
+            trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH, trees: coast ? [] : SPA_TREES.filter((_, i) => !IS_TOUCH || i % 2) });
             stage.add(trackLook.forest);
             if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
             stage.add(root);
@@ -1805,7 +1807,7 @@
             dressCircuit(root);
         }
 
-        let crowd = null, shadowCasters = null, trackside = null, glowSet = null, flags = null;
+        let crowd = null, shadowCasters = null, trackside = null, glowSet = null, shadeSet = null, flags = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
@@ -1843,6 +1845,11 @@
             trackside = buildTrackside(trackLine, behind, { name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
             glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
+            shadeSet = showShade(null);
+            if (!coast) {
+                const xs = trackLine.points.map(q => q[0]), zs = trackLine.points.map(q => q[2]);
+                shadeSet = bakeShade(trackLook.forest.userData.trees, { x0: Math.min(...xs) - 160, x1: Math.max(...xs) + 160, z0: Math.min(...zs) - 160, z1: Math.max(...zs) + 160 }, SUN_DIRECTION, IS_TOUCH);
+            }
             flags = crowd && crowdFlags(crowd, IS_TOUCH ? 45 : 130);
             if (flags) stage.add(flags.mesh);
             const places = [], p = {};
@@ -4136,13 +4143,14 @@
         // ----- 서킷 바꾸기: 차와 화면 효과는 두고 서킷만 갈아 끼운다. 한 번 만든 서킷은 보관했다가 다시 쓴다 -----
         const worlds = new Map();
         let changingTo = null;
-        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, flags, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
+        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, shadeSet, flags, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
         /** 서킷에 딸린 것을 모두 w의 것으로 바꾼다. 화면에 넣고 빼는 일은 showWorld가 한다 */
         function enterWorld(w) {
-            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, flags } = w);
+            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, shadeSet, flags } = w);
             Object.assign(trackLine, w.course);
             if (w.lamps) weather.useLamps(w.lamps);
             if (glowSet) showGlow(glowSet);
+            showShade(shadeSet);
             TRACK_START_POSITION = circuit.start; TRACK_START_ROTATION_Y = circuit.start.rotation;
             FINISH_LINE_SEGMENT = circuit.finish; PIT_FINISH_SEGMENT = circuit.pitFinish;
             splitLines = circuit.splits; splitPositions = splitLines.map(l => trackLine.locate(l.point.x, l.point.z).s);
@@ -4437,6 +4445,7 @@
                 const red = cars.slice(1).filter(c => { const gap = racers.gap(playerProgress, racers.cars[c.key].progress); return gap > 3 && gap < 160; }).sort((a, b) => racers.gap(racers.cars[b.key].progress, racers.cars[a.key].progress)).slice(0, 2);
                 weather.lightUp(playerLoc.s, player.position, red.map(c => ({ x: c.x - Math.sin(c.heading) * 4, y: c.y + 0.9, z: c.z - Math.cos(c.heading) * 4 })));
             }
+            driftClouds(now / 1000);
             coast?.update(now / 1000, scene.fog, directionalLight, ambientLight);
             trackside?.update(now / 1000, screenRows, screenNote);
             flags?.update(now / 1000, scene.fog);

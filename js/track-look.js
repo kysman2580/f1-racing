@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { plantForest } from './forest.js';
+import { SHADE_CODE, SHADE_HEAD, cloudNoise, useShade } from './shade.js';
 
 const SIZE = 512;
 
@@ -97,6 +98,7 @@ const SURFACES = {
         float sealed = (1.0 - smoothstep(0.0012, 0.0034, abs(seam - 0.47))) * smoothstep(0.5, 0.58, texture2D(uDetail, vLook.zx * 0.0031 + 0.2).g);
         diffuseColor.rgb *= 1.0 - sealed * 0.42;
         patched = max(patched, sealed);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.97, 1.0, 1.05), 0.65); // 흙빛을 뺀다
         lookRough = 0.93 - fine.b * 0.06 - wide.g * 0.14 - patched * 0.05;`,
     // 잔디: 풀결, 밝고 어두운 무리, 군데군데 마른 색
     grass: `
@@ -166,26 +168,31 @@ const WET_COLOUR = `
         lookPuddle = uWet * smoothstep(0.52, 0.66, texture2D(uDetail, vLook.xz * 0.0085 + 0.3).g * 0.75 + texture2D(uDetail, vLook.zx * 0.043).g * 0.3);
         diffuseColor.rgb *= 1.0 - uWet * (0.42 + 0.2 * lookPuddle);
         lookHeight = mix(lookHeight, 0.5, uWet * (0.55 + 0.45 * lookPuddle));`;
-const WET_SHINE = `#include <lights_fragment_end>
-        if (uWet > 0.01) {
+const ROAD_SHINE = (lite, paint) => `#include <lights_fragment_end>
+        {
             vec3 toEye = normalize(vViewPosition);
             vec2 ripple = texture2D(uDetail, vLook.xz * 0.21).rg - 0.5;
             vec3 surface = normalize(mix(geometry.normal, normalize((viewMatrix * vec4(ripple.x * 0.12, 1.0, ripple.y * 0.12, 0.0)).xyz), 0.75));
-            vec3 mirrored = inverseTransformDirection(reflect(-toEye, surface), viewMatrix);
-            float facing = clamp(dot(surface, toEye), 0.0, 1.0);
-            float strength = (0.07 + 0.93 * pow(1.0 - facing, 4.0)) * mix(0.5, 1.0, lookPuddle);
-            vec3 sky = mix(vec3(0.07, 0.085, 0.08), vec3(0.42, 0.46, 0.5), smoothstep(0.03, 0.26, mirrored.y));
-            reflectedLight.indirectSpecular += sky * strength * uWet * mix(1.0, 0.3, uNight);
-            if (uNight > 0.01) {
-                // 젖은 노면에 세로로 길게 늘어지는 불빛
-                vec2 way = normalize(mirrored.xz);
-                for (int i = 0; i < ${LIGHT_COUNT}; i++) {
-                    vec3 to = uLightAt[i] - vLook;
-                    float far = length(to);
-                    to /= far;
-                    float across = 1.0 - dot(way, normalize(to.xz)), along = mirrored.y - to.y;
-                    float streak = exp(-across * 1500.0) * exp(-along * along * (along > 0.0 ? 9.0 : 26.0)) + 0.35 * exp(-across * 160.0) * exp(-along * along * 14.0);
-                    reflectedLight.indirectSpecular += uLightColour[i] * streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uNight / (1.0 + far * 0.012);
+            float facing = clamp(dot(surface, toEye), 0.0, 1.0), dry = 1.0 - uWet;
+            // 마른 노면도 비스듬히 보면 하늘빛을 띤다
+            reflectedLight.indirectSpecular += vec3(0.42, 0.52, 0.66) * pow(1.0 - facing, 5.0) * ${paint ? 0.12 : 0.3} * dry * (1.0 - uNight);
+            if (uWet > 0.01${lite ? '' : ' || uNight > 0.01'}) {
+                vec3 mirrored = inverseTransformDirection(reflect(-toEye, surface), viewMatrix);
+                float strength = (0.07 + 0.93 * pow(1.0 - facing, 4.0)) * mix(0.5, 1.0, lookPuddle);
+                vec3 sky = mix(vec3(0.07, 0.085, 0.08), vec3(0.42, 0.46, 0.5), smoothstep(0.03, 0.26, mirrored.y));
+                reflectedLight.indirectSpecular += sky * strength * uWet * mix(1.0, 0.3, uNight);
+                if (uNight > 0.01) {
+                    // 노면에 세로로 길게 늘어지는 불빛. 젖으면 또렷하고, 마르면 넓고 흐리게 번진다
+                    vec2 way = normalize(mirrored.xz);
+                    for (int i = 0; i < ${LIGHT_COUNT}; i++) {
+                        vec3 to = uLightAt[i] - vLook;
+                        float far = length(to);
+                        to /= far;
+                        float across = 1.0 - dot(way, normalize(to.xz)), along = mirrored.y - to.y;
+                        float streak = exp(-across * 1500.0) * exp(-along * along * (along > 0.0 ? 9.0 : 26.0)) + 0.35 * exp(-across * 160.0) * exp(-along * along * 14.0);
+                        float soft = exp(-across * 34.0) * exp(-along * along * 7.0) * (0.75 + ripple.x);
+                        reflectedLight.indirectSpecular += uLightColour[i] * (streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uWet + soft * strength * ${paint ? 0.14 : 0.36} * (1.0 - 0.8 * smoothstep(0.1, 0.35, diffuseColor.g)) * dry) * uNight / (1.0 + far * 0.012);
+                    }
                 }
             }
             reflectedLight.directSpecular *= 1.0 - 0.96 * uWet; // 흐린 날에는 해가 비치지 않는다
@@ -259,7 +266,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
         if (photo) { shader.uniforms.uPhoto = photo.colour; shader.uniforms.uPhotoBump = photo.bump; }
         shader.uniforms.uWet = WET;
         shader.uniforms.uNight = NIGHT;
-        useGlow(shader);
+        useGlow(shader); useShade(shader);
         shader.uniforms.uLightAt = LIGHTS.at;
         shader.uniforms.uLightColour = LIGHTS.colour;
         const standing = kind === 'wall' || kind === 'glass' || kind === 'rail';
@@ -268,14 +275,14 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
             .replace('#include <common>', '#include <common>\nvarying vec3 vLook, vPlane;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvLook = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPlane = mat3(modelMatrix) * objectNormal;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\n${GLOW_HEAD}\nuniform sampler2D uPhoto, uPhotoBump;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
+            .replace('#include <common>', `#include <common>\nvarying vec3 vLook, vPlane;\nfloat lookGlass = 0.0;\nuniform sampler2D uDetail;\n${GLOW_HEAD}\n${SHADE_HEAD}\nuniform sampler2D uPhoto, uPhotoBump;\nuniform float uWet, uNight;\nuniform vec3 uLightAt[${LIGHT_COUNT}], uLightColour[${LIGHT_COUNT}];\nfloat lookPuddle = 0.0;\nfloat lookHeight = 0.5;\nfloat lookRough = -1.0;\nfloat lookGrain(vec2 p) { vec3 f = texture2D(uDetail, p * ${kind === 'grass' ? 'vec2(0.42, 0.23)' : '0.33'}).rgb; return f.r * 0.45 + f.b * 0.55; }`)
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (photo ? photoCode(kind, kind === 'wall' ? 'at' : 'vLook.xz') : '') + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');')
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, lookGlass);');
         if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
-        if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', WET_SHINE);
+        if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', ROAD_SHINE(!bumps, kind === 'kerb'));
         // 조명탑 아래만 둥글게 밝다
-        shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', POOLS + '\n#include <aomap_fragment>');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', POOLS + SHADE_CODE + '\n#include <aomap_fragment>');
         // 밤에는 몇몇 방에 불이 켜져 있다
         if (kind === 'glass') shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
             if (uNight > 0.01) {
@@ -348,8 +355,9 @@ function blockWall(trim, anisotropy) {
  * 서킷 모델의 재질을 다듬는다. 물리와 충돌에는 영향이 없다.
  * lite(휴대폰)에서는 요철 계산을 뺀다.
  */
-export function enhanceTrack(root, { anisotropy, lite }) {
+export function enhanceTrack(root, { anisotropy, lite, trees }) {
     const detail = createDetailTexture(anisotropy);
+    cloudNoise(detail);
     const reflective = [];
     root.traverse(mesh => {
         if (!mesh.isMesh) return;
@@ -378,7 +386,7 @@ export function enhanceTrack(root, { anisotropy, lite }) {
     });
     const pines = [];
     root.traverse(m => { if (m.isMesh && /pinepine|segwide/i.test(m.material.name)) pines.push(m); });
-    const forest = plantForest(pines, lite);
+    const forest = plantForest(pines, lite, trees);
     return {
         forest,
         /** 하늘 환경맵이 준비되면 금속과 건물에 비친다. */
