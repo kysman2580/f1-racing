@@ -40,6 +40,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
 - `js/neon.js`: 해안 서킷 코너 바깥의 화살표 전광판과 방호벽 위의 빛나는 띠
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
+- `js/pit-wall.js`: 해안 서킷의 팀 지휘석과, 차고 위층의 불 켜진 라운지
 - `js/verge.js`, `js/sow.js`: 코스 옆에 풀을 심는다. 자리는 `js/verge-map.js`에 있고, 서킷 모델이나 레이싱 라인을 바꾸면 `node tools/measure-verge.mjs`로 다시 잰다
 - `js/shade.js`, `js/shade-map.js`: 나무 그림자 지도와 흘러가는 구름 그림자
 - `js/forest.js`, `js/crowd.js`: 서킷 모델의 판자 나무를 부피 있는 나무로 바꾸고, 관중석과 방호벽 뒤에 관중을, 가드레일 뒤에 가상 광고판을 놓는다. 물리에는 영향이 없다

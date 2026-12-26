@@ -1815,19 +1815,22 @@
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
-            const stands = [], share = IS_TOUCH ? 0.3 : 1;
+            const stands = [], concrete = [], share = IS_TOUCH ? 0.5 : 1;
             root.traverse(m => {
                 if (!m.isMesh) return;
-                if (/bldgpf/i.test(m.material.name)) stands.push([m, 11000 * share]);      // 관중석
-                else if (/bldgpw/i.test(m.material.name)) stands.push([m, 5000 * share]);  // 지붕 있는 관중석
+                if (/bldgpf/i.test(m.material.name)) stands.push([m, 20000 * share]);      // 관중석
+                else if (/bldgpw/i.test(m.material.name)) stands.push([m, 7500 * share]);  // 지붕 있는 관중석
                 else if (/twtpa/i.test(m.material.name)) stands.push([m, 4500 * share]);   // 방호벽 뒤
+                else if (/concrtb/i.test(m.material.name)) concrete.push([m, 12000 * share]); // 출발선 옆의 콘크리트 관중석
             });
             if (coast) {
                 stage.add(crowd = seatCrowd(coast.seats, IS_TOUCH));
             } else if (stands.length) {
+                // 자리가 수만 개라, 가까운 자리끼리는 코스에서 찾은 곳을 나눠 쓴다
+                const found = new Map(), locate = (x, z) => { const key = `${x >> 5},${z >> 5}`; if (!found.has(key)) found.set(key, trackLine.locate(x, z).index); return trackLine.locate(x, z, found.get(key)); };
                 // 피트 벽과 가드레일 위처럼 코스에 바짝 붙은 낮은 자리에는 아무도 없다
                 const settle = seat => {
-                    const [x, y, z] = seat, at = trackLine.locate(x, z), side = Math.sign(at.lateral), p = trackLine.sample(at.s, 0, {});
+                    const [x, y, z] = seat, at = locate(x, z), side = Math.sign(at.lateral), p = trackLine.sample(at.s, 0, {});
                     if (y > trackLine.points[at.index][1] + 4) return true;
                     // 낮은 자리는 타이어 벽의 윗면이다. 그 위가 아니라 벽 너머에 서 있게 한다
                     seat[0] -= Math.cos(p.heading) * side * 2.4;
@@ -1835,7 +1838,8 @@
                     seat[2] += Math.sin(p.heading) * side * 2.4;
                     return Math.abs(at.lateral) > 24;
                 };
-                stage.add(crowd = seatCrowd(seatsOn(stands, settle), IS_TOUCH));
+                const atStart = ([x, , z]) => { const at = locate(x, z), far = Math.min(at.s, trackLine.length - at.s); return far < 700 && Math.abs(at.lateral) > 60; };
+                stage.add(crowd = seatCrowd([...seatsOn(stands, settle), ...seatsOn(concrete, atStart)], IS_TOUCH));
             }
             // 방호벽 바로 뒤의 자리. 스파에서는 코스 바깥으로 나가며 가드레일을 찾는다
             const behind = (s, side) => {

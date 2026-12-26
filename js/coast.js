@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { lightCorners } from './neon.js';
 import { lightOutfield } from './outfield.js';
+import { TEAMS, buildPitWall } from './pit-wall.js';
 import { fillRows } from './seating.js';
 import { HALF, PIT_GAP, PIT_WALL, PIT_Z, pitEdge } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
@@ -51,7 +52,7 @@ const turnMap = m => { const { uv } = m.geometry.attributes; for (let k = 0; k <
 /** 앞에서 들여다본 차고 다섯 칸: 팀 이름을 단 머리판, 조명, 공구함, 타이어 */
 function garages(anisotropy) {
     return canvasMap(2560, 128, (g, W, H) => {
-        [['NORTHLINE', '#a8141c'], ['HALCYON', '#143c8c'], ['VERDANT', '#146a3c'], ['SOLARIS', '#c47a10'], ['MONOLITH', '#3a3f48']].forEach(([name, colour], i) => {
+        TEAMS.forEach(([name, colour], i) => {
             const x = i * 512, w = 512, r = randomFrom(31 + i * 7), back = g.createLinearGradient(0, 30, 0, H); back.addColorStop(0, '#f4f1e8'); back.addColorStop(0.55, '#bdbab2'); back.addColorStop(0.8, '#8f8d88'); back.addColorStop(1, '#5e5d5b');
             g.fillStyle = back; g.fillRect(x, 0, w, H);
             for (const s of [0, 1]) { const f = g.createLinearGradient(x + (s ? w : 0), 0, x + (s ? w - 90 : 90), 0); f.addColorStop(0, 'rgba(20,20,24,0.75)'); f.addColorStop(1, 'rgba(20,20,24,0)'); g.fillStyle = f; g.fillRect(x + s * (w - 90), 0, 90, H); }
@@ -217,15 +218,14 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     add(villas.mesh(paint('coasthouse', { vertexColors: true })));
 
     // 피트 건물: 차고, 유리로 된 2층, 옥상 난간
-    const perch = new Pile(), glowing = new Pile(), pit = new Pile(), glass = new Pile(), doors = new Pile(); { const x = 380, w = 1260, z = -78; pit.box(x, 0, z - 14, w, 9, 30, 0, 0.9); glass.box(x, 9, z - 16, w - 20, 9, 26, 0, 1, 9); pit.box(x, 18, z - 13, w + 6, 1.6, 36, 0, 0.8);
+    let station; const pit = new Pile(), glass = new Pile(), doors = new Pile(); { const x = 380, w = 1260, z = -78; pit.box(x, 0, z - 14, w, 9, 30, 0, 0.9); glass.box(x, 9, z - 16, w - 20, 9, 26, 0, 1, 9); pit.box(x, 18, z - 13, w + 6, 1.6, 36, 0, 0.8);
         for (let k = 0; k < 30; k++) { // 불이 켜진 차고 안
             const cx = x - w / 2 + 28 + k * 41.5, u = k % 5 / 5; doors.quad(...[[-17, 0], [17, 0], [-17, 1], [17, 1]].map(([a, b]) => doors.point(cx + a, 0.85 + b * 8, z + 1.12, u + (a > 0 ? 0.2 : 0), b)));
             for (const a of [-18.6, 18.6]) pit.box(cx + a, 0, z + 2, 3.2, 9, 2.2, 0, 0.55);
             pool(cx, 0.8, z + 9, 17, [1, 0.94, 0.84], 0.95);
         }
-        // 피트 벽 뒤의 지휘석: 지붕 아래 화면이 늘어선 자리
-        for (let k = 0; k < 15; k++) { const cx = x - w / 2 + 48 + k * 83, cz = -21.5; perch.box(cx, 0.8, cz, 11, 1, 3.4, 0, 0.25); perch.box(cx, 4.7, cz, 12, 0.35, 4.4, 0, 0.8); for (const a of [-5.4, 5.4]) perch.box(cx + a, 0.8, cz - 1.4, 0.3, 4, 0.3, 0, 0.4); for (let q = 0; q < 6; q++) glowing.box(cx - 4.4 + q * 1.76, 3, cz + 0.6, 1.5, 0.95, 0.12, 0, [[0.2, 0.5, 0.75], [0.15, 0.6, 0.3], [0.7, 0.7, 0.75]][(q + k) % 3]); pool(cx, 0.8, cz - 3, 7, COOL, 0.35); } for (let k = 0; k < 42; k++) lamp(x - w / 2 + 15 + k * 30, 17.2, z + 4.4, 4.2, COOL); }
-    add(pit.mesh(paint('coastbldwhite', { color: 0xdfe2e4, vertexColors: true })), glass.mesh(paint('coastbldgtppit', { color: 0x050607 })), doors.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowinggarage', map: garages(anisotropy), color: 0xb8b8b8 })), perch.mesh(paint('coastperch', { vertexColors: true })), glowing.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowingscreens', vertexColors: true })));
+        station = buildPitWall({ x, w, front: z + 1, row: -21.5, pool, anisotropy, lite }); for (let k = 0; k < 42; k++) lamp(x - w / 2 + 15 + k * 30, 17.2, z + 4.4, 4.2, COOL); }
+    add(pit.mesh(paint('coastbldwhite', { color: 0xdfe2e4, vertexColors: true })), glass.mesh(paint('coastbldgtppit', { color: 0x050607 })), doors.mesh(new THREE.MeshBasicMaterial({ name: 'coastglowinggarage', map: garages(anisotropy), color: 0xb8b8b8 })), ...station.meshes);
 
     // ───── 관중석 ─────
     const seats = new Pile(), under = new Pile(), roofs = new Pile();
@@ -235,7 +235,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         for (let s = from; s < to; s += 24) {
             const far = Math.max(...[0, 1, 2, 3].map(k => wall[mod(Math.round((s + k * 8) / 8), n)])) + gap, rows = [s, s + 24.2].map(q => Array.from({ length: steps + 1 }, (_, k) => k).map(k => ({ ...at(q, side * (far + k * 2.1)), up: 2.2 + k * 1.15 })));
             for (let k = 0; k < steps; k++) { // 앉는 단과 단의 앞면
-                { const [p, q] = rows.map(row => [(row[k].x + row[k + 1].x) / 2, Math.min(rows[0][0].y, rows[1][0].y) + row[k].up, (row[k].z + row[k + 1].z) / 2]); benches.push([p, q, (roof ? 0.93 : 0.84) * (lite ? 0.4 : 1)]); }
+                { const [p, q] = rows.map(row => [(row[k].x + row[k + 1].x) / 2, Math.min(rows[0][0].y, rows[1][0].y) + row[k].up, (row[k].z + row[k + 1].z) / 2]); benches.push([p, q, (roof ? 0.93 : 0.84) * (lite ? 0.7 : 1)]); }
                 const [a, b] = rows, y0 = Math.min(a[0].y, b[0].y), p = (q, up, shade) => seats.point(q.x, y0 + up, q.z, 0, 0, shade), tone = (k % 4 < 2 ? [0.16, 0.24, 0.42] : [0.62, 0.64, 0.66]);
                 let t = [p(a[k], a[k].up, tone), p(b[k], a[k].up, tone), p(a[k + 1], a[k].up, tone), p(b[k + 1], a[k].up, tone)]; side > 0 ? seats.quad(t[0], t[2], t[1], t[3]) : seats.quad(t[0], t[1], t[2], t[3]);
                 t = [p(a[k], a[k].up - 1.15, tone.map(v => v * 0.45)), p(b[k], a[k].up - 1.15, tone.map(v => v * 0.45)), p(a[k], a[k].up, tone), p(b[k], a[k].up, tone)]; side > 0 ? seats.quad(t[0], t[2], t[1], t[3]) : seats.quad(t[0], t[1], t[2], t[3]);
@@ -310,7 +310,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
 
     root.updateMatrixWorld(true);
     return {
-        root, pools, seats: [...fillRows(benches, randomFrom(23)), ...outfield.people],
+        root, pools, seats: [...fillRows(benches, randomFrom(23)), ...outfield.people, ...station.people],
         /** 가장 가까운 방호벽 너머 (조명탑 자리). lat은 레이싱 라인이 아니라 중심선 기준 */
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left[i] : inPits(i) && !pitWall(i) ? edge(i) : right[i]) + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         /** 나무를 일부만 그린다 */
