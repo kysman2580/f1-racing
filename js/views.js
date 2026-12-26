@@ -1,0 +1,21 @@
+// 시점과, 시점 사이를 옮겨 가는 카메라의 움직임. 화면과 상관없는 계산이라 테스트에서도 그대로 쓴다.
+
+/** 차에서 먼 것부터. 번호 키 1~4와 넘기는 순서가 이 순서다 */
+export const VIEWS = ['Far', 'Chase', 'T-cam', 'Cockpit'];
+export const nextView = view => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+
+const SECONDS = 0.45, EDGE = 0.1, BLINK = 0.1; // 옮겨 가는 시간, 조종석 안팎이 바뀌는 때(양 끝에서), 그때 눈을 감는 시간
+const clamp = v => Math.max(0, Math.min(1, v));
+
+/**
+ * 옮겨 가기 시작해 time초가 지난 순간. from, to: 시점 이름
+ * k: 간 만큼(0~1), lift: 차체를 스치지 않게 위로 띄우는 높이, inside: 조종석 안을 보여 줄지, dark: 눈을 감은 정도, done
+ */
+export function glide(time, from, to) {
+    const t = clamp(time / SECONDS), into = to === 'Cockpit', out = from === 'Cockpit', turn = into ? SECONDS - EDGE : EDGE;
+    return {
+        k: t * t * (3 - 2 * t), lift: Math.sin(Math.PI * t) * (into || out ? 1.3 : 0.5),
+        inside: into ? time >= turn : out && time < turn,
+        dark: into || out ? clamp(1 - Math.abs(time - turn) / BLINK) : 0, done: time >= SECONDS,
+    };
+}

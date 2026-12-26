@@ -12,7 +12,7 @@ const DEAD = 0.08;
  * 조향은 처음 닿은 곳을 중심으로 좌우로 민 거리만큼 꺾인다.
  */
 export class TouchControls {
-    constructor({ onPause, onReset }) {
+    constructor({ onPause, onReset, onView }) {
         this.steer = 0;
         this.gas = this.brake = this.ers = this.shift = this.back = false;
         if (!IS_TOUCH) return;
@@ -29,6 +29,7 @@ export class TouchControls {
             </div>
             <div id="tTools">
                 <button type="button" id="tReset">Back to track</button>
+                <button type="button" id="tView">VIEW</button>
                 <button type="button" id="tBack">REAR</button>
                 <button type="button" id="tPause" aria-label="Pause"><i></i><i></i></button>
             </div>`;
@@ -57,7 +58,7 @@ export class TouchControls {
             button.addEventListener('pointerdown', e => { button.setPointerCapture(e.pointerId); this[key] = true; button.classList.add('on'); });
             button.addEventListener('lostpointercapture', () => { this[key] = false; button.classList.remove('on'); });
         }
-        for (const [id, run] of [['tPause', onPause], ['tReset', onReset]]) {
+        for (const [id, run] of [['tPause', onPause], ['tReset', onReset], ['tView', onView]]) {
             root.querySelector('#' + id).addEventListener('pointerup', run);
         }
     }

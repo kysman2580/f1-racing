@@ -789,7 +789,7 @@
                     <p data-t="ers"><kbd>Shift</kbd> or <kbd>E</kbd> ERS boost. Braking recharges the battery.</p>
                     <p data-t="gear"><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
                     <p>Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.</p>
-                    <p data-t="keys"><kbd>C</kbd> Camera · <kbd>B</kbd> Look back (hold) · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
+                    <p data-t="keys"><kbd>C</kbd> Next camera · <kbd>1</kbd>–<kbd>4</kbd> Pick a camera · <kbd>B</kbd> Look back (hold) · <kbd>L</kbd> Racing line · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
                     <p data-t="phone"><b>Phone</b>: slide your left thumb to steer. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
                     <p data-t="pad">Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
@@ -1026,7 +1026,9 @@
         <div id="split"><b></b><span></span><em></em></div>
         <div id="radio" role="status"><b>Radio</b><span></span></div>
     </div>
-    <div id="keyHint">Shift/E ERS · Space Upshift · C Camera · L Line · B Look back · T Back to track · R Restart · M Mute · Esc Pause</div>
+    <div id="viewBar" role="group" aria-label="Camera"></div>
+    <div id="viewBlink"></div>
+    <div id="keyHint">Shift/E ERS · Space Upshift · C, 1–4 Camera · L Line · B Look back · T Back to track · R Restart · M Mute · Esc Pause</div>
 
     <div id="pauseModal" class="modal-overlay hidden">
         <div class="modal-box">
@@ -1181,6 +1183,7 @@
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
+    import { VIEWS, glide, nextView } from './js/views.js';
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { bakeShade, driftClouds, showShade } from './js/shade.js';
@@ -3624,8 +3627,9 @@
             else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast(t(guide.enabled ? 'Racing line on' : 'Racing line off')); }
             else if (e.code === 'KeyT') returnToTrack();
             else if (pitRun && /^(Digit|Numpad)[123]$/.test(e.code)) choosePitTyre(['soft', 'medium', 'hard'][e.code.slice(-1) - 1]);
+            else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) chooseView(VIEWS[e.code.slice(-1) - 1]);
         });
-        const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack() });
+        const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack(), onView: () => cycleCamera() });
         translatePage(); // 방금 만든 터치 버튼까지
         /** 터치 입력을 게임패드와 같은 모양으로 합친다. 자동 가속은 소등 후 브레이크를 밟지 않는 동안 켜진다. */
         function withTouch(pad) {
@@ -3645,7 +3649,7 @@
             touch.release();
             openPause();
         });
-        let padStartHeld = false;
+        let padStartHeld = false, padViewHeld = false;
         let padBack = false; // 게임패드 LB: 뒤돌아보기
         function readGamepad() {
             const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -3655,6 +3659,9 @@
             const start = pad.buttons[9].pressed;
             if (start && !padStartHeld) openPause();
             padStartHeld = start;
+            const view = pad.buttons[3].pressed; // Y
+            if (view && !padViewHeld && gameStarted && !gameOver) cycleCamera();
+            padViewHeld = view;
             const x = pad.axes[0];
             return {
                 accel: pad.buttons[7].value > 0.2,
@@ -3722,11 +3729,18 @@
         }
         /** 지금 보여 줄 시점. 조종석이 준비되는 동안에는 바로 위의 카메라로 본다 */
         const viewNow = () => CAMERA_MODES[cameraMode] === 'Cockpit' && !seated ? 'T-cam' : CAMERA_MODES[cameraMode];
-        function cycleCamera() {
-            cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
-            try { localStorage.setItem('f1_camera', CAMERA_MODES[cameraMode]); } catch (e) {}
-            showToast(t('Camera: {view}', { view: t(CAMERA_MODES[cameraMode]) }));
-            if (cameraMode) needSeat(); // 다음 시점이 조종석이다
+        const cycleCamera = () => chooseView(nextView(CAMERA_MODES[cameraMode]));
+        const viewBar = document.getElementById('viewBar'); let viewBarTimer = 0;
+        viewBar.append(...VIEWS.map((view, i) => {
+            const button = document.createElement('button'), key = document.createElement('kbd'); key.textContent = i + 1;
+            Object.assign(button, { type: 'button', tabIndex: -1, onclick: () => chooseView(view) }); button.dataset.view = view; button.append(...(IS_TOUCH ? [] : [key]), t(view)); return button;
+        }));
+        function chooseView(view) {
+            cameraMode = CAMERA_MODES.indexOf(view);
+            try { localStorage.setItem('f1_camera', view); } catch (e) {}
+            if (cameraMode) needSeat(); // 곧 조종석을 볼지 모른다
+            for (const b of viewBar.children) b.classList.toggle('on', b.dataset.view === view);
+            viewBar.classList.add('show'); clearTimeout(viewBarTimer); viewBarTimer = setTimeout(() => viewBar.classList.remove('show'), 2000);
         }
         /** 차에 붙은 카메라(조종석, T캠). 차체의 기울기를 그대로 따라가고 고개 쏠림과 떨림을 더한다. */
         const _mount = new THREE.Vector3(), _gaze = new THREE.Quaternion(), _gazeEuler = new THREE.Euler();
@@ -3741,66 +3755,83 @@
             const ratio = Math.min(1, Math.abs(playerPhysics.speed) / 3.3);
             setFov((view === 'Cockpit' ? 66 : 74) + ratio * ratio * 13 + (ers.active ? 4 : 0) + tow * 4);
         }
+        let wantedFov = CAMERA_FOV_BASE;
         function setFov(target) {
+            wantedFov = target;
             const delta = target - camera.fov;
             if (Math.abs(delta) < 1e-3) return;
             camera.fov += delta * 0.08;
             camera.updateProjectionMatrix();
         }
         function updateCamera() {
-            if (director.step(SIM_STEP, myPose())) return;
-            if (cameraMode >= 2) return updateMountedCamera(viewNow());
-            const cam = CHASE_CAMERA;
-            const topSpeed = F1_GEAR_MAX_SPEED[F1_GEARS - 1];
-            const speedRatio = Math.min(1, Math.abs(playerPhysics.speed) / Math.max(0.1, topSpeed));
-            const far = cameraMode === 1 ? 1 : 0;
-            const backDist = cam.backBase + speedRatio * (cam.backAtSpeed - cam.backBase) + far * 7;
-            _camOffset.set(0, cam.heightOffset + far * 2.5, -backDist);
-            _camOffset.applyAxisAngle(_axisY, playerPhysics.rotation);
-            _camIdealPos.set(
-                player.position.x + _camOffset.x,
-                player.position.y + _camOffset.y,
-                player.position.z + _camOffset.z
-            );
-            const minCameraY = player.position.y + CAMERA_HEIGHT_MIN;
-            if (_camIdealPos.y < minCameraY) _camIdealPos.y = minCameraY;
-            const lerpSpeed = 0.08 + speedRatio * 0.12;
-            camera.position.lerp(_camIdealPos, lerpSpeed);
-            if (camera.position.y < minCameraY) camera.position.y = minCameraY;
-            _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
-            const lookAheadDistance = 50 + speedRatio * 45;
-            const la = lookAheadDistance * (1 - speedRatio * 0.5);
-            _camDesiredLook.copy(player.position);
-            _camDesiredLook.x += _camForward.x * la;
-            _camDesiredLook.y += _camForward.y * la;
-            _camDesiredLook.z += _camForward.z * la;
-            _camDesiredLook.y = Math.max(_camDesiredLook.y, player.position.y + 0.8);
+            if (director.step(SIM_STEP, myPose())) { flight.time = Infinity; blinkEl.style.opacity = 0; return; }
+            if (seenView !== viewNow()) { if (viewNow() === 'Far' || viewNow() === 'Chase') settleChase(); if (seenView && !feel.calm) flyFrom(seenView); seenView = viewNow(); }
+            if (cameraMode >= 2) updateMountedCamera(viewNow()); else followCar();
+            followFlight();
+        }
+        let seenView = ''; // 방금까지 보던 시점
+        function followCar() {
+            const speedRatio = chaseSpeed(), lerpSpeed = 0.08 + speedRatio * 0.12;
+            aimChase(speedRatio);
+            chaseAt.lerp(_camIdealPos, lerpSpeed);
+            chaseAt.y = Math.max(chaseAt.y, player.position.y + CAMERA_HEIGHT_MIN);
             cameraLookTarget.lerp(_camDesiredLook, 0.08);
-            // 고속에서 미세한 진동으로 속도감을 준다.
+            camera.position.copy(chaseAt);
             camera.lookAt(cameraLookTarget);
+            // 고속에서 미세한 진동으로 속도감을 준다.
             camera.rotateX(feel.shake.y * 0.3);
             camera.rotateY(feel.shake.x * 0.3);
             camera.rotateZ(-feel.sway.roll * 0.5);
             setFov((ers.active ? 6 : 0) + tow * 6 + CAMERA_FOV_BASE + speedRatio * speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE));
         }
-
-        function snapCameraToStartView() {
-            const cam = CHASE_CAMERA;
-            _camOffset.set(0, cam.heightOffset, -cam.backBase);
-            _camOffset.applyAxisAngle(_axisY, playerPhysics.rotation);
-            _camIdealPos.set(player.position.x + _camOffset.x, player.position.y + _camOffset.y, player.position.z + _camOffset.z);
-            const minCameraY = player.position.y + CAMERA_HEIGHT_MIN;
-            if (_camIdealPos.y < minCameraY) _camIdealPos.y = minCameraY;
-            camera.position.copy(_camIdealPos);
-            if (camera.position.y < minCameraY) camera.position.y = minCameraY;
+        const chaseAt = new THREE.Vector3(); // 뒤따라가는 카메라의 자리. 다른 시점으로 보는 동안에는 쉰다
+        const chaseSpeed = () => Math.min(1, Math.abs(playerPhysics.speed) / Math.max(0.1, F1_GEAR_MAX_SPEED[F1_GEARS - 1]));
+        /** 뒤따라가는 카메라가 가려는 자리(_camIdealPos)와 보려는 곳(_camDesiredLook) */
+        function aimChase(speedRatio) {
+            const cam = CHASE_CAMERA, far = CAMERA_MODES[cameraMode] === 'Far' ? 1 : 0;
+            _camOffset.set(0, cam.heightOffset + far * 2.5, -(cam.backBase + speedRatio * (cam.backAtSpeed - cam.backBase) + far * 7)).applyAxisAngle(_axisY, playerPhysics.rotation);
+            _camIdealPos.copy(player.position).add(_camOffset);
+            _camIdealPos.y = Math.max(_camIdealPos.y, player.position.y + CAMERA_HEIGHT_MIN);
             _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
-            cameraLookTarget.copy(player.position);
-            cameraLookTarget.x += _camForward.x * 50;
-            cameraLookTarget.y += _camForward.y * 50;
-            cameraLookTarget.z += _camForward.z * 50;
-            cameraLookTarget.y = Math.max(cameraLookTarget.y, player.position.y + 0.8);
+            _camDesiredLook.copy(player.position).addScaledVector(_camForward, (50 + speedRatio * 45) * (1 - speedRatio * 0.5));
+            _camDesiredLook.y += 0.8;
+        }
+        /** 뒤따라가는 카메라를 한참 따라온 것처럼 바로 제자리에 둔다. 달리는 중에는 속도만큼 뒤처져 있는 것이 제자리다 */
+        function settleChase() {
+            const speedRatio = chaseSpeed(), ease = 0.08 + speedRatio * 0.12; aimChase(speedRatio);
+            chaseAt.copy(_camIdealPos).addScaledVector(playerPhysics.velocity, 1 - 1 / ease);
+            cameraLookTarget.copy(_camDesiredLook).addScaledVector(playerPhysics.velocity, 1 - 1 / 0.08);
+        }
+        function snapCameraToStartView() {
+            flight.time = Infinity;
+            settleChase();
+            camera.position.copy(chaseAt);
             camera.lookAt(cameraLookTarget);
         }
+
+        // ----- 시점 사이를 옮겨 가기: 떠난 자리를 차 기준으로 기억해 두면 아무리 빨리 달려도 매끄럽다 -----
+        const flight = { time: Infinity, from: 'Chase', to: 'Chase', at: new THREE.Vector3(), gaze: new THREE.Quaternion(), fov: 65, inside: false };
+        const _own = new THREE.Quaternion(), _here = new THREE.Vector3(), blinkEl = document.getElementById('viewBlink');
+        function flyFrom(before) {
+            _own.copy(player.quaternion).invert();
+            flight.at.copy(camera.position).sub(player.position).applyQuaternion(_own);
+            flight.gaze.copy(_own).multiply(camera.quaternion);
+            Object.assign(flight, { from: before, to: viewNow(), fov: camera.fov, time: 0, inside: before === 'Cockpit' });
+        }
+        /** 새 시점으로 맞춰진 카메라를 떠난 자리 쪽으로 되돌려 사이를 잇는다 */
+        function followFlight() {
+            if (flight.time === Infinity) return;
+            flight.time += SIM_STEP;
+            const { k, lift, inside, dark, done } = glide(flight.time, flight.from, flight.to); flight.inside = inside;
+            blinkEl.style.opacity = done ? 0 : dark * 0.92;
+            if (done) { flight.time = Infinity; return; }
+            _here.copy(flight.at).applyQuaternion(player.quaternion).add(player.position); _here.y += lift * (1 - k);
+            camera.position.lerpVectors(_here, camera.position, k); camera.position.y += lift * k;
+            _own.copy(player.quaternion).multiply(flight.gaze); camera.quaternion.copy(_own.slerp(camera.quaternion, k));
+            camera.fov = flight.fov + (wantedFov - flight.fov) * k; camera.updateProjectionMatrix();
+        }
+        /** 지금 조종석 안을 그리는가 */
+        const insideNow = () => flight.time === Infinity ? seenView === 'Cockpit' : flight.inside;
 
         function turnWheel(target, keyboard, speed) {
             const now = playerPhysics.steerInput;
@@ -4501,7 +4532,7 @@
 
             if (!paused && !director.scene) resolution.frame(dt); // 차고에서부터 재서 출발할 때는 이미 이 기기에 맞는 화질이 되게 한다
             if (!gameStarted) updateMenu(dt);
-            const driving = gameStarted && !menuMode, inCockpit = driving && !director.scene && viewNow() === 'Cockpit';
+            const driving = gameStarted && !menuMode, inCockpit = driving && !director.scene && insideNow();
             if (driving && !director.scene) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow);
             else feel.lines.visible = false;
             if (driving) {
@@ -4542,7 +4573,7 @@
             const { film } = resolution.tier;
             cinema.begin();
             if (driverHelmet) driverHelmet.visible = !inCockpit;
-            const near = driving && viewNow() === 'T-cam' ? 0.62 : 1;
+            const near = driving && !inCockpit && (seenView === 'T-cam' || flight.time !== Infinity) ? 0.62 : 1;
             if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
             matchCarDetail(!driving || !!director.scene);
             if (lookingBack) rearView.renderBehind(scene, player, camera.aspect);
