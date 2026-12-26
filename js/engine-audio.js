@@ -77,7 +77,7 @@ export class EngineAudio {
     chopper(distance, side) {
         if (!this.ctx || (!this.copter && distance === Infinity)) return;
         const { level, pan } = this.copter ||= this.buildChopper(), t = this.ctx.currentTime;
-        level.gain.setTargetAtTime(0.2 / (1 + (distance / 90) ** 2), t, 0.15);
+        level.gain.setTargetAtTime(1.2 / (1 + (distance / 90) ** 2), t, 0.15);
         pan.pan.setTargetAtTime(side * 0.7, t, 0.15);
     }
 
