@@ -43,7 +43,7 @@ export class RearView {
         car.visible = false;
         scene.background = null;
         renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 그대로 쓴다
-        renderer.setClearColor(stormy ? scene.fog.color : SKY, 1);
+        renderer.setClearColor(shown && !stormy ? SKY : scene.fog.color, 1); // 밤에는 낮 하늘이 꺼져 있다
         renderer.setRenderTarget(this.target);
         renderer.render(scene, this.mirror);
         renderer.setRenderTarget(before);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lightCorners } from './neon.js';
 import { HALF, PIT_GAP, PIT_WALL, PIT_Z, pitEdge } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
 import { Pile, canvasMap, paint, randomFrom } from './pile.js';
@@ -226,7 +227,8 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
 
     // ───── 관중석 ─────
     const seats = new Pile(), under = new Pile(), roofs = new Pile();
-    const stand = (from, to, side, { steps = 14, roof = false, gap = 5 } = {}) => {
+    const seated = [], stand = (from, to, side, { steps = 14, roof = false, gap = 5 } = {}) => {
+        seated.push([from, to, side]);
         const wall = side < 0 ? left : right;
         for (let s = from; s < to; s += 24) {
             const far = Math.max(...[0, 1, 2, 3].map(k => wall[mod(Math.round((s + k * 8) / 8), n)])) + gap, rows = [s, s + 24.2].map(q => Array.from({ length: steps + 1 }, (_, k) => k).map(k => ({ ...at(q, side * (far + k * 2.1)), up: 2.2 + k * 1.15 })));
@@ -243,6 +245,8 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     stand(-560, 380, -1, { steps: 16, roof: true, gap: 6 });                 // 결승선 맞은편
     stand(1900, 2210, -1, { steps: 14 }); stand(3860, 4060, -1, { steps: 12 });   // 1번 코너, 헤어핀
     stand(5250, 5600, 1, { steps: 10 }); stand(10380, 10640, -1, { steps: 12 }); stand(15080, 15320, -1, { steps: 14 });
+    const neon = lightCorners({ centre, walls: side => side < 0 ? left : right, ribbon, at, pool, seated, closed: inPits, dark: paint('coastposts', { vertexColors: true, side: THREE.DoubleSide }) });
+    add(...neon.meshes);
     const seatMesh = seats.mesh(paint('coastbldgpf', { vertexColors: true, side: THREE.DoubleSide })); add(seatMesh, under.mesh(paint('coastbldunder', { vertexColors: true, color: 0xb7b9ba })), roofs.mesh(paint('coastbldroof', { vertexColors: true, color: 0xeef1f3 })));
 
     // 결승선 위의 전광판
@@ -304,6 +308,6 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left[i] : inPits(i) && !pitWall(i) ? edge(i) : right[i]) + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         /** 나무를 일부만 그린다 */
         thin(share) { grove.mesh.geometry.instanceCount = Math.round(planted.length * share); },
-        update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
+        update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); neon.update(time, fog); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
     };
 }

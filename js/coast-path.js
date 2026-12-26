@@ -88,3 +88,17 @@ export function coastPath() {
     const points = centre.map((c, i) => [c.x - c.fz * off[i], c.y, c.z + c.fx * off[i], HALF + off[i], HALF - off[i]]).filter((_, i) => i % 2 === 0 || n % 2 && i === n - 1);
     return { centre, off, points };
 }
+
+/** 코너 바깥쪽인 칸마다 몇 번째 코너인지를, 아니면 -1을 준다. seated: 관중석이라 비워 둘 구간 */
+export function outsideOfCorners(centre, side, seated = []) {
+    const n = centre.length, sharp = i => centre[(i % n + n) % n].bend * side < -0.0036, marks = Array(n).fill(-1);
+    let corner = -1, rest = 99;
+    for (let i = 0; i < n; i++) {
+        let near = false; for (let d = -3; d <= 5 && !near; d++) near = sharp(i + d);
+        if (!near) { rest++; continue; }
+        if (rest > 8) corner++;
+        rest = 0;
+        if (!seated.some(([from, to, at]) => at === side && i * 8 > from - 24 && i * 8 < to + 24)) marks[i] = corner;
+    }
+    return marks;
+}
