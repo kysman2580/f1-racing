@@ -53,8 +53,8 @@ export class Flags {
 
 /** 관중석의 자리에서 드문드문 골라 깃발을 들게 한다 */
 export function crowdFlags(crowd, most) {
-    const seats = crowd.geometry.attributes.aSeat, step = Math.max(1, Math.floor(seats.count / most)), random = randomFrom(57), flags = [];
-    for (let i = 0; i < seats.count && flags.length < most; i += step) flags.push({ at: [seats.getX(i), seats.getY(i) + 1.7, seats.getZ(i)], size: 1.9 + random() * 1.3, pair: PAIRS[random() * PAIRS.length | 0] });
+    const { seats } = crowd, step = Math.max(1, Math.floor(seats.length / most)), random = randomFrom(57), flags = [];
+    for (let i = 0; i < seats.length && flags.length < most; i += step) flags.push({ at: [seats[i][0], seats[i][1] + 1.7, seats[i][2]], size: 1.9 + random() * 1.3, pair: PAIRS[random() * PAIRS.length | 0] });
     return new Flags(flags);
 }
 

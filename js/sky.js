@@ -7,7 +7,7 @@ const SUN_HEADING = Math.atan2(-0.387, 0.794);
 /** 햇빛과 그림자는 하늘 사진 속 해와 같은 방향에서 온다. */
 export const SUN_DIRECTION = new THREE.Vector3(Math.sin(SUN_HEADING) * Math.cos(SUN_HEIGHT), Math.sin(SUN_HEIGHT), Math.cos(SUN_HEADING) * Math.cos(SUN_HEIGHT));
 
-/** 실제 하늘 사진을 두른 반구. 늘 카메라를 따라다니고 맨 먼저 그려져 모든 것의 뒤에 놓인다. */
+/** 실제 하늘 사진을 두른 반구. 늘 카메라를 따라다닌다. 가장 먼 깊이에 놓고 맨 나중에 그려, 나무와 건물에 가린 하늘은 칠하지 않는다. */
 export function createSky(scene, renderer, lite, ready) {
     new THREE.TextureLoader().load(`assets/sky/day${lite ? '-m' : ''}.webp`, map => {
         map.encoding = THREE.sRGBEncoding;
@@ -24,7 +24,9 @@ export function createSky(scene, renderer, lite, ready) {
         };
         const sky = dome(800, new THREE.Color(1.1, 1.17, 1.13)); // 보랏빛을 살짝 덜어 낸다
         sky.name = 'clear sky';
-        sky.renderOrder = -2;
+        sky.renderOrder = 1;
+        sky.material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w;'); };
+        sky.material.customProgramCacheKey = () => 'far-sky';
         sky.onBeforeRender = (r, s, camera) => sky.matrixWorld.setPosition(camera.matrixWorld.elements[12], camera.matrixWorld.elements[13], camera.matrixWorld.elements[14]);
         scene.add(sky);
 

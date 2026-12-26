@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { NIGHT, WET } from './track-look.js';
 import { SHADE_HEAD, useShade } from './shade.js';
 
-const CELL = 1700;  // 화면 밖의 숲을 건너뛰려고 나누는 구역 크기
+const CELL = 520, FAR = 420; // 화면 밖의 숲을 건너뛰려고 나누는 구역의 크기, 이보다 먼 구역은 판자가 적은 나무로 그린다
 
 /**
  * 높이 1, 폭 1인 나무 한 그루. 사진 판자를 여러 각도로 세우되 한 축에 모이지 않게 조금씩 어긋나게 한다.
@@ -75,7 +75,7 @@ export function plantForest(meshes, lite, more = []) {
         const key = t.kind + ',' + Math.floor(t.x / CELL) + ',' + Math.floor(t.z / CELL);
         cells.set(key, [...(cells.get(key) || []), t]);
     }
-    const geometry = treeGeometry(lite ? 3 : 5);
+    const shapes = [treeGeometry(lite ? 3 : 5), treeGeometry(3)], blocks = [];
     // 원본 메시가 쓰던 두 가지 나무 사진을 그대로 쓴다
     const materials = meshes.map(m => {
         const material = new THREE.MeshLambertMaterial({ map: m.material.map, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.75, 1.7, 1.42) });
@@ -85,25 +85,28 @@ export function plantForest(meshes, lite, more = []) {
     });
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
     for (const list of cells.values()) {
-        const mesh = new THREE.InstancedMesh(geometry, materials[list[0].kind], list.length), box = new THREE.Box3();
+        const mesh = new THREE.InstancedMesh(shapes[0], materials[list[0].kind], list.length), box = new THREE.Box3(), middle = new THREE.Vector3();
+        // 구역의 한가운데를 원점으로 삼아야 가까운 숲부터 그린다. 뒤에 가린 나무는 칠하지 않게 된다
+        for (const t of list) middle.add(at.set(t.x, t.y, t.z)); mesh.position.copy(middle.divideScalar(list.length));
         list.forEach((t, i) => {
             const r = Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1, q = (r * 17.3) % 1;
             const tall = t.height * (0.94 + r * 0.16), wide = Math.min(tall * 1.15, Math.max(tall * 0.46, t.wide)) * (1 + q * 0.18);
-            matrix.compose(at.set(t.x, t.y - tall * 0.02, t.z), turn.setFromAxisAngle(up, r * 6.28), size.set(wide, tall, wide));
+            matrix.compose(at.set(t.x, t.y - tall * 0.02, t.z).sub(middle), turn.setFromAxisAngle(up, r * 6.28), size.set(wide, tall, wide));
             mesh.setMatrixAt(i, matrix);
             mesh.setColorAt(i, tint.setRGB(0.84 + q * 0.26, 0.86 + r * 0.22, 0.84 + q * 0.16));
-            box.expandByPoint(at).expandByPoint(at.setY(t.y + tall));
+            box.expandByPoint(at).expandByPoint(at.setY(at.y + tall * 1.02));
         });
         // 구역 전체가 화면 밖이면 그리지 않도록 경계를 직접 정한다
-        const own = geometry.clone();
-        own.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-        own.boundingSphere.radius += 12;
-        mesh.geometry = own;
+        const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 12;
+        const [close, away] = shapes.map(shape => { const own = shape.clone(); own.boundingSphere = ball; return own; });
+        mesh.geometry = close; blocks.push({ mesh, close, away, reach: ball.radius + FAR });
         mesh.frustumCulled = true; // InstancedMesh는 기본으로 꺼져 있다
         mesh.castShadow = !lite;
         group.add(mesh);
     }
     for (const m of meshes) m.visible = false;
     group.userData.trees = trees;
+    /** 보는 자리(eye)에서 먼 구역은 가벼운 나무로 바꾼다 */
+    group.userData.view = eye => { for (const b of blocks) b.mesh.geometry = b.mesh.position.distanceTo(eye) > b.reach ? b.away : b.close; };
     return group;
 }

@@ -10,7 +10,7 @@ import { ASH, BUSH, OLIVE, drawPalm, growPalm, plantGrove } from './grove.js';
 
 // 해안 야간 서킷의 모습. 재질 이름은 원본 서킷과 같은 규칙을 쓴다(road, rmbl, grass, grdrl, bld…): track-look.js가 이름을 보고 질감을 입히고, 물리도 이름으로 노면을 가린다.
 
-const KERB = 2.4, GAP = 27, ROWS = 230;           // 연석 폭, 방호벽까지의 기본 거리, 한 덩어리의 줄 수
+const KERB = 2.4, GAP = 27, ROWS = 460;           // 연석 폭, 방호벽까지의 기본 거리, 한 덩어리의 줄 수
 const SHORE = 96, SEA = -3.2;                     // 바다가 시작되는 z, 해수면
 const mod = (i, n) => ((i % n) + n) % n, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** 방호벽까지의 거리. 코너 바깥은 넓게 비워 미끄러져 나갈 자리를 둔다 */
@@ -263,12 +263,19 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     add(gantry.mesh(paint('coastmtla', { color: 0x3a3f46 })), sign.mesh(paint('coastsign', { map: board, emissive: 0xffffff, emissiveMap: board, emissiveIntensity: 0.55 })));
 
     // ───── 야자수 ─────
-    const palm = new Pile(); growPalm(palm, randomFrom(3), lite);
+    const palm = new Pile(), distant = new Pile(); growPalm(palm, randomFrom(3), lite); growPalm(distant, randomFrom(3), true);
     const spots = []; for (let x = -1900; x < 2950; x += 25) if (x < -160 || x > 840) spots.push([x + random() * 6, 47 + random() * 5]); for (let x = -1850; x < 2900; x += 38) if (x < -1120 || x > 1960) spots.push([x + random() * 12, -44 - random() * 22]);
     for (let i = 0; i < 260; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, c = at(s); if (c.z > -160) continue; const wall = (side < 0 ? left : right)[Math.floor(s / 8)], q = at(s, side * (wall + 9 + random() * 40)); if (few.every(f => Math.hypot(f.x - q.x, f.z - q.z) > 38)) spots.push([q.x, q.z]); }
-    const palms = palm.mesh(paint('coasttree', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.4, map: canvasMap(lite ? 512 : 1024, lite ? 128 : 256, drawPalm, anisotropy) })), row = new THREE.InstancedMesh(palms.geometry, palms.material, spots.length), place = new THREE.Matrix4(), spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    spots.forEach(([x, z], i) => { const size = 0.85 + random() * 0.45; row.setMatrixAt(i, place.compose(new THREE.Vector3(x, (z > -8 ? 0.2 : height(x, z)) - 0.4, z), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size, size))); });
-    row.frustumCulled = false; row.userData.decor = true; row.castShadow = false; add(row);
+    const palms = palm.mesh(paint('coasttree', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.4, map: canvasMap(lite ? 512 : 1024, lite ? 128 : 256, drawPalm, anisotropy) })), groves = new Map(), far = distant.mesh(palms.material).geometry, place = new THREE.Matrix4(), spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    // 구역마다 나눠 두고 화면에 들어온 구역만 그린다. 멀리 있는 구역은 잎이 적은 모형으로 바꾼다
+    spots.forEach(([x, z]) => { const size = 0.85 + random() * 0.45, key = `${Math.floor(x / 520)},${Math.floor(z / 520)}`; if (!groves.has(key)) groves.set(key, []); groves.get(key).push(place.compose(new THREE.Vector3(x, (z > -8 ? 0.2 : height(x, z)) - 0.4, z), spin.setFromAxisAngle(up, random() * 7), new THREE.Vector3(size, size, size)).clone()); });
+    const palmRows = [...groves.values()].map(list => {
+        const box = new THREE.Box3(), at = new THREE.Vector3(); for (const m of list) { box.expandByPoint(at.setFromMatrixPosition(m)); box.expandByPoint(at.setY(at.y + 22)); }
+        const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 10; const middle = ball.center.clone(); ball.center.set(0, 0, 0); // 가까운 구역부터 그리도록 한가운데를 원점으로 삼는다
+        const [close, away] = [palms.geometry, far].map(g => { const own = g.clone(); own.boundingSphere = ball; return own; }), row = new THREE.InstancedMesh(close, palms.material, list.length);
+        row.position.copy(middle); list.forEach((m, i) => { m.elements[12] -= middle.x; m.elements[13] -= middle.y; m.elements[14] -= middle.z; row.setMatrixAt(i, m); }); row.frustumCulled = true; row.userData.decor = true; row.castShadow = false; add(row);
+        return { view(eye) { row.geometry = middle.distanceTo(eye) - ball.radius > 160 ? away : close; } };
+    });
 
     // 언덕의 나무와 방호벽 뒤의 덤불
     const planted = [];
@@ -315,6 +322,6 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left[i] : inPits(i) && !pitWall(i) ? edge(i) : right[i]) + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         /** 나무를 일부만 그린다 */
         thin(share) { grove.mesh.geometry.instanceCount = Math.round(planted.length * share); },
-        update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); neon.update(time, fog); outfield.update(time); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
+        update(time, fog, sun, ambient, eye) { palmRows.forEach(r => r.view(eye)); grove.update(fog, sun, ambient); neon.update(time, fog); outfield.update(time); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
     };
 }

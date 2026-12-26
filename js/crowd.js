@@ -159,19 +159,11 @@ export function seatsOn(places, settle) {
     return seats;
 }
 
-/** seats: [[x, y, z, 키 배율]] 자리마다 한 사람씩. 배율이 없으면 앉은 사람 */
+const BLOCK = 420, SPARSE = 700; // 구역의 크기, 이보다 먼 구역은 멀수록 성기게 그린다
+/** 돌려주는 묶음의 share는 그리는 비율. seats: [[x, y, z, 키 배율]] 자리마다 한 사람씩. 배율이 없으면 앉은 사람 */
 export function seatCrowd(seats, lite) {
     const random = randomFrom(29);
     for (let i = seats.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [seats[i], seats[k]] = [seats[k], seats[i]]; } // 섞어 두면 일부만 그려도 고르게 줄어든다
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
-    geometry.setIndex([0, 1, 2, 1, 3, 2]);
-    const seat = new Float32Array(seats.length * 3), look = new Float32Array(seats.length * 3);
-    seats.forEach((s, i) => { seat.set(s.slice(0, 3), i * 3); look.set([Math.floor(random() * PEOPLE), random(), (0.9 + random() * 0.22) * (s[3] || 1)], i * 3); });
-    geometry.setAttribute('aSeat', new THREE.InstancedBufferAttribute(seat, 3));
-    geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
-    geometry.instanceCount = seats.length;
     const material = new THREE.ShaderMaterial({
         uniforms: { map: { value: peopleTexture(lite) }, uTime: { value: 0 }, uWet: WET, uNight: NIGHT, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 } },
         vertexShader: `attribute vec3 aSeat, aLook; uniform float uTime, uWet, uNight; ${GLOW_HEAD} varying vec2 vUv; varying vec3 vPool; varying float vFar, vShade, vFlash;
@@ -206,10 +198,20 @@ export function seatCrowd(seats, lite) {
             }`,
     });
     useGlow(material);
-    const crowd = new THREE.Mesh(geometry, material);
-    crowd.frustumCulled = false;
-    crowd.userData.count = seats.length;
-    return crowd;
+    // 구역마다 나눠 두고 화면에 들어온 구역만 그린다
+    const crowd = new THREE.Group(), blocks = new Map(), corner = new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3), uv = new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2);
+    for (const s of seats) { const key = `${Math.floor(s[0] / BLOCK)},${Math.floor(s[2] / BLOCK)}`; if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push(s); }
+    for (const list of blocks.values()) {
+        const geometry = new THREE.InstancedBufferGeometry(), seat = new Float32Array(list.length * 3), look = new Float32Array(list.length * 3), box = new THREE.Box3(), at = new THREE.Vector3();
+        list.forEach((s, i) => { seat.set(s.slice(0, 3), i * 3); box.expandByPoint(at.set(s[0], s[1], s[2])); look.set([Math.floor(random() * PEOPLE), random(), (0.9 + random() * 0.22) * (s[3] || 1)], i * 3); });
+        geometry.setAttribute('position', corner); geometry.setAttribute('uv', uv); geometry.setIndex([0, 1, 2, 1, 3, 2]);
+        geometry.setAttribute('aSeat', new THREE.InstancedBufferAttribute(seat, 3)); geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
+        geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geometry.boundingSphere.radius += 5;
+        const block = new THREE.Mesh(geometry, material); block.name = 'crowd'; crowd.add(block);
+        // 한 사람이 몇 점밖에 안 되는 먼 관중석은 듬성듬성 그려도 차이가 없다
+        block.onBeforeRender = (r, s, camera) => { const { center, radius } = geometry.boundingSphere, far = at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius; geometry.instanceCount = Math.ceil(list.length * crowd.share * Math.min(1, SPARSE / Math.max(1, far))); };
+    }
+    return Object.assign(crowd, { seats, material, share: 1 });
 }
 
 /** 실제 상표가 아닌, 게임 안의 가상 광고 [글자, 바탕, 글자색] */
