@@ -49,6 +49,8 @@ export class Director {
     pitstop({ box, run, low }, me, t) {
         if (run().stage !== 'stop') return null;
         const k = Math.min(1, t / 2.6);
+        // 타이어를 빼고 나면 위에서 내려다보며 끼우는 모습을 잡는다
+        if (run().timer < 1.22) { const j = Math.min(1, (1.22 - run().timer) / 1.2); return [1, beside(box, mix(-3.9, -3.2, j), mix(4.5, 4.2, j), mix(6.3, 5.5, j)), beside(box, 0, low ? -0.8 : 0.7, 0.4), 52]; }
         return [0, beside(box, mix(-7.5, -6.2, k), mix(3.4, 2.7, k), mix(9.5, 7.4, k)), beside(box, 0, low ? 0.1 : 1.9, 0), low ? 54 : 50];
     }
 

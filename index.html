@@ -2545,7 +2545,21 @@
             if (weather.night > 0.5 && weather.wet < 0.5) party.launch(myPose(), 10);
             if (playerPosition <= 3) party.throwPaper({ ...trackLine.sample(playerLoc.s + 330), heading: trackLine.sample(playerLoc.s + 330).heading });
         }
+        let gunTurn = 0; // 이번 정비에서 휠건이 몇 번 돌았는지
+        /** 내 차를 정비하는 소리와 불꽃, 급출발의 연기 */
+        function workPits() {
+            if (!pitRun || pitRun.stage === 'in') { gunTurn = 0; return; }
+            const t = PitCrew.worked(pitRun);
+            if (gunTurn < 2 && t > [0.24, 1.28][gunTurn]) {
+                gunTurn++;
+                engineAudio.wheelGun(gunTurn === 1 ? 0.36 : 0.5);
+                const s = Math.sin(playerPhysics.rotation), c = Math.cos(playerPhysics.rotation), y = player.position.y;
+                for (const side of [1, -1]) for (const z of [2.45, -2.35]) tyreEffects.nut(player.position.x + c * side * 1.65 + s * z, y + 0.05, player.position.z - s * side * 1.65 + c * z, c * side, -s * side);
+            }
+            if (pitRun.stage === 'out' && pitRun.d < pitRun.box + 9 && pitRun.speed > 0.5) tyreEffects.smoke(player.position.x, player.position.y - PLAYER_HEIGHT_ABOVE_TRACK, player.position.z, playerPhysics.rotation);
+        }
         function stepShow(dt) {
+            workPits();
             if (finale) {
                 finale.time += dt;
                 if (finale.time >= (feel.calm ? 1.6 : FINALE_SECONDS)) { const { result } = finale; finale = null; document.body.classList.remove('finale'); showResult(result); }

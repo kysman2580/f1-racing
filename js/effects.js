@@ -120,6 +120,16 @@ void main() {
         }
     }
 
+    /** 휠 너트에서 튀는 작은 불꽃. (ox, oz): 바퀴 바깥쪽 */
+    nut(x, y, z, ox, oz) {
+        for (let i = 0; i < 9; i++) {
+            const p = this.spark(y - 0.5), a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 4;
+            p.life = 0.55 + Math.random() * 0.35; p.fade = 2.4; p.size *= 0.5;
+            p.p.set(x, y, z);
+            p.v.set(ox * 2 + -oz * Math.cos(a) * r, Math.sin(a) * r + 1.5, oz * 2 + ox * Math.cos(a) * r);
+        }
+    }
+
     /** 차 바닥이 긁히는 동안 매 스텝 부른다. speed: 초당 이동 거리, power: 0~1, slope: 오르막 기울기 */
     scrape(x, groundY, z, rotation, speed, power = 1, slot = 0, slope = 0) {
         const fx = Math.sin(rotation), fz = Math.cos(rotation), count = Math.round(4 + 22 * power);

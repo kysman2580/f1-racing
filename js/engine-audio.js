@@ -175,6 +175,20 @@ export class EngineAudio {
         for (const r of this.rivals) if (!r.car) r.gain.gain.setTargetAtTime(0, t, 0.06);
     }
 
+    /** 휠건: 공기로 도는 거친 떨림 */
+    wheelGun(seconds = 0.36) {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime, end = t + seconds, spin = this.ctx.createOscillator(), beat = this.ctx.createOscillator(), depth = this.ctx.createGain(), gain = this.ctx.createGain(), filter = this.ctx.createBiquadFilter();
+        spin.type = 'sawtooth'; spin.frequency.setValueAtTime(150, t); spin.frequency.linearRampToValueAtTime(330, t + 0.08); spin.frequency.linearRampToValueAtTime(230, end);
+        beat.type = 'square'; beat.frequency.value = 34; depth.gain.value = 0.05;
+        filter.type = 'bandpass'; filter.frequency.value = 1500; filter.Q.value = 0.8;
+        gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(0.1, t + 0.02); gain.gain.setValueAtTime(0.1, end - 0.05); gain.gain.linearRampToValueAtTime(0.001, end);
+        beat.connect(depth).connect(gain.gain);
+        spin.connect(filter).connect(gain).connect(this.master);
+        for (const o of [spin, beat]) { o.start(t); o.stop(end); }
+        this.burst(0.09, 2600, seconds, 0.02);
+    }
+
     /** 무전이 열리는 짧은 두 음 */
     radio() {
         if (!this.ctx) return;
