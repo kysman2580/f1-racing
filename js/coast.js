@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { lightCorners } from './neon.js';
+import { lightOutfield } from './outfield.js';
+import { fillRows } from './seating.js';
 import { HALF, PIT_GAP, PIT_WALL, PIT_Z, pitEdge } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
 import { Pile, canvasMap, paint, randomFrom } from './pile.js';
@@ -162,7 +164,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         return mix(mix(y, Math.min(y, 0.4), ease(-60, 20, z)), -9, shore);
     };
     const land = new Pile(), cols = Math.ceil((X1 - X0) / CELL), rows = Math.ceil((Z1 - Z0) / CELL);
-    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const x = X0 + c * CELL, z = Z0 + r * CELL, y = height(x, z), beach = ease(20, 60, z); land.point(x, y, z, 0, 0, [mix(0.085, 0.42, beach), mix(0.115, 0.36, beach), mix(0.05, 0.26, beach)].map(v => v * (0.8 + 0.4 * swell(x * 4, z * 4)))); }
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const x = X0 + c * CELL, z = Z0 + r * CELL, y = height(x, z), beach = ease(20, 60, z); land.point(x, y, z, 0, 0, [mix(0.15, 0.42, beach), mix(0.2, 0.36, beach), mix(0.085, 0.26, beach)].map(v => v * (0.8 + 0.4 * swell(x * 4, z * 4)))); }
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = r * (cols + 1) + c; land.i.push(a, a + cols + 1, a + 1, a + 1, a + cols + 1, a + cols + 2); }
     add(land.mesh(paint('coastgrassland', { vertexColors: true }), true));
 
@@ -215,7 +217,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     add(villas.mesh(paint('coasthouse', { vertexColors: true })));
 
     // 피트 건물: 차고, 유리로 된 2층, 옥상 난간
-    const perch = new Pile(), glowing = new Pile(), pit = new Pile(), glass = new Pile(), doors = new Pile(); { const x = 380, w = 1260, z = -78; pit.box(x, 0, z - 14, w, 9, 30, 0, 0.9); glass.box(x, 9, z - 16, w - 20, 9, 26, 0, 1, 9); pit.box(x, 18, z - 13, w + 6, 1.6, 36, 0, 0.8); 
+    const perch = new Pile(), glowing = new Pile(), pit = new Pile(), glass = new Pile(), doors = new Pile(); { const x = 380, w = 1260, z = -78; pit.box(x, 0, z - 14, w, 9, 30, 0, 0.9); glass.box(x, 9, z - 16, w - 20, 9, 26, 0, 1, 9); pit.box(x, 18, z - 13, w + 6, 1.6, 36, 0, 0.8);
         for (let k = 0; k < 30; k++) { // 불이 켜진 차고 안
             const cx = x - w / 2 + 28 + k * 41.5, u = k % 5 / 5; doors.quad(...[[-17, 0], [17, 0], [-17, 1], [17, 1]].map(([a, b]) => doors.point(cx + a, 0.85 + b * 8, z + 1.12, u + (a > 0 ? 0.2 : 0), b)));
             for (const a of [-18.6, 18.6]) pit.box(cx + a, 0, z + 2, 3.2, 9, 2.2, 0, 0.55);
@@ -227,12 +229,13 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
 
     // ───── 관중석 ─────
     const seats = new Pile(), under = new Pile(), roofs = new Pile();
-    const seated = [], stand = (from, to, side, { steps = 14, roof = false, gap = 5 } = {}) => {
+    const seated = [], benches = [], stand = (from, to, side, { steps = 14, roof = false, gap = 5 } = {}) => {
         seated.push([from, to, side]);
         const wall = side < 0 ? left : right;
         for (let s = from; s < to; s += 24) {
             const far = Math.max(...[0, 1, 2, 3].map(k => wall[mod(Math.round((s + k * 8) / 8), n)])) + gap, rows = [s, s + 24.2].map(q => Array.from({ length: steps + 1 }, (_, k) => k).map(k => ({ ...at(q, side * (far + k * 2.1)), up: 2.2 + k * 1.15 })));
             for (let k = 0; k < steps; k++) { // 앉는 단과 단의 앞면
+                { const [p, q] = rows.map(row => [(row[k].x + row[k + 1].x) / 2, Math.min(rows[0][0].y, rows[1][0].y) + row[k].up, (row[k].z + row[k + 1].z) / 2]); benches.push([p, q, (roof ? 0.93 : 0.84) * (lite ? 0.4 : 1)]); }
                 const [a, b] = rows, y0 = Math.min(a[0].y, b[0].y), p = (q, up, shade) => seats.point(q.x, y0 + up, q.z, 0, 0, shade), tone = (k % 4 < 2 ? [0.16, 0.24, 0.42] : [0.62, 0.64, 0.66]);
                 let t = [p(a[k], a[k].up, tone), p(b[k], a[k].up, tone), p(a[k + 1], a[k].up, tone), p(b[k + 1], a[k].up, tone)]; side > 0 ? seats.quad(t[0], t[2], t[1], t[3]) : seats.quad(t[0], t[1], t[2], t[3]);
                 t = [p(a[k], a[k].up - 1.15, tone.map(v => v * 0.45)), p(b[k], a[k].up - 1.15, tone.map(v => v * 0.45)), p(a[k], a[k].up, tone), p(b[k], a[k].up, tone)]; side > 0 ? seats.quad(t[0], t[2], t[1], t[3]) : seats.quad(t[0], t[1], t[2], t[3]);
@@ -246,7 +249,11 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     stand(1900, 2210, -1, { steps: 14 }); stand(3860, 4060, -1, { steps: 12 });   // 1번 코너, 헤어핀
     stand(5250, 5600, 1, { steps: 10 }); stand(10380, 10640, -1, { steps: 12 }); stand(15080, 15320, -1, { steps: 14 });
     const neon = lightCorners({ centre, walls: side => side < 0 ? left : right, ribbon, at, pool, seated, closed: inPits, dark: paint('coastposts', { vertexColors: true, side: THREE.DoubleSide }) });
+    neon.meshes.forEach(m => { m.name = 'neon'; });
     add(...neon.meshes);
+    const clearOf = (x, z, far) => !few.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < far ** 2), built = q => q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300;
+    const outfield = lightOutfield({ centre, walls: side => side < 0 ? left : right, at, height, clearOf, taken: built, seated, lamp, pool, lite }), shaded = q => built(q) || outfield.decks.some(d => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < 28 ** 2);
+    outfield.meshes.forEach(m => { m.name = 'outfield'; }); add(...outfield.meshes);
     const seatMesh = seats.mesh(paint('coastbldgpf', { vertexColors: true, side: THREE.DoubleSide })); add(seatMesh, under.mesh(paint('coastbldunder', { vertexColors: true, color: 0xb7b9ba })), roofs.mesh(paint('coastbldroof', { vertexColors: true, color: 0xeef1f3 })));
 
     // 결승선 위의 전광판
@@ -264,13 +271,13 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     row.frustumCulled = false; row.userData.decor = true; row.castShadow = false; add(row);
 
     // 언덕의 나무와 방호벽 뒤의 덤불
-    const planted = [], clearOf = (x, z, far) => !few.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < far ** 2), built = q => q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300;
+    const planted = [];
     for (let tries = 0, count = lite ? 700 : 1900; planted.length < count && tries < count * 6; tries++) {
         const s = random() * n * 8, i = Math.floor(s / 8), side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[i] + 9 + random() ** 2 * 330));
-        if (built(q) || swell(q.x * 3, q.z * 3) < 0.36 || !clearOf(q.x, q.z, 38)) continue;
+        if (shaded(q) || swell(q.x * 3, q.z * 3) < 0.36 || !clearOf(q.x, q.z, 38)) continue;
         const kind = swell(q.x * 1.7 + 400, q.z * 1.7) + random() * 0.3 > 0.62 ? OLIVE : ASH; planted.push([q.x, height(q.x, q.z) - 0.4, q.z, kind, (kind === OLIVE ? 1.35 : 1.25) + random() * 0.75]);
     }
-    for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 2.5 + random() ** 2 * 26)); if (built(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
+    for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 2.5 + random() ** 2 * 26)); if (shaded(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
     for (let i = planted.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [planted[i], planted[k]] = [planted[k], planted[i]]; }
     const grove = plantGrove(planted, { lite, anisotropy, random }); add(grove.mesh);
 
@@ -303,11 +310,11 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
 
     root.updateMatrixWorld(true);
     return {
-        root, pools, stands: [[seatMesh, lite ? 3500 : 12000]],
+        root, pools, seats: [...fillRows(benches, randomFrom(23)), ...outfield.people],
         /** 가장 가까운 방호벽 너머 (조명탑 자리). lat은 레이싱 라인이 아니라 중심선 기준 */
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left[i] : inPits(i) && !pitWall(i) ? edge(i) : right[i]) + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         /** 나무를 일부만 그린다 */
         thin(share) { grove.mesh.geometry.instanceCount = Math.round(planted.length * share); },
-        update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); neon.update(time, fog); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
+        update(time, fog, sun, ambient) { grove.update(fog, sun, ambient); neon.update(time, fog); outfield.update(time); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
     };
 }

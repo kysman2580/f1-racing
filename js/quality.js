@@ -3,10 +3,10 @@
 const TIERS = [
     { ratio: 1, smooth: 1, crowd: 1, trees: 1, blur: true, film: true, shadow: true },
     { ratio: 0.86, smooth: 0.5, crowd: 1, trees: 1, blur: true, film: true, shadow: true },
-    { ratio: 0.75, smooth: 0.5, crowd: 0.8, trees: 1, blur: true, film: true, shadow: true },
-    { ratio: 0.66, smooth: 0.5, crowd: 0.6, trees: 0.8, blur: false, film: true, shadow: true },
-    { ratio: 0.58, smooth: 0.5, crowd: 0.4, trees: 0.65, blur: false, film: true, shadow: false },
-    { ratio: 0.5, smooth: 0.5, crowd: 0.25, trees: 0.5, blur: false, film: false, shadow: false },
+    { ratio: 0.75, smooth: 0.5, crowd: 1, trees: 1, blur: true, film: true, shadow: true },
+    { ratio: 0.66, smooth: 0.5, crowd: 0.9, trees: 0.8, blur: false, film: true, shadow: true },
+    { ratio: 0.58, smooth: 0.5, crowd: 0.75, trees: 0.65, blur: false, film: true, shadow: false },
+    { ratio: 0.5, smooth: 0.5, crowd: 0.6, trees: 0.5, blur: false, film: false, shadow: false },
 ];
 const KEY = 'f1_quality', SLOW = 0.0183, FAST = 0.0174, WINDOW = 1.2; // 초. 60Hz에서 한 프레임은 0.0167
 

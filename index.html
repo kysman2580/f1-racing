@@ -1218,7 +1218,7 @@
     import { TyreEffects } from './js/effects.js';
     import { lang, setLanguage, t, translatePage } from './js/i18n.js';
     import { Cockpit } from './js/cockpit.js';
-    import { raiseBoards, seatCrowd } from './js/crowd.js';
+    import { raiseBoards, seatCrowd, seatsOn } from './js/crowd.js';
     import { Cinema } from './js/cinema.js';
     import { createDriver } from './js/driver.js';
     import { Weather } from './js/weather.js';
@@ -1823,7 +1823,7 @@
                 else if (/twtpa/i.test(m.material.name)) stands.push([m, 4500 * share]);   // 방호벽 뒤
             });
             if (coast) {
-                stage.add(crowd = seatCrowd(coast.stands, () => true, IS_TOUCH));
+                stage.add(crowd = seatCrowd(coast.seats, IS_TOUCH));
             } else if (stands.length) {
                 // 피트 벽과 가드레일 위처럼 코스에 바짝 붙은 낮은 자리에는 아무도 없다
                 const settle = seat => {
@@ -1835,7 +1835,7 @@
                     seat[2] += Math.sin(p.heading) * side * 2.4;
                     return Math.abs(at.lateral) > 24;
                 };
-                stage.add(crowd = seatCrowd(stands, settle, IS_TOUCH));
+                stage.add(crowd = seatCrowd(seatsOn(stands, settle), IS_TOUCH));
             }
             // 방호벽 바로 뒤의 자리. 스파에서는 코스 바깥으로 나가며 가드레일을 찾는다
             const behind = (s, side) => {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { NIGHT, WET } from './track-look.js';
+import { randomFrom } from './pile.js';
+import { GLOW_HEAD, GLOW_POOL, NIGHT, WET, useGlow } from './track-look.js';
 
 const PEOPLE = 16;      // 그림 한 장에 담긴 사람 종류
 const SHIRTS = ['#a3262a', '#d9d8d2', '#28477f', '#b98a2e', '#3b6148', '#23252b', '#a8542c', '#66707c', '#8fa3b5', '#46393a'];
@@ -139,10 +140,8 @@ function facesOf(mesh) {
 }
 
 /** places: [[메시, 사람 수]]. 메시의 윗면에 사람을 고르게 흩어 놓는다. settle(자리)는 자리를 고쳐 놓거나, 비워 둘 곳이면 거짓을 돌려준다. */
-export function seatCrowd(places, settle, lite) {
-    let seed = 23;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const seats = [];
+export function seatsOn(places, settle) {
+    const random = randomFrom(23), seats = [];
     for (const [mesh, most] of places) {
         const faces = facesOf(mesh), area = faces.reduce((sum, f) => sum + f.size, 0), wanted = Math.min(most, area / 1.9);
         for (const face of faces) {
@@ -157,6 +156,12 @@ export function seatCrowd(places, settle, lite) {
             }
         }
     }
+    return seats;
+}
+
+/** seats: [[x, y, z]] 자리마다 한 사람씩 */
+export function seatCrowd(seats, lite) {
+    const random = randomFrom(29);
     for (let i = seats.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [seats[i], seats[k]] = [seats[k], seats[i]]; } // 섞어 두면 일부만 그려도 고르게 줄어든다
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3));
@@ -169,7 +174,7 @@ export function seatCrowd(places, settle, lite) {
     geometry.instanceCount = seats.length;
     const material = new THREE.ShaderMaterial({
         uniforms: { map: { value: peopleTexture(lite) }, uTime: { value: 0 }, uWet: WET, uNight: NIGHT, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 } },
-        vertexShader: `attribute vec3 aSeat, aLook; uniform float uTime, uWet; varying vec2 vUv; varying float vFar, vShade, vFlash;
+        vertexShader: `attribute vec3 aSeat, aLook; uniform float uTime, uWet, uNight; ${GLOW_HEAD} varying vec2 vUv; varying vec3 vPool; varying float vFar, vShade, vFlash;
             void main() {
                 float umbrella = step(aLook.y, uWet * 0.6), cheer = step(0.68, aLook.y);
                 // 응원하는 사람은 팔을 올렸다 내렸다 하고, 몇몇은 휴대폰을 들고 있다
@@ -182,22 +187,25 @@ export function seatCrowd(places, settle, lite) {
                 float hop = raised * abs(sin(uTime * (4.0 + aLook.z * 2.5) + aLook.y * 40.0)) * 0.22;
                 vec3 p = aSeat + vec3(side.x, 0.0, side.y) * position.x * 1.22 * aLook.z + vec3(0.0, position.y * 2.44 * aLook.z - 0.35 + hop, 0.0);
                 vShade = (0.62 + 0.42 * smoothstep(0.0, 0.75, uv.y)) * (0.86 + 0.28 * fract(aLook.y * 91.0));
+                vec3 glow = uNight > 0.01 ? texture2D(uGlow, (aSeat.xz - uGlowArea.xy) * uGlowArea.zw).rgb : vec3(0.0);
+                vPool = glow * glow * ${GLOW_POOL};
                 float beat = floor(uTime * 9.0 + aLook.y * 77.0);
                 vFlash = step(0.9985, fract(sin(beat * 12.9898 + aLook.x * 3.1 + aLook.z * 911.0) * 43758.5453));
                 gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
             }`,
         // 밤에는 어둡고, 드문드문 카메라 플래시가 터진다
-        fragmentShader: `uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar, uWet, uNight; varying vec2 vUv; varying float vFar, vShade, vFlash;
+        fragmentShader: `uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar, uWet, uNight; varying vec2 vUv; varying vec3 vPool; varying float vFar, vShade, vFlash;
             void main() {
                 vec4 c = texture2D(map, vUv);
                 if (c.a < mix(0.5, 0.28, smoothstep(40.0, 220.0, vFar))) discard;
-                vec3 colour = c.rgb * c.rgb * vShade * mix(mix(1.0, 0.55, uWet), 0.2, uNight);
+                vec3 colour = c.rgb * c.rgb * vShade * mix(vec3(mix(1.0, 0.55, uWet)), 0.14 + min(vec3(0.8), vPool * 0.75), uNight);
                 colour = mix(colour, vec3(1.6), vFlash * mix(0.0, 1.0, max(uNight, 0.25)) * step(0.72, fract(vUv.y * 4.0)) * step(0.12, fract(vUv.x * 16.0)));
                 gl_FragColor = vec4(colour, 1.0);
                 #include <encodings_fragment>
                 gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFar));
             }`,
     });
+    useGlow(material);
     const crowd = new THREE.Mesh(geometry, material);
     crowd.frustumCulled = false;
     crowd.userData.count = seats.length;
