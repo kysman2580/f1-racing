@@ -7,6 +7,7 @@ const SOURCES = /assets\/(CarThumbnail\/.+\.png|Cars\/kysman|map\/(scene\.bin|sc
 if (!out) { console.error('출력 폴더를 적어 주세요'); process.exit(1); }
 const files = fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js')).sort(), hash = createHash('sha256');
 for (const f of files) hash.update(f).update(fs.readFileSync(path.join(root, 'js', f)));
+for (const f of fs.readdirSync(path.join(root, 'css')).sort()) hash.update(f).update(fs.readFileSync(path.join(root, 'css', f))); // css 주소에도 이 버전이 붙는다
 const version = hash.digest('hex').slice(0, 10), home = path.join(out, 'v', version);
 fs.mkdirSync(path.join(home, 'js'), { recursive: true });
 for (const f of files) fs.copyFileSync(path.join(root, 'js', f), path.join(home, 'js', f));
