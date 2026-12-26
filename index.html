@@ -1026,7 +1026,7 @@
         <div id="split"><b></b><span></span><em></em></div>
         <div id="radio" role="status"><b>Radio</b><span></span></div>
     </div>
-    <div id="viewBar" role="group" aria-label="Camera"></div>
+    <div id="viewBar" role="status"></div>
     <div id="viewBlink"></div>
     <div id="keyHint">Shift/E ERS · Space Upshift · C, 1–4 Camera · L Line · B Look back · T Back to track · R Restart · M Mute · Esc Pause</div>
 
@@ -3732,15 +3732,15 @@
         const cycleCamera = () => chooseView(nextView(CAMERA_MODES[cameraMode]));
         const viewBar = document.getElementById('viewBar'); let viewBarTimer = 0;
         viewBar.append(...VIEWS.map((view, i) => {
-            const button = document.createElement('button'), key = document.createElement('kbd'); key.textContent = i + 1;
-            Object.assign(button, { type: 'button', tabIndex: -1, onclick: () => chooseView(view) }); button.dataset.view = view; button.append(...(IS_TOUCH ? [] : [key]), t(view)); return button;
+            const name = document.createElement('span'), key = document.createElement('kbd'); key.textContent = i + 1;
+            name.dataset.view = view; name.append(...(IS_TOUCH ? [] : [key]), t(view)); return name;
         }));
         function chooseView(view) {
             cameraMode = CAMERA_MODES.indexOf(view);
             try { localStorage.setItem('f1_camera', view); } catch (e) {}
             if (cameraMode) needSeat(); // 곧 조종석을 볼지 모른다
-            for (const b of viewBar.children) b.classList.toggle('on', b.dataset.view === view);
-            viewBar.classList.add('show'); clearTimeout(viewBarTimer); viewBarTimer = setTimeout(() => viewBar.classList.remove('show'), 2000);
+            for (const name of viewBar.children) name.classList.toggle('on', name.dataset.view === view);
+            viewBar.classList.add('show'); clearTimeout(viewBarTimer); viewBarTimer = setTimeout(() => viewBar.classList.remove('show'), 1100);
         }
         /** 차에 붙은 카메라(조종석, T캠). 차체의 기울기를 그대로 따라가고 고개 쏠림과 떨림을 더한다. */
         const _mount = new THREE.Vector3(), _gaze = new THREE.Quaternion(), _gazeEuler = new THREE.Euler();

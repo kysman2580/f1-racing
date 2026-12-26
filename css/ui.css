@@ -242,11 +242,14 @@ body.finale :is(.race-info-panel, #hud, #minimapWrap, #raceEndBtnWrap, #keyHint,
 /* 로딩 화면이 떠 있는 동안 계기판을 그 위에 거의 투명하게 한 번 그려 본다. 레이스에서 처음 그리면 0.2초쯤 멈춘다 */
 body.dress :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, .sector-dashboard, #f1LightsOverlay, #touchControls) { opacity: 0.012 !important; z-index: 2001 !important; pointer-events: none; }
 body.touch #introTitle { bottom: 14vh; }
-/* 시점을 바꿀 때 잠깐 뜨는 목록과, 조종석에 드나들 때의 눈 깜빡임 */
-#viewBar { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 8px); z-index: 121; display: flex; gap: 4px; padding: 4px; border-radius: 6px; background: rgba(10, 12, 17, 0.7); opacity: 0; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0.18s; }
-body.racing #viewBar.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-#viewBar button { all: unset; cursor: pointer; padding: 7px 14px; border-radius: 4px; font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, 0.78); white-space: nowrap; }
-#viewBar button.on { background: #fff; color: #0b0d11; }
-#viewBar kbd { margin-right: 7px; font: inherit; font-size: 12px; opacity: 0.6; }
-body.touch #viewBar { top: 92px; bottom: auto; } body.touch #viewBar button { padding: 10px 14px; }
+/* 시점을 바꿀 때만 잠깐 뜨는 작은 목록과, 조종석에 드나들 때의 눈 깜빡임. 달리는 데 방해되지 않게 누를 수 없고, 앞길을 가리지 않는 맨 아래에 둔다 */
+#viewBar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 101; display: flex; gap: 2px; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+body.racing #viewBar.show { opacity: 0.85; }
+#viewBar span { padding: 3px 9px; border-radius: 3px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#viewBar span.on { background: rgba(255, 255, 255, 0.88); color: #0b0d11; text-shadow: none; }
+#viewBar kbd { margin-right: 5px; font: inherit; font-size: 11px; opacity: 0.6; }
+#viewBar.show ~ #keyHint { opacity: 0; }
+/* 휴대폰: 버튼 바로 아래에 지금 시점의 이름만 */
+body.touch #viewBar { left: auto; right: calc(10px + env(safe-area-inset-right)); top: 48px; bottom: auto; transform: none; }
+body.touch #viewBar span:not(.on) { display: none; }
 #viewBlink { position: fixed; inset: 0; z-index: 90; background: #000; opacity: 0; pointer-events: none; }

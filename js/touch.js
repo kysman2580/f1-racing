@@ -29,7 +29,7 @@ export class TouchControls {
             </div>
             <div id="tTools">
                 <button type="button" id="tReset">Back to track</button>
-                <button type="button" id="tView">VIEW</button>
+                <button type="button" id="tView" aria-label="Change view"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-2.5h6L17 7h4v12H3z"/><circle cx="12" cy="12.8" r="3.6"/></svg></button>
                 <button type="button" id="tBack">REAR</button>
                 <button type="button" id="tPause" aria-label="Pause"><i></i><i></i></button>
             </div>`;
