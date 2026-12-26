@@ -57,6 +57,13 @@ export function lightOutfield({ centre, walls, at, height, clearOf, taken, seate
         pool(q.x, y, q.z, 15 + random() * 8, tint, 0.95); lamp(q.x, y + 0.7, q.z, 1.5, tint);
     }
 
+    // ───── 들판의 산책로 등: 벽 너머가 새까맣게 비지 않게 군데군데 풀밭과 나무를 밝힌다 ─────
+    for (const side of [-1, 1]) for (let s = 0; s < n * 8; s += lite ? 60 : 38) {
+        const q = at(s + random() * 30, side * (wallAt(s, side) + 34 + random() ** 1.4 * 150));
+        if (taken(q) || !clearOf(q.x, q.z, 46)) continue;
+        const y = height(q.x, q.z); pool(q.x, y, q.z, 20 + random() * 12, WARM, 0.62); lamp(q.x, y + 4.2, q.z, 2.6, WARM);
+    }
+
     // ───── 언덕을 감아 오르는 길의 가로등 ─────
     for (let road = 0; road < 9; road++) {
         let x = -3300 + road * 800 + random() * 300, z = -700 - random() * 2300, turn = random() * 6.28;

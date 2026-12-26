@@ -152,7 +152,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     // 결승선의 바둑판, 출발 자리
     const marks = new Pile(), stripe = (s, lat, long, wide, spot = at) => { const list = [[s - long / 2, lat - wide / 2], [s - long / 2, lat + wide / 2], [s + long / 2, lat - wide / 2], [s + long / 2, lat + wide / 2]].map(q => spot(...q)); marks.quad(...list.map(p => marks.point(p.x, p.y + 0.075, p.z))); }, slot = (s, lat) => line.sample(s, lat, {}); // 출발 자리는 차가 서는 레이싱 라인 기준
     for (let r = 0; r < 3; r++) for (let k = 0; k < 20; k++) if ((r + k) % 2) stripe(r * 1.25, -HALF + 0.65 + k * 1.3, 1.25, 1.3);
-    for (let k = -5; k <= 6; k++) { const s = -k * 16 - 4.6 + 9.5, lat = line.gridLateral(k); stripe(s, lat, 0.35, 4.4, slot); for (const e of [-2.2, 2.2]) stripe(s - 1.4, lat + e, 2.8, 0.35, slot); }
+    for (let k = -5; k <= 10; k++) { const s = -k * 16 - 4.6 + 9.5, lat = line.gridLateral(k); stripe(s, lat, 0.35, 4.4, slot); for (const e of [-2.2, 2.2]) stripe(s - 1.4, lat + e, 2.8, 0.35, slot); }
     add(marks.mesh(paint('coastline', { color: 0xdfe0dc, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
 
     // ───── 땅 ─────

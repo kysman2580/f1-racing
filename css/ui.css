@@ -147,6 +147,12 @@ body.racing .race-info-panel, body.racing #hud, body.racing #minimapWrap, body.r
 #tower .g { font-weight: 400; font-size: 14px; }
 #tyreRow[hidden], #pitPanel[hidden] { display: none; }
 body.tyred:not(.touch) #tower { top: 240px; }
+/* 달리는 동안의 정보는 풍경을 덜 가리게 옅고 작게 둔다 */
+.race-info-panel, #hud, #tower { background: linear-gradient(90deg, rgba(10, 12, 17, 0.66), rgba(10, 12, 17, 0.44)); }
+body:not(.touch) #tower { width: 168px; font-size: 14px; }
+body:not(.touch) #tower li { padding: 2px 10px; }
+body:not(.touch) #tower .g { font-size: 13px; }
+@media (max-height: 660px) { body:not(.touch) #tower li.far { display: none; } }
 #pitHint { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 110; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 5px; background: #0b4fae; color: #fff; font-size: 19px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 #pitHint[hidden], body:not(.racing) #pitHint { display: none; }
 #pitHint b { padding: 2px 9px; border-radius: 3px; background: #fff; color: #0b4fae; font-weight: 900; }

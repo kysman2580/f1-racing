@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createDecals, DECAL } from './livery.js';
 import { contactShadow } from './car-look.js';
 import { LIVERIES } from './car-liveries.js';
+import { useShade } from './shade.js';
+import { NIGHT, WET } from './track-look.js';
 
 // tools/build-car.mjs가 만든 차. 도색은 그림이 아니라 차 위의 좌표로 계산해 가까이서 봐도 경계가 또렷하다.
 const SCALE = 0.00004, LENGTH = 1.9;
@@ -76,10 +78,11 @@ function sidewallTexture() {
 
 const HEAD = `
 uniform vec3 uBase, uWave, uLine, uAccent, uRim, uBand, uPlate;
-uniform float uHeat, uStudio, uSplit, uGlow, uGround, uRadius, uSide;
+uniform float uNight, uHeat, uStudio, uSplit, uGlow, uGround, uRadius, uSide;
 uniform sampler2D uDecal, uWeave, uSidewall;
 varying vec3 vAt, vWay;
 varying vec4 vInfo;
+varying float vSky;
 float carOpen, carCoat, carGlow = 0.0;
 float past(float d) { float w = fwidth(d) * 0.75 + 0.00005; return smoothstep(-w, w, d); }
 float weaveAt() {
@@ -155,10 +158,10 @@ roughnessFactor = rough;`;
 function materialFor(kind, uniforms, lite, id) {
     const wheel = kind !== 'body', material = lite ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.04 });
     material.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, uniforms);
+        Object.assign(shader.uniforms, uniforms, { uNight: NIGHT, uWet: WET }); useShade(shader);
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', '#include <common>\nattribute vec4 aInfo;\nvarying vec4 vInfo;\nvarying vec3 vAt, vWay;')
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = aInfo; vAt = position; vWay = normal;');
+            .replace('#include <common>', '#include <common>\nattribute vec4 aInfo;\nvarying vec4 vInfo;\nvarying vec3 vAt, vWay;\nvarying float vSky;\nuniform sampler2D uShade; uniform vec4 uShadeArea; uniform float uNight, uWet;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = aInfo; vAt = position; vWay = normal;\n{ vec3 stand = (modelMatrix * vec4(position, 1.0)).xyz; float open = texture2D(uShade, (stand.xz - uShadeArea.xy) * uShadeArea.zw).r; vSky = mix(1.0, smoothstep(0.1, 0.85, open), (1.0 - uWet) * (1.0 - uNight)); }');
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>' + HEAD)
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n{' + look(LIVERIES[id]) + '}')
@@ -177,7 +180,10 @@ function materialFor(kind, uniforms, lite, id) {
                 float shade = carOpen * carOpen * 1.08;
                 reflectedLight.indirectDiffuse *= min(1.0, shade);
                 float shine = saturate(pow(saturate(dot(geometry.normal, geometry.viewDir)) + carOpen, exp2(-16.0 * material.specularRoughness - 1.0)) - 1.0 + carOpen) * smoothstep(0.1, 0.75, carOpen);
-                reflectedLight.indirectSpecular *= shine;
+                // 나무 그늘에서는 해가 가리고, 하늘도 잎에 덮여 차에 덜 비친다
+                reflectedLight.indirectSpecular *= shine * (0.3 + 0.7 * vSky) * (1.0 - 0.6 * step(vInfo.g, 0.0137) * (1.0 - uNight) * (1.0 - uStudio)); // 한낮의 흰 구름이 도장 색을 덮지 않게 한다
+                reflectedLight.indirectDiffuse *= 0.62 + 0.38 * vSky;
+                reflectedLight.directSpecular *= vSky; reflectedLight.directDiffuse *= 0.15 + 0.85 * vSky;
                 reflectedLight.directDiffuse *= smoothstep(-0.15, 0.6, carOpen);`);
     };
     material.defines = { ...material.defines, ...(wheel ? { CAR_WHEEL: '' } : {}) };

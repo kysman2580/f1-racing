@@ -17,7 +17,7 @@ const SHOVE = 0.12;    // 옆에서 밀 때 상대가 한 스텝에 밀려나는
 const CLIP = 0.45;     // 차 폭의 이만큼 넘게 비켜나 있으면 추돌이 아니라 스친 것으로 본다
 const SIDE_GRIP = 34;  // 옆으로 움직이는 속도를 바꾸는 한계 (단위/초²)
 const SIDE_ROOM = 0.7; // 나란히 달릴 때 남기는 틈
-export const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'turbo'];
+export const AI_CARS = ['kysman', 'redBlack', 'white', 'green', 'turbo', 'electric', 'tcrWhite', 'classic', 'redBlack'];
 /** pace: 기본 실력, attack·defend: 코너마다 시도할 확률, errors: 코너마다 실수할 확률 */
 const DRIVERS = {
     VOLT: { pace: 0.984, attack: 0.5, defend: 0.5, errors: 0.012 },   // 빠르고 고르다
@@ -25,8 +25,16 @@ const DRIVERS = {
     BLAZE: { pace: 0.984, attack: 0.8, defend: 0.3, errors: 0.055 },  // 빠르지만 실수가 잦다
     ORION: { pace: 0.974, attack: 0.35, defend: 0.95, errors: 0.015 }, // 길을 잘 막는다
     PIXEL: { pace: 0.972, attack: 0.5, defend: 0.5, errors: 0.008 },  // 실수가 거의 없다
+    // 여기부터는 성능이 넉넉한 기기에서만 나온다. 뒤쪽에서 서로 다투며 길을 채운다
+    COMET: { pace: 0.968, attack: 0.9, defend: 0.5, errors: 0.04 },
+    RIVET: { pace: 0.964, attack: 0.4, defend: 0.85, errors: 0.015 },
+    KITE: { pace: 0.960, attack: 0.7, defend: 0.35, errors: 0.03 },
+    DELTA: { pace: 0.956, attack: 0.5, defend: 0.6, errors: 0.02 },
 };
 export const AI_NAMES = Object.keys(DRIVERS);
+/** 상대가 count대일 때의 출발 순서. AI는 무작위, 플레이어는 맨 뒤 */
+export const openGrid = (count = 5) => [...shuffle(AI_NAMES.slice(0, count)), 'me'];
+const BOXES = [0, 1, 3, 4, 5]; // 2번 정비 칸은 플레이어 자리. 여섯째 차부터는 같은 칸을 나눠 쓴다
 const TIGHT_RADIUS = 210;  // 이보다 급하면 작전을 거는 코너로 본다
 const DIVE_DELAY = 9;      // 늦게 브레이크를 밟는 거리
 const MISTAKE_DELAY = 24;
@@ -35,9 +43,9 @@ const SPIN_SHARE = 0.16;   // 브레이크 실수 가운데 스핀으로 번지�
 const SPIN_TURN = 1.7, SPIN_REST = 2.6; // 한 바퀴 도는 시간과, 다시 출발하기까지 서 있는 시간(초)
 
 export class AIRacers {
-    /** grid: 출발 순서대로 적은 이름 목록. 플레이어는 'me'. 없으면 AI는 무작위, 플레이어는 맨 뒤 */
+    /** grid: 출발 순서대로 적은 이름 목록. 플레이어는 'me'. 적힌 AI만 나온다 */
     /** pitLane을 주면 타이어가 닳고 피트에 들어간다. */
-    constructor(line, level, grid = [...shuffle(AI_NAMES), 'me'], pitLane = null) {
+    constructor(line, level, grid = openGrid(), pitLane = null) {
         this.line = line;
         this.pitLane = pitLane;
         this.events = [];
@@ -45,7 +53,7 @@ export class AIRacers {
         this.corners = findCorners(line);
         const base = LEVELS[level] || LEVELS.normal;
         const mySlot = grid.indexOf('me');
-        this.cars = AI_NAMES.map((name, i) => {
+        this.cars = AI_NAMES.filter(name => grid.includes(name)).map((name, i) => {
             // 매 판 컨디션이 조금씩 달라 순위가 고정되지 않는다.
             const traits = DRIVERS[name], skill = traits.pace + (Math.random() - 0.5) * 0.02, ahead = mySlot - grid.indexOf(name);
             return {
@@ -69,7 +77,7 @@ export class AIRacers {
                 finishTime: null,
                 tyres: pitLane && new Tyres(pick({ soft: 0.35, medium: 0.45, hard: 0.2 })),
                 patience: 0.62 + Math.random() * 0.25, // 이만큼 닳으면 피트에 들어간다
-                box: i < 2 ? i : i + 1,  // 2번 칸은 플레이어 자리
+                box: BOXES[i % BOXES.length],
                 pit: null,
                 overtake: 0, // 남은 추월 모드(초)
                 nudged: 0,   // 플레이어가 뒤에서 받은 뒤 남은 시간(초). 같은 충돌을 여러 번 세지 않는다
@@ -259,6 +267,8 @@ export class AIRacers {
         const lapsLeft = (finishDistance - car.progress) / this.line.length;
         // 마지막 바퀴를 앞두고는 완전히 닳았을 때만 들어간다.
         if (car.finishTime !== null || lapsLeft < 0.9 || car.tyres.wear < (lapsLeft < 1.5 ? 1.15 : car.patience)) return false;
+        // 같은 칸을 쓰는 차가 안에 있으면 한 바퀴 더 돈다
+        if (this.cars.some(o => o !== car && o.pit && o.box === car.box)) return false;
         car.next = Tyres.suggest(lapsLeft);
         return true;
     }
@@ -452,10 +462,10 @@ function shuffle(list) {
 }
 
 /** AI가 한 대씩 혼자 달린 예선 기록: [{ name, time, sectors }]. splits: S1·S2가 끝나는 위치 */
-export function simulateQualifying(line, level, splits) {
+export function simulateQualifying(line, level, splits, count = 5) {
     const dt = 1 / 30, nobody = { progress: -1e6, lateral: 1e3, speed: 0, halfWidth: 0 };
-    return AI_NAMES.map((name, i) => {
-        const solo = new AIRacers(line, level), car = solo.cars[i], marks = [];
+    return AI_NAMES.slice(0, count).map((name, i) => {
+        const solo = new AIRacers(line, level, openGrid(count)), car = solo.cars[i], marks = [];
         solo.cars = [car];
         Object.assign(car, { progress: 0, lateral: 0, reaction: 0 });
         const cuts = [...splits, line.length];

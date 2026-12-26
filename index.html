@@ -795,7 +795,7 @@
                 </div>
                 <div class="help-section">
                     <h3>Modes</h3>
-                    <p data-t="modes"><b>Race vs AI</b>: one qualifying lap sets your grid position, then beat five rivals. <b>Time Attack</b>: drive alone against the ghost of your best lap.</p>
+                    <p data-t="modes"><b>Race vs AI</b>: one qualifying lap sets your grid position, then beat the field. <b>Time Attack</b>: drive alone against the ghost of your best lap.</p>
                 </div>
                 <div class="help-section">
                     <h3>Race</h3>
@@ -1155,7 +1155,7 @@
     import { buildTerraces } from './js/fans.js';
     import { warmShaders } from './js/warm-shaders.js';
     import { Rehearsal } from './js/rehearsal.js';
-    import { AI_CARS, AI_NAMES, AIRacers, rankRacers, simulateQualifying } from './js/ai-racers.js';
+    import { AI_CARS, AI_NAMES, AIRacers, openGrid, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
     import { raceStats, traitOf } from './js/car-traits.js';
     import { OVERTAKE_SECONDS, RaceControl, TeamRadio } from './js/race-control.js';
@@ -1811,7 +1811,7 @@
             stage.add(paintPitMarks(entry.marks, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, IS_TOUCH ? 4 : 8));
             trackside = buildTrackside(trackLine, behind, { pits: pitBoards(trackLine, entry), name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
-            for (let s = circuit.lights; s < circuit.lights + 90 && !trackside.start; s += 5) { const l = behind(s, -1), r = behind(s, 1); if (l && r) trackside.group.add((trackside.start = buildStartLights(l, r, l.heading)).group); }
+            for (let from = circuit.lights + (RIVALS - 5) * 16, s = from; s < from + 90 && !trackside.start; s += 5) { const l = behind(s, -1), r = behind(s, 1); if (l && r) trackside.group.add((trackside.start = buildStartLights(l, r, l.heading)).group); }
             glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
             verge = growVerge(trackLine, circuit.id, { lite: IS_TOUCH, colour: circuit.grass });
             stage.add(verge.group);
@@ -1845,6 +1845,7 @@
         // 뒤따라가는 카메라: 후방 거리, 고속일 때 더 멀어지는 거리, 높이
         const CHASE_CAMERA = { backBase: 8, backAtSpeed: 2, heightOffset: 4.7 };
         const CAR_SIZE = 8; // 게임 속 차 길이
+        const RIVALS = IS_TOUCH || navigator.deviceMemory <= 4 ? 5 : 9; // 상대 차의 수. 휴대폰과 메모리가 적은 기기는 적게
 
         /**
          * 차량별 주행 특성
@@ -2025,7 +2026,7 @@
 
         // ----- AI 상대와 고스트 모델 (폴리곤을 줄인 경량 버전) -----
         const CREW_COLOURS = { kysman: '#2a62d6', tcrWhite: '#c9ccd2', redBlack: '#cf1a24', white: '#1fa39a', green: '#55b516', electric: '#6a35d8', turbo: '#e0641a', classic: '#d9a514' }; // 차마다 크루의 옷 색
-        const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#5fe0d6', '#a4ff4f', '#ffa24a'];
+        const RIVAL_COLORS = ['#4aa3ff', '#ff5252', '#5fe0d6', '#a4ff4f', '#ffa24a', '#b58cff', '#e6e9ee', '#ffd84a', '#ff8fa3'];
         /** 트랙 옆 전광판에 띄울 순위와 위치 */
         const screenRows = () => (racers && standings.length ? standings : [{ me: true, name: playerNickname || 'YOU' }]).map(r => {
             const i = r.me ? -1 : racers.cars.indexOf(r), at = r.me ? player : rivalCars[i];
@@ -2037,7 +2038,7 @@
         let ghostCar = null;
         let rivalsPromise = null;
         function loadRivals() {
-            return rivalsPromise ||= Promise.all(AI_CARS.map(id => loadRaceCar(carModelPath(id, 'ai/')).then(car => {
+            return rivalsPromise ||= Promise.all(AI_CARS.slice(0, RIVALS).map((id, i) => loadRaceCar(carModelPath(id, ['electric', 'tcrWhite', 'classic'].includes(id) ? 'm/' : 'ai/')).then(car => {
                 const model = setupCarModel(car, CAR_SIZE, id, true);
                 model.rotation.y = CAR_YAW;
                 return model;
@@ -2061,7 +2062,8 @@
                 const parts = [];
                 for (const [i, model] of models.entries()) { parts.push([model, model.userData.look.shadow, createDriver(AI_CARS[i])]); await new Promise(done => setTimeout(done, 30)); }
                 // 첫 화면의 중계는 맨 앞의 두 대만 있으면 시작한다. 나머지 차와 고스트, 크루는 그 뒤에 합류한다
-                for (const [from, to] of [[0, 2], [2, parts.length]]) {
+                for (const [from, to] of [[0, 2], [2, 5], [5, parts.length]]) {
+                    if (from >= to) continue;
                     const some = parts.slice(from, to);
                     await warmGently(some.flat()).catch(() => {});
                     await rehearse(...some.flat());
@@ -2667,7 +2669,7 @@
             grid = undefined;
             quali = null;
             if (raceOptions.mode === 'race' && raceOptions.quali === 'on') {
-                const rivals = simulateQualifying(trackLine, raceOptions.level, splitPositions).sort((a, b) => a.time - b.time);
+                const rivals = simulateQualifying(trackLine, raceOptions.level, splitPositions, RIVALS).sort((a, b) => a.time - b.time);
                 quali = { rivals, sectors: [0, 1, 2].map(i => Math.min(...rivals.map(r => r.sectors[i]))) };
             }
             runF1LightsSequence({ intro: true });
@@ -2747,7 +2749,7 @@
             cockpit.setVehicle(selectedVehicleId);
             if (!IS_TOUCH || CAMERA_MODES[cameraMode] === 'Cockpit') needSeat(); // 휴대폰은 1인칭을 켤 때만 받는다
             passing.clear();
-            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid, longRace() ? pitLane : null) : null;
+            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid || openGrid(RIVALS), longRace() ? pitLane : null) : null;
             tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
             pitRun = null;
             pitExitUntil = 0;
@@ -4332,11 +4334,11 @@
             const start = menuMode === 'start';
             player.visible = !start;
             brakeLight.visible = flame.visible = false;
-            rivalCars.forEach(car => { car.visible = start; });
+            rivalCars.forEach((car, i) => { car.visible = start && i < menuScene.racers.cars.length; });
             if (start) {
                 const target = menuScene.drive(dt);
                 placeCars(menuScene.racers.cars);
-                rivalLooks.forEach((look, i) => look.update(dt, { speed: menuScene.racers.cars[i].speed, steer: menuScene.racers.cars[i].pose.steer }));
+                menuScene.racers.cars.forEach((c, i) => rivalLooks[i]?.update(dt, { speed: c.speed, steer: c.pose.steer }));
                 followShadow(target);
             } else {
                 menuScene.showroom(dt, player.position, Math.min(388, window.innerWidth * 0.33) / window.innerWidth);
@@ -4479,7 +4481,7 @@
                     playerLook.studio = 0;
                     playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0 });
                 }
-                if (racers) rivalLooks.forEach((look, i) => look.update(dt, { speed: racers.cars[i].speed, steer: racers.cars[i].pose.steer }));
+                if (racers) racers.cars.forEach((c, i) => rivalLooks[i]?.update(dt, { speed: c.speed, steer: c.pose.steer }));
                 if (director.scene) guide.mesh.visible = false; // 중계 화면에는 주행 라인이 없다
                 tyreEffects.render(dt);
                 updateHUD();

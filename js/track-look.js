@@ -172,7 +172,13 @@ const SURFACES = {
         float scuff = smoothstep(0.6, 0.85, fine.b) * smoothstep(0.4, 0.62, wide.g);
         diffuseColor.rgb *= 0.95 + (fine.r - 0.5) * 0.22 + (wide.g - 0.5) * 0.5;
         diffuseColor.rgb *= 1.0 - scuff * 0.42;
-        lookRough = 0.4 + (wide.g - 0.5) * 0.35 + scuff * 0.3;`,
+        // 가까이서 보이는, 옆으로 길게 긁힌 자국과 때
+        float close = 1.0 - smoothstep(0.12, 0.5, fwidth(vLook.y) + fwidth(vLook.x + vLook.z));
+        float scratch = smoothstep(0.62, 0.78, texture2D(uDetail, vec2(at.x * 0.021, at.y * 1.9)).r) * smoothstep(0.4, 0.58, wide.b) * close;
+        float grime = smoothstep(0.5, 0.8, texture2D(uDetail, vec2(at.x * 0.05, at.y * 0.35)).g) * close;
+        diffuseColor.rgb *= 1.0 - grime * 0.28;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.66), scratch * 0.3);
+        lookRough = 0.4 + (wide.g - 0.5) * 0.35 + scuff * 0.3 + grime * 0.2;`,
 };
 /** 벽면을 따라가는 좌표(at)와 서 있는 면인지(upright) */
 const WALL_PLACE = `vec3 plane = normalize(vPlane);

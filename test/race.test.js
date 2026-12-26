@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AIRacers } from '../js/ai-racers.js';
+import { AIRacers, openGrid } from '../js/ai-racers.js';
 import { buildCircuit } from '../js/circuits.js';
 import { PIT_GAP, PIT_WALL, pitEdge } from '../js/coast-path.js';
 import { PitLane } from '../js/pit-lane.js';
@@ -38,8 +38,8 @@ for (const id of ['spa', 'coast']) {
         assert.ok(seconds < 60, `피트가 너무 길다: ${seconds}`);
     });
 
-    test(`${id}: AI가 5랩을 완주하고, 피트에 들르고, 순간 이동하지 않는다`, () => {
-        const racers = new AIRacers(line, 'normal', undefined, new PitLane(line, pits)), distance = 5 * line.length, last = new Map();
+    for (const count of [5, 9]) test(`${id}: AI ${count}대가 5랩을 완주하고, 피트에 들르고, 순간 이동하지 않는다`, () => {
+        const racers = new AIRacers(line, 'normal', openGrid(count), new PitLane(line, pits)), distance = 5 * line.length, last = new Map();
         let t = 0, stops = 0;
         for (; t < 900 && racers.cars.some(c => c.finishTime === null); t += 1 / 60) {
             racers.step(1 / 60, t, NOBODY, distance);
@@ -51,6 +51,7 @@ for (const id of ['spa', 'coast']) {
             }
         }
         assert.ok(racers.cars.every(c => c.finishTime !== null), '완주하지 못한 차가 있다');
+        assert.equal(racers.cars.length, count);
         assert.ok(stops >= 1);
     });
 
