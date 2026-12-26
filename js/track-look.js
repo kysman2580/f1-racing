@@ -59,6 +59,7 @@ function createDetailTexture(anisotropy) {
 const PHOTOS = {
     grass: { file: 'grass', mean: [0.3254, 0.2394, 0.1051], scale: 0.17, amount: 0.8, relief: 0.9 },
     rough: { file: 'sand', mean: [0.2967, 0.1627, 0.0736], scale: 0.15, amount: 0.85, relief: 0.9 },
+    gravel: { file: 'sand', mean: [0.2967, 0.1627, 0.0736], scale: 0.15, amount: 0.85, relief: 0.9 },
     asphalt: { file: 'asphalt', mean: [0.0132, 0.0097, 0.009], scale: 0.185, amount: 0.42, relief: 0.4 },
     wall: { file: 'concrete', mean: [0.157, 0.1359, 0.1008], scale: 0.155, amount: 0.8, relief: 0 },
 };
@@ -119,6 +120,19 @@ const SURFACES = {
         vec3 wide = texture2D(uDetail, vLook.zx * 0.011).rgb;
         lookHeight = fine.b;
         diffuseColor.rgb *= 0.95 + (fine.r - 0.5) * 0.45 + (fine.b - 0.5) * 0.35 + (wide.g - 0.5) * 0.35;`,
+    // 코너 바깥의 자갈밭: 갈퀴로 고른 고랑, 굵은 돌, 차가 헤집고 지나간 자리
+    gravel: `
+        vec3 fine = texture2D(uDetail, vLook.xz * 0.21).rgb;
+        vec3 mid = texture2D(uDetail, vLook.zx * 0.047 + 0.2).rgb;
+        vec3 wide = texture2D(uDetail, vLook.zx * 0.011).rgb;
+        lookHeight = fine.b;
+        diffuseColor.rgb *= 0.94 + (fine.r - 0.5) * 0.55 + (fine.b - 0.5) * 0.5 + (wide.g - 0.5) * 0.4;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.93), 0.3 + 0.4 * smoothstep(0.55, 0.75, mid.b)); // 잿빛 돌이 섞인다
+        float rake = dot(vLook.xz, vec2(0.8, 0.6)) * 1.7 + (mid.g - 0.5) * 5.0 + (wide.g - 0.5) * 16.0, thin = 1.0 - smoothstep(0.6, 2.2, fwidth(rake));
+        float dug = smoothstep(0.56, 0.68, mid.g * 0.55 + wide.b * 0.45);
+        diffuseColor.rgb *= 1.0 + sin(rake) * 0.24 * thin * (1.0 - dug);
+        diffuseColor.rgb *= 0.74 - dug * 0.2;
+        lookRough = 1.0;`,
     // 연석: 페인트라 색이 진하고 약간 번들거린다.
     kerb: `
         vec3 fine = texture2D(uDetail, vLook.xz * 0.3).rgb;
@@ -196,7 +210,7 @@ const ROAD_SHINE = (lite, paint) => `#include <lights_fragment_end>
                         float across = 1.0 - dot(way, normalize(to.xz)), along = mirrored.y - to.y;
                         float streak = exp(-across * 1500.0) * exp(-along * along * (along > 0.0 ? 9.0 : 26.0)) + 0.35 * exp(-across * 160.0) * exp(-along * along * 14.0);
                         float soft = exp(-across * 34.0) * exp(-along * along * 7.0) * (0.75 + ripple.x);
-                        reflectedLight.indirectSpecular += uLightColour[i] * (streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uWet + soft * strength * ${paint ? 0.14 : 0.62} * (1.0 - 0.8 * smoothstep(0.1, 0.35, diffuseColor.g)) * dry) * uNight / (1.0 + far * 0.012);
+                        reflectedLight.indirectSpecular += uLightColour[i] * (streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uWet + soft * strength * (i < ${LAMP_COUNT} ? 1.0 : 0.3) * ${paint ? 0.14 : 0.62} * (1.0 - 0.8 * smoothstep(0.1, 0.35, diffuseColor.g)) * dry) * uNight / (1.0 + far * 0.012);
                     }
                 }
             }
@@ -254,12 +268,13 @@ export function lampLit(material) {
 function surfaceOf(name) {
     if (/rmbl/.test(name)) return 'kerb';
     if (/roadroad|roadpit|grassxroad/.test(name)) return 'asphalt';
-    if (/sand/.test(name)) return 'rough';
+    if (/sand/.test(name)) return 'gravel';
     if (/grass/.test(name)) return 'grass';
     if (/gar2apx|bldgtp|bldgpk|bldne/.test(name)) return 'glass';
     if (/bld|segwall/.test(name) && !/tent|gurder|gsbar|bldgpc|bldgmm|twtpa/.test(name)) return 'wall';
     if (/grdrl/.test(name)) return 'rail';
-    if (/grvl|hill|gbrm/.test(name)) return 'rough';
+    if (/grvl/.test(name)) return 'gravel';
+    if (/hill|gbrm/.test(name)) return 'rough';
     return null;
 }
 
@@ -284,7 +299,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (photo ? photoCode(kind, kind === 'wall' ? 'at' : 'vLook.xz') : '') + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');')
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, lookGlass);');
-        if (kind === 'grass' || kind === 'rough') matte(shader);
+        if (kind === 'grass' || kind === 'rough' || kind === 'gravel') matte(shader);
         if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', ROAD_SHINE(!bumps, kind === 'kerb'));
         // 조명탑 아래만 둥글게 밝다
         shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', POOLS + SHADE_CODE + '\n#include <aomap_fragment>');

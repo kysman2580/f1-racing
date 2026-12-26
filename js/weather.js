@@ -95,7 +95,7 @@ export class Weather {
     /** 조명탑이 노면에 만드는 밝은 자리 [x, 땅 높이, z, 반경, 색]. 코스 쪽으로 기울여 비춘다 */
     pools() {
         const p = {};
-        return this.lamps.map((l, i) => { this.line.sample(this.line.locate(l.x, l.z).s, 0, p); return [l.x + (p.x - l.x) * 0.62, p.y, l.z + (p.z - l.z) * 0.62, this.tall * 1.05, i % 4 < 2 ? [1.95, 2.05, 2.25] : [2.2, 2.05, 1.8]]; });
+        return this.lamps.map((l, i) => { this.line.sample(this.line.locate(l.x, l.z).s, 0, p); return [l.x + (p.x - l.x) * 0.62, p.y, l.z + (p.z - l.z) * 0.62, this.tall * 1.15, i % 4 < 2 ? [2.5, 2.62, 2.85] : [2.8, 2.62, 2.32]]; });
     }
 
     /** s: 내 위치, red: 앞차들의 빨간 등 [{ x, y, z }] */
@@ -117,7 +117,7 @@ export class Weather {
             LIGHTS.colour.value[LAMP_COUNT + k].setRGB(r ? 2.6 : 0, r ? 0.12 : 0, r ? 0.08 : 0);
         }
         this.lightDirection = dir.normalize();
-        this.sun.intensity = DARK.sun * (0.45 + 1.1 * strongest);
+        this.sun.intensity = DARK.sun * (0.45 + 1.1 * strongest) * (1.5 - 0.5 * this.wet); // 맑은 밤의 경기장은 차와 노면이 또렷하게 보일 만큼 밝다
     }
 
     buildSky() {
