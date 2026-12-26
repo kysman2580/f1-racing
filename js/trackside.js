@@ -25,11 +25,18 @@ function brakingCorners(line) {
 }
 
 /** 한 장에 모은 표지판 그림. 자리: 이름 → [x, y, 폭, 높이] (1024×1024) */
-const PLACES = { 150: [0, 0, 192, 160], 100: [192, 0, 192, 160], 50: [384, 0, 192, 160], light: [576, 0, 160, 160], a: [0, 160, 1024, 112], b: [0, 272, 1024, 112], c: [0, 384, 1024, 112], d: [0, 496, 1024, 112], e: [0, 608, 1024, 112] };
+const PLACES = { 150: [0, 0, 192, 160], 100: [192, 0, 192, 160], 50: [384, 0, 192, 160], light: [576, 0, 160, 160], a: [0, 160, 1024, 112], b: [0, 272, 1024, 112], c: [0, 384, 1024, 112], d: [0, 496, 1024, 112], e: [0, 608, 1024, 112], pit200: [0, 724, 256, 208], pit100: [260, 724, 256, 208], pit: [520, 724, 256, 208] };
 function drawSigns(g) {
     for (const text of ['150', '100', '50']) {
         const [x, y, w, h] = PLACES[text]; g.fillStyle = '#eceeef'; g.fillRect(x, y, w, h); g.fillStyle = '#111317'; g.fillRect(x, y + h - 22, w, 22);
         g.font = `900 104px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x + w / 2, y + 74, w - 16);
+    }
+    for (const [key, note] of [['pit200', '200 m'], ['pit100', '100 m'], ['pit', '']]) {
+        const [x, y, w, h] = PLACES[key], a = note ? y + 158 : y + 150, l = note ? x + 172 : x + 48, r = note ? x + 236 : x + 208, k = note ? 7 : 12;
+        g.fillStyle = '#0b4fae'; g.fillRect(x, y, w, h); g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(x + 9, y + 9, w - 18, h - 18);
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 108px ${FONT}`; g.fillText('PIT', x + w / 2, y + 74, w - 40);
+        g.font = `900 54px ${FONT}`; g.fillText(note, x + 92, a, 140);
+        g.beginPath(); g.moveTo(l, a - k); g.lineTo(r - k * 3, a - k); g.lineTo(r - k * 3, a - k * 3); g.lineTo(r, a); g.lineTo(r - k * 3, a + k * 3); g.lineTo(r - k * 3, a + k); g.lineTo(l, a + k); g.fill();
     }
     { const [x, y, w, h] = PLACES.light; g.fillStyle = '#06080a'; g.fillRect(x, y, w, h); for (let r = 0; r < 12; r++) for (let k = 0; k < 12; k++) { g.fillStyle = '#19d85c'; g.beginPath(); g.arc(x + 14 + k * 12, y + 14 + r * 12, 4.4, 0, 7); g.fill(); } }
     for (const [key, text, back, ink] of [['a', 'LATE BRAKE CLUB', '#c8161d', '#fff'], ['b', 'PITWALL RADIO', '#10357c', '#fff'], ['c', 'RACE.KYSMAN', '#0d0f13', '#ff3a2f'], ['d', 'SECTOR PURPLE', '#5c2a9d', '#fff'], ['e', 'FULL SEND', '#157a48', '#fff']]) {
@@ -59,7 +66,24 @@ class LiveScreen {
     }
 }
 
-export function buildTrackside(line, spot, { name, screens = [], bridges = [], anisotropy, lite }) {
+/** 피트 레인 바닥의 PIT 글자와 화살표. ground(x, z) → 노면 높이 */
+export function paintPitMarks(marks, ground, anisotropy) {
+    const pile = new Pile(), W = 5.2, L = 13, N = 5;
+    for (const { x, z, heading } of marks) {
+        const c = Math.cos(heading), s = Math.sin(heading), ids = [];
+        for (let k = 0; k <= N; k++) for (const a of [1, -1]) { const e = (k / N - 0.5) * L, px = x + a * W / 2 * c + e * s, pz = z - a * W / 2 * s + e * c, y = ground(px, pz); if (y === null) break; ids.push(pile.point(px, y + 0.06, pz, a > 0 ? 0 : 1, k / N)); }
+        if (ids.length === (N + 1) * 2) for (let k = 0; k < N; k++) pile.quad(ids[k * 2], ids[k * 2 + 1], ids[k * 2 + 2], ids[k * 2 + 3]);
+    }
+    const map = canvasMap(256, 640, g => {
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.beginPath(); g.moveTo(128, 20); g.lineTo(212, 170); g.lineTo(154, 170); g.lineTo(154, 330); g.lineTo(102, 330); g.lineTo(102, 170); g.lineTo(44, 170); g.fill();
+        g.translate(128, 490); g.scale(1, 2.1); g.font = `900 120px ${FONT}`; g.fillText('PIT', 0, 0, 236);
+    }, anisotropy);
+    const mesh = pile.mesh(lampLit(paint('pitmark', { map, transparent: true, opacity: 0.86, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+    mesh.receiveShadow = true; mesh.renderOrder = 2; return mesh;
+}
+
+export function buildTrackside(line, spot, { name, screens = [], bridges = [], pits = [], anisotropy, lite }) {
     const group = new THREE.Group(), props = new Pile(), signs = new Pile(), lights = [], slabs = [], shown = [], live = new LiveScreen(line, name, lite), screenPile = new Pile();
     /** p에 서서 heading을 보는 자리. (왼쪽 a, 위 b, 앞 e) → 월드 좌표 */
     const stand = (p, heading) => {
@@ -86,6 +110,13 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], a
         for (let k = 0; k < 4; k++) { const y0 = -1 + k * 3, y1 = y0 + 3, z = k % 2 ? 1 : -1; for (const e of [-w, w]) { f.rod([-w * z, y0, e], [w * z, y1, e], 0.05); f.rod([e, y0, w * z], [e, y1, -w * z], 0.05); f.rod([-w, y1, e], [w, y1, e], 0.05); f.rod([e, y1, -w], [e, y1, w], 0.05); } }
         f.box(0, H, 0, 4, 0.2, 4, PALE); for (const e of [-w, w]) { f.rod([-w, H + 1.9, e], [w, H + 1.9, e], 0.06, ORANGE); f.rod([e, H + 1.9, -w], [e, H + 1.9, w], 0.06, ORANGE); }
         f.rod([0, H, 0.6], [0, H + 2.5, 0.6], 0.12, DARK); f.box(0, H + 2.4, 0.8, 0.8, 0.95, 1.9, DARK); f.box(0, H + 2.5, 2.2, 0.62, 0.7, 1.1, METAL); f.box(0, H + 3.4, 1.0, 0.5, 0.35, 0.8, ORANGE);
+    }
+
+    // 피트 입구 표지판
+    for (const [s, label] of pits) {
+        const p = spot(s, 1); if (!p) continue;
+        const f = stand(p, p.heading); for (const a of [-1.9, 1.9]) f.box(a, -2, 0.2, 0.2, 5.4, 0.2, METAL);
+        f.box(0, 2.3, 0.18, 6.3, 5.2, 0.12, DARK); f.panel(signs, 0, 2.4, 0.1, 6.15, 5, PLACES[label]);
     }
 
     // 진행 요원 초소: 주황색 지붕의 단과 초록 신호판

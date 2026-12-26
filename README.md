@@ -25,6 +25,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `css/ui.css`, `js/menu-scene.js`: 메뉴와 주행 화면 디자인, 첫 화면 배경과 차량 쇼룸 카메라
 - 예선: 차고에서 레이스를 시작하면 한 바퀴를 혼자 달려 출발 순서를 정한다(`beginEvent` → `finishQualifying` → `startRace`). AI 기록은 `simulateQualifying()`이 실제 주행 규칙으로 계산한다
 - `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
+- `js/pit-signs.js`: 피트 입구 안내의 자리 계산(표지판, 바닥 화살표, 화면에 띄우는 남은 거리). 표지판과 바닥 그림은 `js/trackside.js`가 만든다
 - `js/stewards.js`: 심판. 트랙 이탈 경고와 5초 페널티, 질러가기, 부정 출발, 황색기 추월, 기록 주행의 랩 삭제. 스파의 실제 노면 폭은 `js/spa-edges.js`(모델에서 잰 값). AI 스핀은 `ai-racers.js`의 `startSpin()`
 - `js/director.js`: 중계 카메라(출발 전 그리드 소개, 피트스톱, 결승 장면). 아무 키나 누르면 넘어가고, 움직임 줄이기 설정에서는 나오지 않는다
 - `js/pit-people.js`, `js/pit-crew.js`: 피트 크루. 앞의 것은 사람 모형과 역할마다의 세 자세(`ROLES`의 손·발 자리만 고치면 관절은 저절로 맞는다), 뒤의 것은 멈춰 있는 시간에 맞춘 작업 순서

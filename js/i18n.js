@@ -97,6 +97,7 @@ const KO = {
     'QUALIFYING  One lap sets your grid position': '예선  한 바퀴로 출발 순서를 정해요',
     'Disqualified!': '실격!', 'You moved before the lights went out.': '신호가 꺼지기 전에 움직였어요.', 'Restarting...': '다시 시작합니다...',
     // 피트
+    'Entry in {n} m, on the right': '입구까지 {n}m, 오른쪽', 'Keep right to enter': '지금 오른쪽으로 들어가세요',
     'Pit limiter on. Pick your tyres': '속도 제한 중. 타이어를 고르세요', 'Changing tyres  {left}': '타이어 교체 중  {left}', '{tyre} tyres fitted. Go!': '{tyre} 장착 완료. 출발!', 'Hard tyre': '하드', 'PIT EXIT': '피트 출구',
     // 무전
     'Box this lap for fresh tyres. The pit lane is on the right after the last corner.': '이번 랩에 피트로 들어와요. 마지막 코너를 나오면 오른쪽이에요.',
@@ -144,6 +145,7 @@ const KO_HTML = {
     agree: '<a href="terms.html" target="_blank">이용약관</a>과 <a href="terms.html#refunds" target="_blank">환불 정책</a>을 읽었으며 동의합니다. (영문)',
     hard: '하드',
     pitHard: '<i>H</i>하드',
+    laps5: '5 <small>+ 피트스톱</small>',
 };
 
 const read = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };

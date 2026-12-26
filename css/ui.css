@@ -147,6 +147,13 @@ body.racing .race-info-panel, body.racing #hud, body.racing #minimapWrap, body.r
 #tower .g { font-weight: 400; font-size: 14px; }
 #tyreRow[hidden], #pitPanel[hidden] { display: none; }
 body.tyred:not(.touch) #tower { top: 240px; }
+#pitHint { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 110; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 5px; background: #0b4fae; color: #fff; font-size: 19px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+#pitHint[hidden], body:not(.racing) #pitHint { display: none; }
+#pitHint b { padding: 2px 9px; border-radius: 3px; background: #fff; color: #0b4fae; font-weight: 900; }
+#pitHint i { font-style: normal; font-size: 24px; line-height: 1; }
+#pitHint.worn { background: #ffb300; color: #14161a; } #pitHint.worn b { background: #14161a; color: #ffb300; }
+body.touch #pitHint { top: 84px; font-size: 15px; } /* 위쪽에는 속도계와 무전이 있다 */
+[data-option="laps"] small { display: block; font-size: 11px; font-weight: 600; opacity: 0.8; }
 #pitPanel { position: fixed; left: 50%; top: 29%; transform: translateX(-50%); z-index: 120; background: var(--panel); color: #fff; border-radius: 6px; padding: 14px 18px; text-align: center; }
 #pitPanel > b { display: block; font-size: 18px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
 #pitPanel > div { display: flex; gap: 8px; justify-content: center; }

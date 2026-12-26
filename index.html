@@ -915,7 +915,7 @@
                 <div role="group" aria-labelledby="option3" data-option="level"><span class="label" id="option3">AI</span>
                     <button type="button" data-value="easy">Easy</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="hard">Hard</button></div>
                 <div role="group" aria-labelledby="option4" data-option="laps"><span class="label" id="option4">Laps</span>
-                    <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></div>
+                    <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5" data-t="laps5">5 <small>+ pit stop</small></button></div>
                 <div role="group" aria-labelledby="option5" data-option="weather"><span class="label" id="option5">Weather</span>
                     <button type="button" data-value="clear">Clear</button><button type="button" data-value="rain">Rain</button><button type="button" data-value="night">Night rain</button></div>
                 <div role="group" aria-labelledby="option6" data-option="quali"><span class="label" id="option6">Qualifying</span>
@@ -1015,6 +1015,7 @@
     <div id="raceToast" role="status"></div>
     <div id="flag" role="status"></div>
     <div id="introTitle" role="status"><b id="introCircuit"></b><span id="introNote"></span><small id="introSkip"></small></div>
+    <div id="pitHint" role="status" hidden><b>PIT</b><span></span><i aria-hidden="true">→</i></div>
     <div id="pitPanel" hidden>
         <b id="pitStatus"></b>
         <div>
@@ -1147,7 +1148,8 @@
     import { PitCrew } from './js/pit-crew.js';
     import { Flags, Party, crowdFlags } from './js/party.js';
     import { SLOPE_TREES, repairSpa } from './js/spa-repairs.js';
-    import { buildTrackside } from './js/trackside.js';
+    import { buildTrackside, paintPitMarks } from './js/trackside.js';
+    import { pitBoards, pitDistance, pitEntry } from './js/pit-signs.js';
     import { buildStartLights } from './js/start-lights.js';
     import { buildStations } from './js/pit-wall.js';
     import { buildTerraces } from './js/fans.js';
@@ -1805,7 +1807,9 @@
             }
             // 스파의 조명탑도 가드레일 뒤로 물린다
             if (!coast) weather.moveLamps((x, z, side) => { const at = trackLine.locate(x, z), p = behind(at.s, side); return p ? [p.x, p.y, p.z] : [x, trackLine.points[at.index][1], z]; });
-            trackside = buildTrackside(trackLine, behind, { name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
+            const entry = pitEntry(trackLine, new PitLane(trackLine, circuit.pits));
+            stage.add(paintPitMarks(entry.marks, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, IS_TOUCH ? 4 : 8));
+            trackside = buildTrackside(trackLine, behind, { pits: pitBoards(trackLine, entry), name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
             for (let s = circuit.lights; s < circuit.lights + 90 && !trackside.start; s += 5) { const l = behind(s, -1), r = behind(s, 1); if (l && r) trackside.group.add((trackside.start = buildStartLights(l, r, l.heading)).group); }
             glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
@@ -2283,7 +2287,7 @@
             shadow.camera.updateProjectionMatrix();
             shadow.needsUpdate = true; shadow.autoUpdate = tier.shadow;
         }, IS_TOUCH);
-        let minimap = new Minimap(document.getElementById('minimap'), trackLine);
+        let minimap = new Minimap(document.getElementById('minimap'), trackLine, circuit.pits);
         const ghost = new Ghost(), ghostPrefix = () => circuit.id === 'spa' ? '' : circuit.id + '_';
         const guide = new RacingLineGuide(scene, trackLine);
         const ers = new ERS();
@@ -2406,6 +2410,16 @@
                 document.body.classList.remove('pitting');
                 showToast(t('PIT EXIT'), 'good', 1200);
             }
+        }
+
+        let entryOf = null, hintShown = null;
+        /** 5랩 레이스에서 피트 입구가 가까워지면 남은 거리를 띄운다. 마지막 랩에는 들어갈 일이 없다 */
+        function showPitHint() {
+            const lane = pitLane; if (entryOf?.lane !== lane) entryOf = { lane, ...pitEntry(trackLine, lane) };
+            const wanted = tyres && lightsOutHappened && !pitRun && !raceFinished && !director.scene && raceClock > pitExitUntil && lapsLeft() > 1, left = wanted ? pitDistance(trackLine, entryOf, playerLoc.s) : null;
+            const key = left === null ? null : left + (tyres.wear > 0.65 ? ' worn' : ''); if (key === hintShown) return;
+            hintShown = key; const el = document.getElementById('pitHint'); el.hidden = left === null; if (left === null) return;
+            el.classList.toggle('worn', tyres.wear > 0.65); el.children[1].textContent = left ? t('Entry in {n} m, on the right', { n: left }) : t('Keep right to enter');
         }
 
         /** 타이어 마모와 그에 맞춘 주행 라인 색, 무전 */
@@ -4220,7 +4234,7 @@
             const sky = scene.getObjectByName('clear sky');
             if (sky) sky.visible = !circuit.clearNight;
             rearView.skipped = null;
-            minimap = new Minimap(document.getElementById('minimap'), trackLine);
+            minimap = new Minimap(document.getElementById('minimap'), trackLine, circuit.pits);
             pitLane = new PitLane(trackLine, circuit.pits);
             document.getElementById('trackName').textContent = circuit.name;
             boardLoaded = false;
@@ -4463,6 +4477,7 @@
                 tyreEffects.render(dt);
                 updateHUD();
                 updateTower(dt);
+                showPitHint();
                 document.getElementById('keyHint').classList.toggle('done', raceClock > 8);
                 followShadow(director.is('intro') && director.scene.time < 4.2 && rivalCars[0] ? rivalCars[racers.cars.indexOf(racers.cars.reduce((a, b) => b.progress > a.progress ? b : a))].position : player.position);
                 minimapTime += dt;
