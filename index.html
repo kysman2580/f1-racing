@@ -3362,6 +3362,8 @@
             area.addEventListener('pointerdown', e => { area.setPointerCapture(e.pointerId); menuScene.spin = false; });
             area.addEventListener('pointermove', e => { if (area.hasPointerCapture(e.pointerId)) menuScene.angle -= e.movementX * 0.008; });
             document.getElementById('agreeTerms').addEventListener('change', updateGarage);
+            // 창이 좁아 카드가 다 안 보이면 마우스 휠로 옆으로 넘긴다
+            document.getElementById('vehicleList').addEventListener('wheel', e => { e.currentTarget.scrollLeft += e.deltaY; }, { passive: true });
             document.getElementById('garageBackBtn').addEventListener('click', () => { hideVehicleSelectScreen(); showNicknameScreen(); });
         })();
 
