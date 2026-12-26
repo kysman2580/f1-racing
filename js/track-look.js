@@ -245,6 +245,7 @@ export const useGlow = shader => Object.assign(shader.uniforms, { uGlow: GLOW.ma
 export const POOLS = `if (uNight > 0.01) {
             vec4 glow = texture2D(uGlow, (vLook.xz - uGlowArea.xy) * uGlowArea.zw);
             vec3 pool = glow.rgb * glow.rgb * ${GLOW_MOST.toFixed(1)} * exp(-max(vLook.y - uGlowGround.x - glow.a * uGlowGround.y - 7.0, 0.0) * 0.06);
+            pool /= 1.0 + 0.4 * max(0.0, pool.g - 1.2); // 불빛이 여럿 겹친 곳도 하얗게 뜨지 않는다
             vec3 direct = mix(vec3(1.0), min(vec3(1.3), 0.05 + pool * 0.75), uNight);
             reflectedLight.directDiffuse *= direct; reflectedLight.directSpecular *= direct;
             reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix(1.0, 0.42, uNight) + diffuseColor.rgb * RECIPROCAL_PI * pool * uNight * 1.15;

@@ -11,7 +11,7 @@ export class Broadcast {
     /** openings: 구간을 시작할 자리 [s], edges(s): 레이싱 라인에서 도로 끝까지 [왼쪽, 오른쪽], ground(x, z): 땅 높이나 null */
     constructor(line, { openings, edges, ground = () => null }) {
         Object.assign(this, { line, openings, edges, ground });
-        this.stop = 0; this.turn = 0; this.shot = null;
+        this.stop = 0; this.turn = 0; this.shot = null; this.shown = Infinity;
     }
 
     /** 다음 볼거리로 차들을 옮긴다 */
@@ -105,7 +105,7 @@ export class Broadcast {
 
     /** 한 프레임. racers는 이미 움직인 뒤다. { from, to, fov, cut, car } */
     step(dt, racers) {
-        const { cars } = racers; this.toured += dt;
+        const cars = racers.cars.slice(0, this.shown); this.toured += dt;
         const { shot } = this;
         if (shot) {
             shot.time += dt;

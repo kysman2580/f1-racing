@@ -88,3 +88,10 @@ test('타이어는 닳을수록 덜 붙고, 부드러울수록 빨리 닳는다'
     assert.ok(soft.grip < fresh);
     assert.ok(COMPOUNDS.soft.life < COMPOUNDS.medium.life && COMPOUNDS.medium.life < COMPOUNDS.hard.life);
 });
+test('출발 자리는 두 줄 모두 길 안에 있다', () => {
+    for (const id of ['spa', 'coast']) {
+        const { line } = buildCircuit(id);
+        for (let ahead = 0; ahead <= 5; ahead++) { const lateral = line.gridLateral(ahead), { left, right } = line.sample(ahead * 16, 0, {}); assert.ok(lateral > -left + 3 && lateral < right - 3, `${id} ${ahead}: ${lateral}`); }
+        assert.equal(Math.abs(line.gridLateral(1) - line.gridLateral(0)), 10);
+    }
+});

@@ -32,7 +32,7 @@ function spa() {
 
 function coast() {
     const path = coastPath(), line = new TrackLine(path.points), pits = path.pits = pitRoad(line), at = (s, lat = 0) => line.sample(s, lat, {}), across = s => { const p = at(s); return { point: { x: p.x, z: p.z }, normal: { x: Math.sin(p.heading), z: Math.cos(p.heading) } }; };
-    const grid = at(-0.9, -5), p = at(0), a = at(0, -p.left - 5), b = at(0, p.right + 5);
+    const grid = at(-0.9, line.gridLateral(0)), p = at(0), a = at(0, -p.left - 5), b = at(0, p.right + 5);
     const finish = { start: { x: a.x, z: a.z }, end: { x: b.x, z: b.z } };
     return {
         id: 'coast', name: 'Kysman Coast', line, path,

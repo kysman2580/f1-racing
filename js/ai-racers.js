@@ -62,7 +62,7 @@ export class AIRacers {
                 profile: line.speedProfile({ top: base.top * skill, corner: base.corner * skill, brake: BRAKE }),
                 // 플레이어는 늘 같은 자리에서 출발하고, AI가 순서에 맞춰 그 앞뒤에 지그재그로 선다.
                 progress: ahead * GRID_GAP,
-                lateral: ahead % 2 ? 5 : -5,
+                lateral: line.gridLateral(ahead),
                 lane: 0,
                 speed: 0,
                 reaction: 0.15 + Math.random() * 0.35,

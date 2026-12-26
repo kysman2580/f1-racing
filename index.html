@@ -2060,12 +2060,19 @@
                 // 셰이더를 뒤에서 준비한 다음에 넣어야 화면이 멈추지 않는다
                 const parts = [];
                 for (const [i, model] of models.entries()) { parts.push([model, model.userData.look.shadow, createDriver(AI_CARS[i])]); await new Promise(done => setTimeout(done, 30)); }
+                // 첫 화면의 중계는 맨 앞의 두 대만 있으면 시작한다. 나머지 차와 고스트, 크루는 그 뒤에 합류한다
+                for (const [from, to] of [[0, 2], [2, parts.length]]) {
+                    const some = parts.slice(from, to);
+                    await warmGently(some.flat()).catch(() => {});
+                    await rehearse(...some.flat());
+                    some.forEach((list, i) => rivalCars[from + i].add(...list));
+                    rivalDetails.push(...models.slice(from, to).map(detailOf));
+                    menuScene.broadcast.shown = to; startShow();
+                }
                 const team = crew || await PitCrew.make(IS_TOUCH, nextFrame); team.update([], 0);
-                await warmGently([...parts.flat(), ghostCar, team.group]).catch(() => {});
-                await rehearse(...parts.flat(), ghostCar, team.group);
+                await warmGently([ghostCar, team.group]).catch(() => {});
+                await rehearse(ghostCar, team.group);
                 scene.add(ghostCar, team.group); crew = team;
-                parts.forEach((list, i) => rivalCars[i].add(...list));
-                rivalDetails.push(...models.map(detailOf));
             }).catch(err => { rivalsPromise = null; throw err; });
         }
 
@@ -4294,7 +4301,7 @@
         let menuMode = null;        // 'start' | 'garage' | null(주행 중)
         let showStarted = false;
         /** 상대 차를 다 받은 순간 중계를 처음부터 시작한다. 빈 도로를 비추며 시간을 보내지 않는다 */
-        function startShow() { if (!showStarted) { showStarted = true; menuScene.ready = true; menuScene.reset(); } }
+        function startShow() { if (!showStarted) { showStarted = true; menuScene.ready = true; menuScene.reset(menuScene.broadcast.shown); } }
         function enterMenu(mode) {
             if (mode === 'start' && menuMode !== 'start') menuScene.reset();
             if (mode === 'garage') {

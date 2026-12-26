@@ -44,6 +44,12 @@ export class TrackLine {
         return out;
     }
 
+    /** 출발 자리 두 줄의 옆 위치. ahead: 플레이어보다 몇 칸 앞인가. 라인이 길 한쪽에 붙어 있으면 두 줄을 함께 안쪽으로 옮긴다 */
+    gridLateral(ahead) {
+        const { left, right } = this.sample(0, 0, {}), room = 3.4, half = 5;
+        return (ahead % 2 ? half : -half) + Math.min(0, right - room - half) + Math.max(0, half + room - left);
+    }
+
     /** 가장 가까운 지점. hint(이전 인덱스)를 주면 주변만 찾는다. */
     locate(x, z, hint = -1) {
         let best = Infinity, index = 0;

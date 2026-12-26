@@ -24,10 +24,11 @@ export class MenuScene {
         this.reset();
     }
 
-    reset() {
+    /** shown: 준비된 차의 수. 카메라는 그 차들만 찍는다 */
+    reset(shown = this.broadcast?.shown) {
         this.time = 0;
         this.racers = new ShowRace(this.line);
-        this.broadcast = new Broadcast(this.line, this.track());
+        this.broadcast = new Broadcast(this.line, this.track()); this.broadcast.shown = shown ?? Infinity;
         this.broadcast.begin(this.racers);
         this.racers.settle(1);
     }
