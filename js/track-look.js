@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MATTE_LIGHT } from './light-chunks.js';
 import { plantForest } from './forest.js';
 import { SHADE_CODE, SHADE_HEAD, cloudNoise, useShade } from './shade.js';
 
@@ -13,7 +14,7 @@ const LIGHT_COUNT = LAMP_COUNT + 2;
 export const LIGHTS = { at: { value: Array.from({ length: LIGHT_COUNT }, () => new THREE.Vector3(0, -1e4, 0)) }, colour: { value: Array.from({ length: LIGHT_COUNT }, () => new THREE.Color(0, 0, 0)) } };
 
 /** 잎과 풀은 비스듬히 봐도 번들거리지 않는다. */
-const MATTE = '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);';
+const matte = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', MATTE_LIGHT); };
 
 /** 이어 붙여도 경계가 보이지 않는 노이즈 한 장. cells는 SIZE의 약수여야 한다. */
 function tileNoise(cells, random) {
@@ -49,7 +50,7 @@ function createDetailTexture(anisotropy) {
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.generateMipmaps = true;
-    texture.anisotropy = anisotropy;
+    texture.anisotropy = Math.min(4, anisotropy); // 잡음 무늬라 더 또렷하게 읽어도 차이가 없고, 바닥마다 여러 번 읽어 비싸다
     texture.needsUpdate = true;
     return texture;
 }
@@ -166,9 +167,11 @@ for (const kind of ['wall', 'glass', 'rail']) SURFACES[kind] = SURFACES[kind].re
 
 /** 젖은 노면: 어두워지고, 비스듬히 볼수록 흐린 하늘과 길가의 나무가 비친다. 군데군데 물이 고인다. */
 const WET_COLOUR = `
+        if (uWet > 0.0) {
         lookPuddle = uWet * smoothstep(0.52, 0.66, texture2D(uDetail, vLook.xz * 0.0085 + 0.3).g * 0.75 + texture2D(uDetail, vLook.zx * 0.043).g * 0.3);
         diffuseColor.rgb *= 1.0 - uWet * (0.42 + 0.2 * lookPuddle);
-        lookHeight = mix(lookHeight, 0.5, uWet * (0.55 + 0.45 * lookPuddle));`;
+        lookHeight = mix(lookHeight, 0.5, uWet * (0.55 + 0.45 * lookPuddle));
+        }`;
 const ROAD_SHINE = (lite, paint) => `#include <lights_fragment_end>
         {
             vec3 toEye = normalize(vViewPosition);
@@ -280,7 +283,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
             .replace('#include <map_fragment>', '#include <map_fragment>\n{' + SURFACES[kind] + (photo ? photoCode(kind, kind === 'wall' ? 'at' : 'vLook.xz') : '') + (paved ? WET_COLOUR : 'diffuseColor.rgb *= 1.0 - uWet * 0.22;') + '}')
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (lookRough >= 0.0) roughnessFactor = mix(lookRough, 0.3, uWet * ' + (paved ? '1.0' : '0.0') + ');')
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, lookGlass);');
-        if (kind === 'grass' || kind === 'rough') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', MATTE);
+        if (kind === 'grass' || kind === 'rough') matte(shader);
         if (paved) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', ROAD_SHINE(!bumps, kind === 'kerb'));
         // 조명탑 아래만 둥글게 밝다
         shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', POOLS + SHADE_CODE + '\n#include <aomap_fragment>');
@@ -317,8 +320,8 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
  */
 function shadeEvenly(material) {
     material.onBeforeCompile = shader => {
-        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);')
-            .replace('#include <lights_fragment_end>', MATTE);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
+        matte(shader);
     };
     material.customProgramCacheKey = () => 'look-tree';
 }

@@ -4437,7 +4437,7 @@
             if (playerLook?.shadow) sunShadow(playerLook.shadow, player.rotation.y, lowSun);
             rivalLooks.forEach((look, i) => rivalCars[i] && sunShadow(look.shadow, rivalCars[i].rotation.y, lowSun));
             coast?.update(now / 1000, scene.fog, directionalLight, ambientLight, camera.position);
-            trackside?.update(now / 1000, screenRows, screenNote);
+            trackside?.update(now / 1000, screenRows, screenNote, camera.position);
             trackside?.start?.show(lights && !lightsOutHappened ? Math.min(F1_LIGHTS_COLS, lights.step) : 0);
             flags?.update(now / 1000, scene.fog);
             updateHelicopter(paused ? 0 : dt, now / 1000, driving);

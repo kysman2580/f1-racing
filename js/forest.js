@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NIGHT, WET } from './track-look.js';
+import { sharing } from './pile.js';
 import { SHADE_HEAD, useShade } from './shade.js';
 
 const CELL = 520, FAR = 420; // 화면 밖의 숲을 건너뛰려고 나누는 구역의 크기, 이보다 먼 구역은 판자가 적은 나무로 그린다
@@ -98,7 +99,7 @@ export function plantForest(meshes, lite, more = []) {
         });
         // 구역 전체가 화면 밖이면 그리지 않도록 경계를 직접 정한다
         const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 12;
-        const [close, away] = shapes.map(shape => { const own = shape.clone(); own.boundingSphere = ball; return own; });
+        const [close, away] = shapes.map(shape => sharing(shape, ball));
         mesh.geometry = close; blocks.push({ mesh, close, away, reach: ball.radius + FAR });
         mesh.frustumCulled = true; // InstancedMesh는 기본으로 꺼져 있다
         mesh.castShadow = !lite;

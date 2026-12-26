@@ -5,7 +5,7 @@ import { TEAMS, buildPitWall } from './pit-wall.js';
 import { fillRows } from './seating.js';
 import { HALF, PIT_GAP, PIT_WALL, PIT_Z, pitEdge } from './coast-path.js';
 import { NIGHT, WET } from './track-look.js';
-import { Pile, canvasMap, paint, randomFrom } from './pile.js';
+import { Pile, canvasMap, paint, randomFrom, sharing } from './pile.js';
 import { ASH, BUSH, OLIVE, drawPalm, growPalm, plantGrove } from './grove.js';
 
 // 해안 야간 서킷의 모습. 재질 이름은 원본 서킷과 같은 규칙을 쓴다(road, rmbl, grass, grdrl, bld…): track-look.js가 이름을 보고 질감을 입히고, 물리도 이름으로 노면을 가린다.
@@ -272,7 +272,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     const palmRows = [...groves.values()].map(list => {
         const box = new THREE.Box3(), at = new THREE.Vector3(); for (const m of list) { box.expandByPoint(at.setFromMatrixPosition(m)); box.expandByPoint(at.setY(at.y + 22)); }
         const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 10; const middle = ball.center.clone(); ball.center.set(0, 0, 0); // 가까운 구역부터 그리도록 한가운데를 원점으로 삼는다
-        const [close, away] = [palms.geometry, far].map(g => { const own = g.clone(); own.boundingSphere = ball; return own; }), row = new THREE.InstancedMesh(close, palms.material, list.length);
+        const [close, away] = [palms.geometry, far].map(g => sharing(g, ball)), row = new THREE.InstancedMesh(close, palms.material, list.length);
         row.position.copy(middle); list.forEach((m, i) => { m.elements[12] -= middle.x; m.elements[13] -= middle.y; m.elements[14] -= middle.z; row.setMatrixAt(i, m); }); row.frustumCulled = true; row.userData.decor = true; row.castShadow = false; add(row);
         return { view(eye) { row.geometry = middle.distanceTo(eye) - ball.radius > 160 ? away : close; } };
     });

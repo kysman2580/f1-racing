@@ -60,7 +60,7 @@ class LiveScreen {
 }
 
 export function buildTrackside(line, spot, { name, screens = [], bridges = [], anisotropy, lite }) {
-    const group = new THREE.Group(), props = new Pile(), signs = new Pile(), lights = [], slabs = [], live = new LiveScreen(line, name, lite), screenPile = new Pile();
+    const group = new THREE.Group(), props = new Pile(), signs = new Pile(), lights = [], slabs = [], shown = [], live = new LiveScreen(line, name, lite), screenPile = new Pile();
     /** p에 서서 heading을 보는 자리. (왼쪽 a, 위 b, 앞 e) → 월드 좌표 */
     const stand = (p, heading) => {
         const c = Math.cos(heading), s = Math.sin(heading), at = (a, b, e) => [p.x + a * c + e * s, p.y + b, p.z - a * s + e * c];
@@ -110,6 +110,7 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], a
         for (const a of [-9, 9]) { for (const [x, e] of [[-0.8, 0.6], [0.8, 0.6], [-0.8, 2.2], [0.8, 2.2]]) f.rod([a + x, -8, e], [a + x, B + H, e], 0.14); for (let k = 0; k < 7; k++) { const z = k % 2 ? 1 : -1; f.rod([a - 0.8 * z, k * 3 - 6, 0.6], [a + 0.8 * z, k * 3 - 3, 0.6], 0.07); f.rod([a - 0.8 * z, k * 3 - 6, 2.2], [a + 0.8 * z, k * 3 - 3, 2.2], 0.07); } }
         f.box(0, B - 0.5, 0.4, W + 1.2, H + 1, 0.8, DARK); f.panel(screenPile, 0, B, -0.05, W, H, [0, 0, 1, 1], 1);
         f.box(0, B - 2.6, 0.4, W + 1.2, 1.9, 0.6, DARK); f.panel(signs, 0, B - 2.5, 0.05, W, 1.7, PLACES.c);
+        shown.push(out);
         lights.push([out.x, out.y, out.z, 30, [0.12, 0.15, 0.24]]);
     }
 
@@ -132,10 +133,10 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], a
     const screen = new THREE.MeshBasicMaterial({ map: live.map, side: THREE.DoubleSide }); add(screenPile, screen);
     return {
         group, lights, corners, slabs,
-        /** rows가 null이면 화면을 그대로 둔다 */
-        update(time, rows, note) {
+        /** eye: 보는 자리. 전광판이 멀면 화면을 다시 그리지 않는다 */
+        update(time, rows, note, eye) {
             sign.emissiveIntensity = 0.04 + 0.5 * NIGHT.value; screen.color.setScalar(0.95 - 0.3 * NIGHT.value);
-            if (screenPile.i.length && time >= live.due) { live.due = time + (lite ? 1.5 : 0.7); live.draw(rows(), note()); }
+            if (time >= live.due && shown.some(p => Math.hypot(p.x - eye.x, p.z - eye.z) < 800)) { live.due = time + (lite ? 1.5 : 0.7); live.draw(rows(), note()); }
         },
     };
 }

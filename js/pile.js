@@ -13,6 +13,12 @@ export function canvasMap(w, h, draw, anisotropy) {
 }
 export const paint = (name, options) => Object.assign(new THREE.MeshStandardMaterial({ roughness: 0.9, ...options }), { name });
 
+/** 꼭짓점 자료는 함께 쓰고 경계만 따로 갖는 모형. 구역마다 화면 밖인지 따로 가릴 때 쓴다 */
+export function sharing(geometry, boundingSphere) {
+    const own = new THREE.BufferGeometry(); own.index = geometry.index; Object.assign(own.attributes, geometry.attributes);
+    return Object.assign(own, { boundingSphere });
+}
+
 /** 점과 면을 모아 메시 하나로 만든다 */
 export class Pile {
     constructor() { this.p = []; this.uv = []; this.c = []; this.i = []; }
