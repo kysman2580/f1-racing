@@ -132,6 +132,8 @@ export class Weather {
                     vec3 dark = mix(vec3(0.063, 0.076, 0.09), mix(vec3(0.052, 0.061, 0.072), vec3(0.014, 0.018, 0.024), smoothstep(0.28, 0.72, c)), smoothstep(0.0, 0.42, up));
                     // 맑은 밤: 별과 달, 수평선의 도시 불빛, 엷은 구름
                     vec3 fair = mix(vec3(0.085, 0.080, 0.085), vec3(0.020, 0.034, 0.066), smoothstep(0.0, 0.16, up)); fair = mix(fair, vec3(0.005, 0.009, 0.022), smoothstep(0.1, 0.75, up));
+                    // 도시 쪽 하늘은 불빛에 물들어 있다
+                    fair += vec3(0.15, 0.092, 0.052) * exp(-up * 7.5) * (0.3 + 0.7 * smoothstep(0.35, -0.55, d.z)) + vec3(0.03, 0.022, 0.03) * exp(-up * 2.6) * smoothstep(0.5, 0.75, c);
                     vec3 q = d * 210.0, cell = floor(q); float spark = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
                     float star = step(0.9965, spark) * smoothstep(0.55, 0.0, length(fract(q) - 0.5)) * (0.7 + 0.3 * sin(uTime * 3.0 + spark * 900.0));
                     vec3 moon = normalize(vec3(-0.45, 0.32, 0.83)); float close = dot(d, moon), veil = smoothstep(0.45, 0.8, c);

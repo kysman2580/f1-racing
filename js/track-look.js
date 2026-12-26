@@ -99,6 +99,7 @@ const SURFACES = {
         diffuseColor.rgb *= 1.0 - sealed * 0.42;
         patched = max(patched, sealed);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.97, 1.0, 1.05), 0.65); // 흙빛을 뺀다
+        diffuseColor.rgb *= 1.0 - 0.36 * uNight * (1.0 - uWet); // 맑은 밤의 노면은 불빛 아래만 밝다
         lookRough = 0.93 - fine.b * 0.06 - wide.g * 0.14 - patched * 0.05;`,
     // 잔디: 풀결, 밝고 어두운 무리, 군데군데 마른 색
     grass: `
@@ -219,11 +220,11 @@ export function bakeGlow(lights, lite) {
 }
 /** 구워 둔 불빛 지도를 쓴다 */
 export function showGlow(baked) { GLOW.map.value = baked.map; GLOW.area.value.copy(baked.area); GLOW.ground.value.copy(baked.ground); return baked; }
-const GLOW_HEAD = 'uniform sampler2D uGlow; uniform vec4 uGlowArea; uniform vec2 uGlowGround;';
+export const GLOW_HEAD = 'uniform sampler2D uGlow; uniform vec4 uGlowArea; uniform vec2 uGlowGround;';
 export const GLOW_POOL = GLOW_MOST.toFixed(1);
 export const useGlow = shader => Object.assign(shader.uniforms, { uGlow: GLOW.map, uGlowArea: GLOW.area, uGlowGround: GLOW.ground });
 /** 밤에는 불빛이 닿는 곳만 밝다. 그림자가 남도록 직접광에도 곱한다. 땅에서 높이 올라갈수록 어두워진다 */
-const POOLS = `if (uNight > 0.01) {
+export const POOLS = `if (uNight > 0.01) {
             vec4 glow = texture2D(uGlow, (vLook.xz - uGlowArea.xy) * uGlowArea.zw);
             vec3 pool = glow.rgb * glow.rgb * ${GLOW_MOST.toFixed(1)} * exp(-max(vLook.y - uGlowGround.x - glow.a * uGlowGround.y - 7.0, 0.0) * 0.06);
             vec3 direct = mix(vec3(1.0), min(vec3(1.3), 0.05 + pool * 0.75), uNight);
@@ -288,7 +289,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
             if (uNight > 0.01) {
                 vec2 room = floor(vec2(vLook.x + vLook.z, vLook.y) / vec2(9.0, 4.5));
                 float lit = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
-                totalEmissiveRadiance += vec3(1.0, 0.6, 0.24) * lookGlass * uNight * step(0.66, lit) * (lit * lit) * 0.42;
+                totalEmissiveRadiance += mix(vec3(1.0, 0.6, 0.24), vec3(0.62, 0.78, 1.0), step(0.8, fract(lit * 57.0))) * lookGlass * uNight * step(0.6, lit) * (lit * lit) * 0.5;
             }`);
         if (bumps && !standing) {
             // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.

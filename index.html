@@ -1231,6 +1231,8 @@
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { bakeShade, driftClouds, showShade } from './js/shade.js';
+    import { growVerge } from './js/verge.js';
+    import { sunShadow } from './js/car-look.js';
     import { SPA_TREES } from './js/spa-trees.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
@@ -1807,7 +1809,7 @@
             dressCircuit(root);
         }
 
-        let crowd = null, shadowCasters = null, trackside = null, glowSet = null, shadeSet = null, flags = null;
+        let crowd = null, shadowCasters = null, trackside = null, glowSet = null, shadeSet = null, verge = null, flags = null;
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
@@ -1845,6 +1847,8 @@
             trackside = buildTrackside(trackLine, behind, { name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
             glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);
+            verge = growVerge(trackLine, circuit.id, { lite: IS_TOUCH, colour: circuit.grass });
+            stage.add(verge.group);
             shadeSet = showShade(null);
             if (!coast) {
                 const xs = trackLine.points.map(q => q[0]), zs = trackLine.points.map(q => q[2]);
@@ -2299,6 +2303,7 @@
             cinema.smooth(tier.smooth);
             if (crowd) crowd.geometry.instanceCount = Math.round(crowd.userData.count * tier.crowd);
             coast?.thin(tier.trees);
+            verge?.thin(tier.film ? tier.trees : 0);
             // castShadow를 끄면 모든 셰이더를 다시 만드느라 몇 초 멈춘다. 그림자 상자를 비운 채로 갱신만 멈춘다
             const { shadow } = directionalLight;
             if (shadow.autoUpdate === tier.shadow) return;
@@ -4143,10 +4148,10 @@
         // ----- 서킷 바꾸기: 차와 화면 효과는 두고 서킷만 갈아 끼운다. 한 번 만든 서킷은 보관했다가 다시 쓴다 -----
         const worlds = new Map();
         let changingTo = null;
-        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, shadeSet, flags, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
+        const keepWorld = () => ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, shadeSet, verge, flags, lamps: weather.lampSet, course: { points: trackLine.points, count: trackLine.count, dist: trackLine.dist, length: trackLine.length } });
         /** 서킷에 딸린 것을 모두 w의 것으로 바꾼다. 화면에 넣고 빼는 일은 showWorld가 한다 */
         function enterWorld(w) {
-            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, shadeSet, flags } = w);
+            ({ circuit, stage, coast, trackMeshes, trackObstacleMeshes, surfaceGrid, obstacleGrid, trackLook, shadowCasters, crowd, trackside, glowSet, shadeSet, verge, flags } = w);
             Object.assign(trackLine, w.course);
             if (w.lamps) weather.useLamps(w.lamps);
             if (glowSet) showGlow(glowSet);
@@ -4446,6 +4451,10 @@
                 weather.lightUp(playerLoc.s, player.position, red.map(c => ({ x: c.x - Math.sin(c.heading) * 4, y: c.y + 0.9, z: c.z - Math.cos(c.heading) * 4 })));
             }
             driftClouds(now / 1000);
+            verge?.update(now / 1000, camera.position);
+            const lowSun = !resolution.tier.shadow && weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null;
+            if (playerLook?.shadow) sunShadow(playerLook.shadow, player.rotation.y, lowSun);
+            rivalLooks.forEach((look, i) => rivalCars[i] && sunShadow(look.shadow, rivalCars[i].rotation.y, lowSun));
             coast?.update(now / 1000, scene.fog, directionalLight, ambientLight);
             trackside?.update(now / 1000, screenRows, screenNote);
             flags?.update(now / 1000, scene.fog);

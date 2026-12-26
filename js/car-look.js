@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 
 let shadowTexture = null;
+/** 해 그림자를 해의 반대쪽으로 옮긴다. sun이 없으면 끈다 */
+export function sunShadow(shadow, heading, sun) {
+    const cast = shadow.children[0]; cast.visible = !!sun; if (!sun) return;
+    // 차 높이의 절반쯤 되는 곳이 땅에 떨어지는 자리
+    const reach = -0.95 / sun.y, x = sun.x * reach, z = sun.z * reach, c = Math.cos(heading), s = Math.sin(heading);
+    cast.position.x = (x * c - z * s) / shadow.scale.x; cast.position.y = -(x * s + z * c) / shadow.scale.y;
+}
+
 /** 차 바로 아래의 부드러운 그림자. 바퀴 네 곳이 조금 더 진하다. */
 export function contactShadow() {
     if (!shadowTexture) {
@@ -30,5 +38,8 @@ export function contactShadow() {
     }));
     mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 2;
+    const sun = new THREE.Mesh(mesh.geometry, mesh.material.clone()); // 그림자 지도를 끈 화질에서 쓰는 해 그림자
+    sun.material.opacity = 0.62; sun.renderOrder = 2; sun.visible = false; sun.position.z = 0.01;
+    mesh.add(sun);
     return mesh;
 }

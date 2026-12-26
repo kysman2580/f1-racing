@@ -38,6 +38,8 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/weather.js`: 비(흐린 하늘, 빗줄기, 물보라, 카메라 물방울). 젖은 노면은 `track-look.js`의 `WET`. 젖음은 0~1 값이라 서서히 바꿀 수 있다. 타임어택은 늘 맑다
 - `js/cinema.js`, `js/driver.js`: 비 오는 날의 화면 마무리(빛 번짐, 가장자리 흐림, 색 보정)와 드라이버 헬멧. 밤비의 조명탑은 `weather.js`의 `buildLamps`, 노면에 비치는 불빛은 `track-look.js`의 `LIGHTS`
 - `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
+- `js/verge.js`, `js/sow.js`: 코스 옆에 풀을 심는다. 자리는 `js/verge-map.js`에 있고, 서킷 모델이나 레이싱 라인을 바꾸면 `node tools/measure-verge.mjs`로 다시 잰다
+- `js/shade.js`, `js/shade-map.js`: 나무 그림자 지도와 흘러가는 구름 그림자
 - `js/forest.js`, `js/crowd.js`: 서킷 모델의 판자 나무를 부피 있는 나무로 바꾸고, 관중석과 방호벽 뒤에 관중을, 가드레일 뒤에 가상 광고판을 놓는다. 물리에는 영향이 없다
 - `js/car-traits.js`: 차마다 다른 레이스 전용 능력과 느린 차의 성능 보정. 타임어택은 원래 성능(`VEHICLE_STATS`) 그대로이고, 리더보드에는 타임어택 랩만 올릴 수 있다
 - `js/car-contact.js`: 차 크기와 차끼리 겹침 판정. 밀어내기는 `ai-racers.js`의 `contact()`(플레이어)와 `separate()`(AI끼리)
