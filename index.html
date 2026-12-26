@@ -2084,7 +2084,8 @@
                 // 셰이더를 뒤에서 준비한 다음에 넣어야 화면이 멈추지 않는다
                 const parts = [];
                 for (const [i, model] of models.entries()) { parts.push([model, model.userData.look.shadow, createDriver(AI_CARS[i])]); await new Promise(done => setTimeout(done, 30)); }
-                await warm([...parts.flat(), ghostCar], true).catch(() => {});
+                if (!crew) { crew = new PitCrew(IS_TOUCH); crew.update([], 0); scene.add(crew.group); }
+                await warm([...parts.flat(), ghostCar, crew.group], true).catch(() => {});
                 parts.forEach((list, i) => rivalCars[i].add(...list));
             }).catch(err => { rivalsPromise = null; throw err; });
         }
@@ -2490,9 +2491,10 @@
             else if (type === 'returned') showToast(t('Position returned'), 'good', 1600);
         }
         // ─── 중계: 출발 전 소개, 피트 크루, 결승 장면 ───
-        const director = new Director(camera), crew = new PitCrew(), party = new Party(IS_TOUCH);
+        const director = new Director(camera), party = new Party(IS_TOUCH);
+        let crew = null; // 차고에서 상대 차와 함께 준비한다
         let chequered = null, finale = null; // finale: 결승 장면이 끝나면 띄울 결과
-        scene.add(crew.group, party.group);
+        scene.add(party.group);
         const myPose = () => ({ x: player.position.x, y: player.position.y - PLAYER_HEIGHT_ABOVE_TRACK, z: player.position.z, heading: playerPhysics.rotation });
         /** 결승선 옆 벽 위의 체커기 */
         function raiseChequered() {
@@ -2507,7 +2509,7 @@
             const stops = [];
             if (gameStarted && racers && pitRun) stops.push({ run: pitRun, box: boxPose(pitRun), colour: CREW_COLOURS[selectedVehicleId], band: COMPOUNDS[pitChoice].color, old: COMPOUNDS[tyres.compound].color });
             if (gameStarted && racers) racers.cars.forEach((c, i) => { if (c.pit) stops.push({ run: c.pit, box: boxPose(c.pit), colour: CREW_COLOURS[AI_CARS[i]], band: COMPOUNDS[c.next || 'medium'].color, old: COMPOUNDS[c.tyres.compound].color }); });
-            crew.update(stops.filter(({ run, box }) => run.d > run.box - 260 && run.d < run.box + 60 && Math.hypot(camera.position.x - box.x, camera.position.z - box.z) < 420), seconds);
+            crew?.update(stops.filter(({ run, box }) => run.d > run.box - 260 && run.d < run.box + 60 && Math.hypot(camera.position.x - box.x, camera.position.z - box.z) < 420), seconds);
             party.update(dt, seconds);
             if (!chequered) return;
             const last = gameStarted && racers && standings.some(r => r.progress > Number(raceOptions.laps) * trackLine.length - 700);
@@ -2548,7 +2550,7 @@
                 finale.time += dt;
                 if (finale.time >= (feel.calm ? 1.6 : FINALE_SECONDS)) { const { result } = finale; finale = null; document.body.classList.remove('finale'); showResult(result); }
             }
-            if (pitRun?.stage === 'stop' && !director.scene && cameraMode < 2 && !feel.calm) { const box = boxPose(pitRun); director.play({ kind: 'pitstop', box: { ...box }, run: () => pitRun || {}, done: () => { snapCameraToStartView(); director.cut = true; } }); }
+            if (pitRun?.stage === 'stop' && !director.scene && cameraMode < 2 && !feel.calm) { const box = boxPose(pitRun); director.play({ kind: 'pitstop', low: IS_TOUCH, box: { ...box }, run: () => pitRun || {}, done: () => { snapCameraToStartView(); director.cut = true; } }); }
         }
         function endShow() {
             if (director.scene) director.stop();
@@ -4471,7 +4473,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get stewards() { return stewards; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, crew, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get control() { return control; }, get stewards() { return stewards; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, get crew() { return crew; }, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

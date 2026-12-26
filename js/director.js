@@ -45,11 +45,11 @@ export class Director {
         return [2, [x, me.y + mix(1.3, 5, k), z], ahead, mix(44, 62, k)];
     }
 
-    /** 정비 칸 옆에서. 차가 떠나면 끝난다 */
-    pitstop({ box, run }, me, t) {
+    /** 정비 칸 옆에서. 차가 떠나면 끝난다. low: 휴대폰은 아래쪽에 타이어 고르는 창이 있어 차를 위로 올려 잡는다 */
+    pitstop({ box, run, low }, me, t) {
         if (run().stage !== 'stop') return null;
         const k = Math.min(1, t / 2.6);
-        return [0, beside(box, mix(-7.5, -6.2, k), mix(3.4, 2.7, k), mix(9.5, 7.4, k)), beside(box, 0, 1.9, 0), 50];
+        return [0, beside(box, mix(-7.5, -6.2, k), mix(3.4, 2.7, k), mix(9.5, 7.4, k)), beside(box, 0, low ? 0.1 : 1.9, 0), low ? 54 : 50];
     }
 
     /** 결승선을 넘는 차를 길가에서 잡고, 이어서 차 앞에서 함께 달린다 */

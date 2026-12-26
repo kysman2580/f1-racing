@@ -1,0 +1,198 @@
+import * as THREE from 'three';
+import { randomFrom } from './pile.js';
+
+// 피트 크루 한 사람의 모형. 자세마다 같은 순서로 점을 찍어 두고, 셰이더가 세 자세 사이를 섞어 움직인다.
+// 단위: 키 약 2.5. 앞(+z)을 본다. 색이 회색(r=g)인 곳은 팀 색으로 물든다.
+
+const SUIT = 1, YOKE = 0.5, WHITE = [0.86, 0.87, 0.88], DARK = [0.022, 0.024, 0.028], RUBBER = [0.045, 0.047, 0.052], METAL = [0.42, 0.44, 0.47], VISOR = [0.012, 0.016, 0.024], ACCENT = [0.85, 0.32, 0.02];
+const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], long = a => Math.hypot(...a), unit = a => { const l = long(a) || 1; return a.map(v => v / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+/** 두 뼈로 a에서 c까지 닿게 했을 때의 관절. pole 쪽으로 굽는다 */
+function bend(a, c, l1, l2, pole) {
+    const d = sub(c, a), l = Math.min(long(d), (l1 + l2) * 0.998), w = unit(d), x = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    return add(add(a, w, x), unit(add(pole, w, -dot(pole, w))), h);
+}
+
+class Shape {
+    constructor() { this.p = []; this.uv = []; this.c = []; this.g = []; this.i = []; }
+    point(p, u, v, shade, gloss) { this.p.push(...p); this.uv.push(u, v); this.c.push(...(Array.isArray(shade) ? shade : [shade, shade, shade])); this.g.push(gloss); return this.g.length - 1; }
+    /**
+     * 단면을 이어 만든 관. rings: [{ at, r: [옆, 앞뒤], shade, gloss, push }], side: 단면의 옆 방향
+     * shade는 색이거나 (각도 0~1) → 색. 각도 0은 옆, 0.25는 앞
+     */
+    tube(rings, side, { sides = 12, cloth = false, caps = true } = {}) {
+        const first = this.g.length, n = rings.length, seed = first * 0.37;
+        rings.forEach((ring, k) => {
+            const along = unit(sub(rings[Math.min(n - 1, k + 1)].at, rings[Math.max(0, k - 1)].at)), z = unit(cross(side, along)), x = cross(along, z);
+            for (let j = 0; j <= sides; j++) {
+                const t = j / sides, a = t * Math.PI * 2, fold = cloth ? 1 + 0.045 * Math.sin(a * 3 + k * 2.1 + seed) * Math.sin(k * 1.7 + seed) : 1, c = Math.cos(a) * ring.r[0] * fold, s = Math.sin(a) * ring.r[1] * fold;
+                this.point([0, 1, 2].map(i => ring.at[i] + x[i] * c + z[i] * s), cloth ? 0.02 + t * 0.44 : 0.98, cloth ? k / (n - 1) : 0.02, typeof ring.shade === 'function' ? ring.shade(t) : ring.shade, ring.gloss || 0);
+            }
+        });
+        const w = sides + 1;
+        for (let k = 0; k < n - 1; k++) for (let j = 0; j < sides; j++) { const a = first + k * w + j; this.i.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+        if (caps) for (const [k, flip] of [[0, true], [n - 1, false]]) for (let j = 1; j < sides - 1; j++) { const a = first + k * w; this.i.push(a, ...(flip ? [a + j + 1, a + j] : [a + j, a + j + 1])); }
+    }
+    /** 굵기가 바뀌는 막대 */
+    rod(a, b, ra, rb, shade, gloss = 0, sides = 8) { const d = sub(b, a); this.tube([{ at: a, r: [ra, ra], shade, gloss }, { at: b, r: [rb, rb], shade, gloss }], Math.abs(unit(d)[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0], { sides }); }
+    ball(at, r, shade, gloss = 0, rows = 8, cols = 12, warp = p => p, forward = [0, 0, 1], up = [0, 1, 0]) {
+        const first = this.g.length, right = unit(cross(up, forward)), top = cross(forward, right);
+        for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+            const a = i / rows * Math.PI, b = j / cols * Math.PI * 2, n = [Math.sin(b) * Math.sin(a), Math.cos(a), Math.cos(b) * Math.sin(a)], q = warp(n), [c, g] = typeof shade === 'function' ? shade(n) : [shade, gloss];
+            this.point([0, 1, 2].map(k => at[k] + (right[k] * q[0] + top[k] * q[1] + forward[k] * q[2]) * r), c === SUIT || c === YOKE ? 0.13 : 0.98, c === SUIT || c === YOKE ? 0.5 : 0.02, c, g);
+        }
+        const w = cols + 1;
+        for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = first + i * w + j; this.i.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
+    }
+    /** 등판의 이름표 */
+    plate(at, right, up, out, w, h) {
+        const q = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => this.point(add(add(add(at, right, a * w / 2), up, b * h / 2), out, 0.012 - Math.abs(a) * 0.03), a < 0 ? 0.52 : 0.96, b < 0 ? 0.52 : 0.98, WHITE, 0.1));
+        this.i.push(q[0], q[1], q[2], q[1], q[3], q[2]);
+    }
+}
+
+/**
+ * pose: { hip, chest, head(보는 방향), feet: [오른, 왼], hands: [오른, 왼], knees?, elbows? }. 오른쪽이 -x가 아니라 +x다(좌우는 구분하지 않는다)
+ * tool(shape, pose): 손에 든 것
+ */
+function person(pose, tool, lite) {
+    const s = new Shape(), N = lite ? 8 : 12, { hip, chest, feet, hands } = pose, spine = unit(sub(chest, hip)), across = [1, 0, 0], out = unit(cross(across, spine)), side = cross(spine, out); // out: 가슴이 보는 쪽
+    const at = t => add(mix(hip, chest, t), out, -0.035 * Math.sin(t * Math.PI));
+    // 몸통: 골반, 허리, 갈비, 어깨, 목
+    const LINED = -1; // 옆선에 흰 줄이 들어가는 옷감
+    s.tube([
+        [-0.2, 0.15, 0.12, SUIT], [-0.08, 0.232, 0.175, SUIT], [0.08, 0.236, 0.172, SUIT, LINED], [0.195, 0.222, 0.16, SUIT, LINED], [0.2, 0.228, 0.166, DARK], [0.265, 0.228, 0.166, DARK], [0.27, 0.224, 0.162, SUIT, LINED],
+        [0.36, 0.234, 0.168, SUIT, LINED], [0.55, 0.264, 0.184, SUIT, LINED], [0.74, 0.29, 0.192, SUIT, LINED], [0.745, 0.291, 0.192, YOKE], [0.86, 0.298, 0.184, YOKE], [0.95, 0.272, 0.162, YOKE], [1.01, 0.205, 0.132, YOKE], [1.06, 0.12, 0.108, YOKE], [1.065, 0.1, 0.1, DARK], [1.2, 0.085, 0.09, DARK],
+    ].map(([t, x, z, shade, gloss]) => ({ at: at(t), r: [x, z], shade, gloss })), side, { sides: N + 6, cloth: true });
+    s.plate(add(at(0.62), out, -0.196), side.map(v => -v), spine, out.map(v => -v), 0.36, 0.2);
+    s.plate(add(at(0.66), out, 0.192), side, spine, out, 0.2, 0.09);
+    for (const k of [0, 1]) {
+        const m = k ? -1 : 1, foot = feet[k], hand = hands[k];
+        // 다리
+        const root = add(add(hip, side, 0.125 * m), spine, -0.06), ankle = add(Array.isArray(foot) ? foot : foot.at, [0, 0.13, 0]), toe = unit(foot.toe || [0.12 * m, 0, 1]), knee = bend(root, ankle, 0.64, 0.62, foot.knee || [0.18 * m, 0.15, 1]);
+        const front = t => t > 0.12 && t < 0.38;
+        s.tube([[0, 0.142, SUIT], [0.3, 0.138, SUIT], [0.62, 0.118, SUIT], [0.86, 0.106, SUIT], [0.865, 0.112, t => front(t) ? DARK : SUIT], [1, 0.115, t => front(t) ? DARK : SUIT]].map(([t, r, shade]) => ({ at: mix(root, knee, t), r: [r, r * 1.06], shade, gloss: shade === SUIT ? LINED : 0 })), side, { sides: N, cloth: true });
+        s.tube([[0, 0.114, t => front(t) ? DARK : SUIT], [0.1, 0.112, t => front(t) ? DARK : SUIT], [0.18, 0.104, SUIT], [0.42, 0.106, SUIT], [0.7, 0.088, SUIT], [0.9, 0.092, SUIT], [0.96, 0.078, DARK], [1.03, 0.07, DARK]].map(([t, r, shade]) => ({ at: mix(knee, ankle, t), r: [r, r * 1.08], shade, gloss: shade === SUIT ? LINED : 0 })), side, { sides: N, cloth: true });
+        s.ball(knee, 0.106, SUIT, 0, 6, N);
+        // 부츠: 발목에서 발끝으로
+        const flat = [toe[0], toe[1], toe[2]], wide = unit(cross([0, 1, 0], flat)), low = add(ankle, [0, -0.075, 0]);
+        s.tube([[-0.13, 0.045, 0.045, 0.01], [-0.1, 0.066, 0.066, 0.012], [0, 0.072, 0.082, 0.02], [0.12, 0.076, 0.062, -0.004], [0.23, 0.078, 0.047, -0.016], [0.3, 0.05, 0.034, -0.024]].map(([d, rx, ry, y]) => ({ at: add(add(low, flat, d), [0, y, 0]), r: [rx, ry], shade: t => t > 0.62 && t < 0.88 ? WHITE : DARK, gloss: 0.25 })), wide, { sides: 10 });
+        // 팔
+        const shoulder = add(add(at(0.89), side, 0.285 * m), out, 0.005), wrist = hand, elbow = bend(shoulder, wrist, 0.45, 0.42, pose.elbows?.[k] || [0.9 * m, -0.7, -0.35]);
+        s.ball(shoulder, 0.107, YOKE, 0, 8, N);
+        s.tube([[0, 0.112, YOKE], [0.295, 0.103, YOKE], [0.3, 0.103, WHITE], [0.375, 0.1, WHITE], [0.38, 0.1, SUIT], [0.75, 0.086, SUIT], [1, 0.082, SUIT]].map(([t, r, shade]) => ({ at: mix(shoulder, elbow, t), r: [r, r], shade })), out, { sides: N, cloth: true });
+        s.ball(elbow, 0.083, SUIT, 0, 5, N);
+        s.tube([[0, 0.082, SUIT], [0.3, 0.083, SUIT], [0.7, 0.066, SUIT], [0.86, 0.066, SUIT], [0.88, 0.07, DARK], [1, 0.056, DARK]].map(([t, r, shade]) => ({ at: mix(elbow, wrist, t), r: [r, r], shade })), out, { sides: N, cloth: true });
+        // 장갑: 손바닥, 굽힌 손가락, 엄지
+        const reach = unit(sub(wrist, elbow)), grip = unit(pose.grip?.[k] || add(out, [0, -0.6, 0])), palm = unit(cross(reach, grip)), tip = add(wrist, reach, 0.13);
+        s.tube([[0, 0.046, 0.04], [0.05, 0.062, 0.042], [0.12, 0.064, 0.036], [0.15, 0.056, 0.03]].map(([d, rx, ry]) => ({ at: add(wrist, reach, d), r: [rx, ry], shade: DARK, gloss: 0.15 })), palm, { sides: 8 });
+        for (let f = 0; f < 4; f++) { const base = add(tip, palm, (f - 1.5) * 0.029), mid = add(add(base, reach, 0.055), grip, 0.02), end = add(add(base, reach, 0.07), grip, 0.085); s.rod(base, mid, 0.018, 0.017, RUBBER, 0.15, 5); s.rod(mid, end, 0.017, 0.013, RUBBER, 0.15, 5); }
+        s.rod(add(add(wrist, reach, 0.05), palm, 0.055 * m), add(add(add(wrist, reach, 0.12), palm, 0.08 * m), grip, 0.05), 0.022, 0.016, RUBBER, 0.15, 5);
+    }
+    // 헬멧: 턱 쪽이 나오고 뒤가 긴 달걀 모양. 바이저는 감싸는 띠
+    const look = unit(pose.head || [0, -0.15, 1]), skull = add(add(at(1.3), look, 0.03), [0, 0.05, 0]);
+    s.ball(skull, 0.19, n => {
+        const [x, y, z] = n, wrap = z > -0.05, high = y > -0.12 && y < 0.36;
+        if (wrap && high) return [VISOR, 1];
+        if (wrap && y >= 0.36 && y < 0.46 || y < -0.72) return [DARK, 0.5];
+        if (Math.abs(x) < 0.2 && y > 0.3) return [SUIT, 0.85];
+        if (y < -0.12 && y > -0.36 && !(wrap && Math.abs(x) < 0.25)) return [SUIT, 0.85];
+        return [WHITE, 0.85];
+    }, 0, lite ? 12 : 20, lite ? 14 : 24, ([x, y, z]) => [x * (0.86 - (y < -0.3 ? 0.06 : 0)), y * 1.02 - (y < 0 ? 0 : 0.02), z * (z > 0 ? 1.04 + 0.16 * Math.max(0, -y) * (1 - Math.abs(x)) : 1.12)], look, unit(add([0, 1, 0], look, -look[1])));
+    tool?.(s, pose);
+    return s;
+}
+
+const FEET = [[0.2, 0, 0.08], [-0.2, 0, -0.06]], KNEELING = [{ at: [0.24, 0, 0.42] }, { at: [-0.18, 0.1, -0.62], toe: [0, -0.75, 0.5], knee: [-0.1, -0.5, 0.9] }];
+/** 휠건: 몸통, 소켓, 손잡이, 공기 호스 */
+const gun = (s, { gun: [from, to] }) => {
+    const d = unit(sub(to, from)), p = t => add(from, d, t);
+    s.tube([[-0.13, 0.05, DARK], [-0.11, 0.075, DARK], [0.02, 0.08, ACCENT], [0.04, 0.08, DARK], [0.2, 0.074, DARK], [0.23, 0.05, METAL], [0.4, 0.044, METAL], [0.42, 0.07, METAL], [0.55, 0.074, METAL], [0.55, 0.05, DARK]].map(([t, r, shade]) => ({ at: p(t), r: [r, r], shade, gloss: 0.6 })), [1, 0, 0], { sides: 10 });
+    s.rod(p(0.02), add(p(0.0), [0, -0.25, -0.03]), 0.036, 0.032, DARK, 0.3); s.rod(add(p(0.12), [0, 0.06, 0]), add(p(0.12), [0, 0.15, 0]), 0.02, 0.02, METAL, 0.5, 6);
+    const a = add(p(0), [0, -0.25, -0.03]), hose = [a, add(a, [0.12, -0.1, -0.16]), [0.42, 0.06, -0.3], [0.62, 0.035, -1.0], [0.5, 0.035, -1.9]];
+    s.tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12 * 4, k = Math.min(3, Math.floor(t)), f = t - k, q = i => hose[Math.max(0, Math.min(4, i))]; return { at: [0, 1, 2].map(j => { const [w, x, y, z] = [q(k - 1), q(k), q(k + 1), q(k + 2)].map(v => v[j]); return 0.5 * (2 * x + (y - w) * f + (2 * w - 5 * x + 4 * y - z) * f * f + (3 * x - w - 3 * y + z) * f ** 3); }), r: [0.022, 0.022], shade: ACCENT, gloss: 0.3 }; }), [0, 1, 0.01], { sides: 5 });
+};
+/** 잭: 바퀴 달린 틀과 긴 손잡이. lever: 손잡이 끝 */
+const jack = (s, { lever, pad }) => {
+    const pivot = [0, 0.16, 1.0];
+    for (const x of [-0.2, 0.2]) { s.rod([x, 0.13, 0.86], [x * 0.8, 0.13, 1.62], 0.035, 0.03, METAL, 0.6, 6); s.tube([[-0.03, 0.12], [0.03, 0.12]].map(([d, r]) => ({ at: [x * 1.25 + d, 0.12, 0.92], r: [r, r], shade: RUBBER })), [0, 1, 0], { sides: 12 }); }
+    s.rod([-0.25, 0.13, 0.92], [0.25, 0.13, 0.92], 0.025, 0.025, METAL, 0.6, 6);
+    for (const x of [-0.1, 0.1]) s.rod(add(pivot, [x, 0, 0]), add(lever, [x, 0, 0]), 0.026, 0.024, ACCENT, 0.5, 6);
+    s.rod(add(lever, [-0.26, 0, 0]), add(lever, [0.26, 0, 0]), 0.028, 0.028, RUBBER, 0.1, 6);
+    s.rod(pivot, [0, pad, 1.56], 0.045, 0.04, METAL, 0.6, 6); s.rod([-0.24, pad, 1.56], [0.24, pad, 1.56], 0.045, 0.045, RUBBER, 0.1, 6);
+};
+
+/** 자세 셋: [기다림, 일하는 중, 마친 뒤] */
+const ROLES = {
+    gun: [gun, [
+        { hip: [0, 0.98, -0.2], chest: [0, 1.52, 0.12], head: [0, -0.2, 1], feet: [{ at: [0.24, 0, 0.36] }, { at: [-0.2, 0.04, -0.46], toe: [0, -0.35, 1] }], hands: [[0.1, 1.06, 0.4], [-0.1, 1.2, 0.56]], gun: [[0, 1.2, 0.5], [0, 1.02, 1]] },
+        { hip: [0, 0.68, -0.18], chest: [0.02, 1.14, 0.26], head: [0, -0.42, 1], feet: KNEELING, hands: [[0.05, 0.46, 0.5], [-0.06, 0.62, 0.68]], gun: [[0, 0.56, 0.6], [0, 0.53, 1.1]] },
+        { hip: [0, 0.74, -0.26], chest: [0, 1.32, 0], head: [0.3, 0.1, 1], feet: KNEELING, hands: [[0.12, 0.62, 0.36], [-0.34, 2.05, 0.22]], elbows: [[0.9, -0.7, -0.3], [-0.9, 0.1, 0.2]], grip: [[0, -0.6, 1], [0, 0.4, 1]], gun: [[0.06, 0.74, 0.42], [0.06, 0.62, 0.92]] },
+    ]],
+    off: [null, [
+        { hip: [0, 1.06, -0.22], chest: [0, 1.62, 0.14], head: [0, -0.35, 1], feet: FEET, hands: [[0.42, 1.0, 0.5], [-0.42, 1.0, 0.5]] },
+        { hip: [0, 0.92, -0.42], chest: [0, 1.28, 0.16], head: [0, -0.5, 1], feet: [[0.26, 0, 0.12], [-0.26, 0, -0.1]], hands: [[0.6, 0.6, 0.44], [-0.6, 0.6, 0.44]], grip: [[-0.5, 0, 1], [0.5, 0, 1]] },
+        { hip: [0, 1.2, -0.08], chest: [0, 1.86, -0.06], head: [0.25, -0.1, 1], feet: [[0.22, 0, 0.14], [-0.22, 0, -0.16]], hands: [[0.6, 1.0, 0.42], [-0.6, 1.0, 0.42]], grip: [[-0.5, 0, 1], [0.5, 0, 1]] },
+    ]],
+    on: [null, [
+        { hip: [0, 1.18, -0.1], chest: [0, 1.82, -0.04], head: [0, -0.25, 1], feet: [[0.24, 0, 0.16], [-0.22, 0, -0.14]], hands: [[0.6, 1.0, 0.42], [-0.6, 1.0, 0.42]], grip: [[-0.5, 0, 1], [0.5, 0, 1]] },
+        { hip: [0, 0.92, -0.42], chest: [0, 1.28, 0.16], head: [0, -0.5, 1], feet: [[0.26, 0, 0.14], [-0.26, 0, -0.12]], hands: [[0.6, 0.6, 0.44], [-0.6, 0.6, 0.44]], grip: [[-0.5, 0, 1], [0.5, 0, 1]] },
+        { hip: [0, 1.16, -0.16], chest: [0, 1.78, 0], head: [-0.25, 0, 1], feet: FEET, hands: [[0.4, 1.36, 0.5], [-0.4, 1.36, 0.5]], grip: [[0, 0.8, 1], [0, 0.8, 1]] },
+    ]],
+    jack: [jack, [
+        { hip: [0, 1.1, -0.3], chest: [0, 1.7, 0.02], head: [0, -0.3, 1], feet: [[0.22, 0, 0.12], [-0.22, 0, -0.22]], hands: [[0.17, 1.4, 0.42], [-0.17, 1.4, 0.42]], grip: [[0, -1, 0.3], [0, -1, 0.3]], lever: [0, 1.38, 0.56], pad: 0.24 },
+        { hip: [0, 0.92, -0.5], chest: [0, 1.32, 0.02], head: [0, -0.1, 1], feet: [[0.26, 0, 0.1], [-0.24, 0, -0.42]], hands: [[0.17, 0.66, 0.2], [-0.17, 0.66, 0.2]], grip: [[0, -1, 0.3], [0, -1, 0.3]], lever: [0, 0.63, 0.32], pad: 0.42 },
+        { hip: [0, 1.1, -0.3], chest: [0, 1.7, 0.02], head: [0.3, 0, 1], feet: [[0.22, 0, 0.12], [-0.22, 0, -0.22]], hands: [[0.17, 1.4, 0.42], [-0.17, 1.4, 0.42]], grip: [[0, -1, 0.3], [0, -1, 0.3]], lever: [0, 1.38, 0.56], pad: 0.24 },
+    ]],
+    hold: [null, [
+        { hip: [0, 1.18, -0.14], chest: [0, 1.82, -0.02], head: [0, -0.15, 1], feet: FEET, hands: [[0.34, 1.16, 0.4], [-0.34, 1.16, 0.4]] },
+        { hip: [0, 1.02, -0.36], chest: [0, 1.5, 0.12], head: [0, -0.35, 1], feet: [[0.24, 0, 0.12], [-0.24, 0, -0.34]], hands: [[0.3, 0.98, 0.78], [-0.3, 0.98, 0.78]], grip: [[0, -1, 0.2], [0, -1, 0.2]] },
+        { hip: [0, 1.18, -0.14], chest: [0, 1.84, -0.06], head: [0.2, 0, 1], feet: FEET, hands: [[0.42, 1.5, 0.42], [-0.42, 1.5, 0.42]], grip: [[0, 0.8, 1], [0, 0.8, 1]] },
+    ]],
+};
+export const ROLE_NAMES = Object.keys(ROLES);
+
+/** 자세 셋이 담긴 모형 */
+export function roleGeometry(name, lite) {
+    const [tool, poses] = ROLES[name], shapes = poses.map(p => person(p, tool, lite)), g = new THREE.BufferGeometry(), smooth = shape => {
+        const one = new THREE.BufferGeometry();
+        one.setAttribute('position', new THREE.Float32BufferAttribute(shape.p, 3)); one.setIndex(shape.i); one.computeVertexNormals();
+        // 관의 이음매에서 겹친 두 점의 법선을 맞춘다
+        const { position, normal } = one.attributes, seen = new Map();
+        for (let i = 0; i < position.count; i++) {
+            const key = [position.getX(i), position.getY(i), position.getZ(i)].map(v => Math.round(v * 5e3)).join(), j = seen.get(key);
+            if (j === undefined) { seen.set(key, i); continue; }
+            const a = [normal.getX(i) + normal.getX(j), normal.getY(i) + normal.getY(j), normal.getZ(i) + normal.getZ(j)], l = Math.hypot(...a);
+            if (l < 1) continue;
+            for (const k of [i, j]) normal.setXYZ(k, a[0] / l, a[1] / l, a[2] / l);
+        }
+        return one;
+    };
+    const [a, b, c] = shapes.map(smooth), put = (key, list, n) => g.setAttribute(key, new THREE.Float32BufferAttribute(list, n));
+    g.setIndex(shapes[0].i); g.setAttribute('position', a.attributes.position); g.setAttribute('normal', a.attributes.normal);
+    put('posB', b.attributes.position.array, 3); put('norB', b.attributes.normal.array, 3); put('posC', c.attributes.position.array, 3); put('norC', c.attributes.normal.array, 3);
+    put('uv', shapes[0].uv, 2); put('color', shapes[0].c, 3); put('aGloss', shapes[0].g, 1);
+    return g;
+}
+
+/** 왼쪽 절반은 옷의 결과 주름, 오른쪽 위는 이름표, 오른쪽 아래는 흰 바탕 */
+export function crewCloth() {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
+    const g = canvas.getContext('2d'), random = randomFrom(9);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#ececec'; g.fillRect(0, 0, 248, 512);
+    g.save(); g.beginPath(); g.rect(0, 0, 248, 512); g.clip();
+    for (let i = 0; i < 46; i++) { // 주름: 흐릿한 골과 마루. 작은 원을 겹쳐 가장자리를 푼다
+        const x = random() * 248, y = random() * 512, w = 50 + random() * 90, d = (random() - 0.5) * 60, r = 7 + random() * 11;
+        for (const [o, c] of [[0, '0,0,0'], [-r * 0.9, '255,255,255']]) for (let k = 0; k <= 26; k++) {
+            const t = k / 26, px = x + (t - 0.5) * w, py = y + o + d * t * (1 - t) * 2, a = Math.sin(t * Math.PI) * 0.085, f = g.createRadialGradient(px, py, 0, px, py, r);
+            f.addColorStop(0, `rgba(${c},${a})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(px - r, py - r, r * 2, r * 2);
+        }
+    }
+    for (let y = 0; y < 512; y += 3) { g.fillStyle = `rgba(0,0,0,${0.02 + random() * 0.03})`; g.fillRect(0, y, 248, 1); }
+    g.restore();
+    g.fillStyle = '#f7f7f5'; g.fillRect(256, 0, 256, 256); g.fillStyle = '#14161b'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'italic 900 62px "Titillium Web", "Arial Black", sans-serif'; g.fillText('PITWALL', 379, 96, 214); g.font = '700 30px "Titillium Web", sans-serif'; g.fillText('RACING CREW', 379, 160, 200); g.fillStyle = '#d3202a'; g.fillRect(276, 190, 206, 12);
+    const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4;
+    return map;
+}

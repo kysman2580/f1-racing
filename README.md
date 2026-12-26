@@ -27,7 +27,8 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
 - `js/stewards.js`: 심판. 트랙 이탈 경고와 5초 페널티, 질러가기, 부정 출발, 황색기 추월, 기록 주행의 랩 삭제. 스파의 실제 노면 폭은 `js/spa-edges.js`(모델에서 잰 값). AI 스핀은 `ai-racers.js`의 `startSpin()`
 - `js/director.js`: 중계 카메라(출발 전 그리드 소개, 피트스톱, 결승 장면). 아무 키나 누르면 넘어가고, 움직임 줄이기 설정에서는 나오지 않는다
-- `js/pit-crew.js`, `js/party.js`: 피트 크루와 타이어 교체, 체커기·불꽃놀이·색종이·관중석 깃발. 물리에는 영향이 없다
+- `js/pit-people.js`, `js/pit-crew.js`: 피트 크루. 앞의 것은 사람 모형과 역할마다의 세 자세(`ROLES`의 손·발 자리만 고치면 관절은 저절로 맞는다), 뒤의 것은 멈춰 있는 시간에 맞춘 작업 순서
+- `js/party.js`: 체커기·불꽃놀이·색종이·관중석 깃발. 물리에는 영향이 없다
 - `js/i18n.js`: 화면 언어(영어 기본, 한국어). 영어 원문이 열쇠라서 새 문구는 `t('English')`로 쓰고 `KO`에 번역을 더한다. 태그가 섞인 문장은 `data-t`와 `KO_HTML`. `?lang=ko`로 바로 한국어로 열 수 있다
 - `js/race-car.js`: 차 모델 불러오기, 재질, 바퀴 회전과 조향. 도색은 `js/car-liveries.js`가 차 위의 좌표로 칠한다
 - `tools/build-car.mjs`: Meshy 원본(CC BY 4.0, 저장소에는 없음)을 다듬고 정밀 부품을 붙여 `assets/Cars/opt/*.bin`(PC 64000면), `m/`(휴대폰 24000면), `ai/`(상대 차, 9000면에 `LITE=8000,1700`)를 만든다. 차마다 깎을 자리와 부품은 `tools/cars/*.mjs`, 도구는 `tools/car-kit.mjs`, 부품은 `tools/car-parts.mjs`
