@@ -42,6 +42,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
 - `js/pit-wall.js`: 두 서킷의 팀 지휘석과, 해안 서킷 차고 위층의 불 켜진 라운지
 - `js/start-lights.js`: 그리드 앞 코스 위의 출발 신호등
+- `js/attract.js`, `js/menu-scene.js`: 첫 화면의 경주 중계와 차고의 카메라. 중계를 시작할 자리는 `js/circuits.js`의 `openings`
 - `js/helicopter.js`, `js/flight.js`: 경주를 따라다니는 중계 헬리콥터의 모습과 나는 길. 소리는 `js/engine-audio.js`의 `chopper`
 - `js/board-spots.js`: 가드레일 뒤와 모래밭 너머 타이어 벽 앞의 광고판 자리. 구간은 `js/circuits.js`의 `boards`, `runoffs`
 - `js/fans.js`: 스파 숲길의 나무 관람대와 구경하는 사람들
@@ -60,7 +61,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/grove.js`: 여덟 방향 그림으로 그리는 나무와 야자수. 그림과 바닥 사진(`assets/nature/`)은 `tools/bake-nature.mjs`로 만든다 (원본 Poly Haven, CC0)
 - `js/trackside.js`, `js/pile.js`: 두 서킷에 함께 쓰는 트랙 옆 소품과, 코드로 모형을 쌓는 도구
 - `js/warm-shaders.js`: 셰이더를 한꺼번에 걸어 두고 화면을 막지 않고 기다린다. 첫 로딩, 상대 차, 차고의 차에 쓴다
-- `js/quality.js`: 프레임이 밀리면 화질을 여섯 단계로 낮추고, 여유가 생기면 다시 올린다. 고른 단계는 다음 접속 때도 쓴다
+- `js/quality.js`: 프레임이 밀리면 화질을 단계적으로(PC와 휴대폰이 따로) 낮추고, 여유가 생기면 다시 올린다. 고른 단계는 다음 접속 때도 쓴다
 - 배포: `node tools/pack-site.mjs <폴더>`로 배포용 폴더를 만든다. 코드를 버전별 주소에 두어 옛 파일과 섞이지 않는다
 - `js/shadow-casters.js`: 서킷 그림자를 구역마다 합쳐 그리기 호출을 줄인다
 - `js/driver-aids.js`: 주행 라인 표시와 ERS 부스트

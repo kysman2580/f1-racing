@@ -632,65 +632,6 @@
         #vehicleSelectScreen .modal-box { width: min(95vw, 920px); }
         /* 배경이 밝거나 복잡해도 차 이름과 성능이 읽히게 */
         #vehicleSelectScreen::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(120% 90% at 0 0, rgba(8,10,14,0.86) 0, rgba(8,10,14,0.62) 26%, rgba(8,10,14,0) 58%); }
-        #vehicleList {
-            display: flex;
-            flex-direction: row;
-            flex-wrap: nowrap;
-            gap: 14px;
-            justify-content: center;
-            align-items: stretch;
-        }
-        .vehicle-card {
-            background: #1a1d24;
-            border: 2px solid rgba(255,255,255,0.2);
-            border-radius: 12px;
-            padding: 16px;
-            text-align: center;
-            flex: 1 1 0;
-            min-width: 160px;
-            max-width: 260px;
-            cursor: pointer;
-            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
-        }
-        .vehicle-card:hover {
-            transform: scale(1.05);
-            border-color: #22c55e;
-            box-shadow: 0 0 20px rgba(34, 197, 94, 0.35);
-        }
-        .vehicle-card.selected {
-            border-color: #22c55e;
-            box-shadow: 0 0 0 2px #22c55e, 0 0 14px rgba(34, 197, 94, 0.3);
-        }
-        .vehicle-card.selected:hover {
-            border-color: #22c55e;
-            box-shadow: 0 0 0 2px #22c55e, 0 0 20px rgba(34, 197, 94, 0.4);
-        }
-        .vehicle-card.paid-locked { cursor: pointer; }
-        .vehicle-card.paid-locked:hover { border-color: #22c55e; box-shadow: 0 0 20px rgba(34,197,94,0.4); }
-        /* 이미지 영역: 16:9 + cover → Solid White처럼 위아래 빈 공간 없이 꽉 차게 */
-        .vehicle-card .vehicle-img-wrap {
-            width: 100%;
-            aspect-ratio: 16 / 9;
-            background: linear-gradient(180deg, #2d323c 0%, #252830 50%, #1e2128 100%);
-            border-radius: 8px;
-            overflow: hidden;
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: rgba(255,255,255,0.4);
-            font-size: 14px;
-        }
-        .vehicle-card .vehicle-img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            object-position: center center;
-        }
-        .vehicle-card .name { font-size: 13px; font-weight: 300; color: #fff; margin-bottom: 8px; }
-        .vehicle-card .vehicle-price { font-size: 13px; font-weight: 300; color: #fff; margin-bottom: 12px; }
-        .vehicle-card .specs { list-style: none; font-size: 12px; font-weight: 400; color: rgba(255,255,255,0.7); line-height: 1.8; margin-bottom: 0; text-align: center; padding: 0 4px 6px; }
-        .vehicle-card .specs li { margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #paymentSuccessBanner { display: none; margin-bottom: 12px; padding: 12px 14px; background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.5); border-radius: 8px; color: #86efac; font-size: 13px; line-height: 1.5; }
         #paymentSuccessBanner.show { display: block; }
         .unlock-link-request { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.15); }
@@ -709,9 +650,9 @@
         .vehicle-select-notice .emph { text-decoration: underline; }
         /* ----- 레이스 모드 / 일시정지 / 미니맵 ----- */
         .race-options { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 18px 0; }
-        .race-options fieldset { border: none; padding: 0; margin: 0; display: flex; align-items: center; gap: 6px; }
-        .race-options fieldset.off { display: none; }
-        .race-options legend { float: left; font-size: 12px; color: rgba(255,255,255,0.65); margin-right: 4px; }
+        .race-options [role=group] { display: flex; align-items: center; gap: 6px; }
+        .race-options .off { display: none; }
+        .race-options .label { font-size: 12px; color: rgba(255,255,255,0.65); margin-right: 4px; }
         .race-options button { padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); color: #fff; font-size: 13px; cursor: pointer; }
         .race-options button[aria-pressed="true"] { border-color: #00d4aa; background: rgba(0,212,170,0.22); color: #6ff5d6; }
         #minimapWrap { position: fixed; right: 20px; bottom: 76px; z-index: 100; padding: 6px; border-radius: 10px; background: rgba(8,10,14,0.55); display: none; }
@@ -967,28 +908,28 @@
         </div>
         <div class="garage-side">
             <div class="race-options" id="raceOptions">
-                <fieldset id="circuitOption"><legend>Circuit</legend>
-                    <button type="button" data-circuit="spa">Spa</button><button type="button" data-circuit="coast">Coast</button></fieldset>
-                <fieldset data-option="mode"><legend>Mode</legend>
-                    <button type="button" data-value="race">Race vs AI</button><button type="button" data-value="time">Time Attack</button></fieldset>
-                <fieldset data-option="level"><legend>AI</legend>
-                    <button type="button" data-value="easy">Easy</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="hard">Hard</button></fieldset>
-                <fieldset data-option="laps"><legend>Laps</legend>
-                    <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></fieldset>
-                <fieldset data-option="weather"><legend>Weather</legend>
-                    <button type="button" data-value="clear">Clear</button><button type="button" data-value="rain">Rain</button><button type="button" data-value="night">Night rain</button></fieldset>
-                <fieldset data-option="quali"><legend>Qualifying</legend>
-                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></fieldset>
-                <fieldset data-option="tyre"><legend>Start on</legend>
-                    <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard" data-t="hard">Hard</button></fieldset>
-                <fieldset data-option="gas" class="touch-only"><legend>Throttle</legend>
-                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></fieldset>
-                <fieldset data-option="gear"><legend>Gears</legend>
-                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Manual</button></fieldset>
-                <fieldset data-option="guide"><legend>Racing line</legend>
-                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></fieldset>
-                <fieldset data-option="steer"><legend>Steering</legend>
-                    <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></fieldset>
+                <div role="group" aria-labelledby="option1" id="circuitOption"><span class="label" id="option1">Circuit</span>
+                    <button type="button" data-circuit="spa">Spa</button><button type="button" data-circuit="coast">Coast</button></div>
+                <div role="group" aria-labelledby="option2" data-option="mode"><span class="label" id="option2">Mode</span>
+                    <button type="button" data-value="race">Race vs AI</button><button type="button" data-value="time">Time Attack</button></div>
+                <div role="group" aria-labelledby="option3" data-option="level"><span class="label" id="option3">AI</span>
+                    <button type="button" data-value="easy">Easy</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="hard">Hard</button></div>
+                <div role="group" aria-labelledby="option4" data-option="laps"><span class="label" id="option4">Laps</span>
+                    <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5">5</button></div>
+                <div role="group" aria-labelledby="option5" data-option="weather"><span class="label" id="option5">Weather</span>
+                    <button type="button" data-value="clear">Clear</button><button type="button" data-value="rain">Rain</button><button type="button" data-value="night">Night rain</button></div>
+                <div role="group" aria-labelledby="option6" data-option="quali"><span class="label" id="option6">Qualifying</span>
+                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
+                <div role="group" aria-labelledby="option7" data-option="tyre"><span class="label" id="option7">Start on</span>
+                    <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard" data-t="hard">Hard</button></div>
+                <div role="group" aria-labelledby="option8" data-option="gas" class="touch-only"><span class="label" id="option8">Throttle</span>
+                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></div>
+                <div role="group" aria-labelledby="option9" data-option="gear"><span class="label" id="option9">Gears</span>
+                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Manual</button></div>
+                <div role="group" aria-labelledby="option10" data-option="guide"><span class="label" id="option10">Racing line</span>
+                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
+                <div role="group" aria-labelledby="option11" data-option="steer"><span class="label" id="option11">Steering</span>
+                    <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></div>
             </div>
             <div id="buyTerms" class="buy-terms" hidden>
                 <p>You get this one vehicle, usable in your browser after payment. One-time price in USD, no subscription. Full refund within 7 days of purchase.</p>
@@ -1090,8 +1031,8 @@
         <div class="modal-box">
             <div class="modal-title">Paused</div>
             <div class="race-options">
-                <fieldset data-option="steer"><legend>Steering</legend>
-                    <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></fieldset>
+                <div role="group" aria-labelledby="option12" data-option="steer"><span class="label" id="option12">Steering</span>
+                    <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></div>
             </div>
             <div class="menu-actions">
                 <button type="button" class="main" id="pauseResumeBtn">Resume</button>
@@ -2317,7 +2258,7 @@
             [shadow.camera.near, shadow.camera.far] = tier.shadow ? shadowBox : [0.01, 0.02];
             shadow.camera.updateProjectionMatrix();
             shadow.needsUpdate = true; shadow.autoUpdate = tier.shadow;
-        });
+        }, IS_TOUCH);
         let minimap = new Minimap(document.getElementById('minimap'), trackLine);
         const ghost = new Ghost(), ghostPrefix = () => circuit.id === 'spa' ? '' : circuit.id + '_';
         const guide = new RacingLineGuide(scene, trackLine);
@@ -2524,17 +2465,18 @@
             scene.add(chequered.mesh);
         }
         const boxPose = (run, out = {}) => pitLane.sample(run.box, 16, out);
-        // 중계 헬리콥터는 플레이어 앞쪽 하늘을 난다. 코스가 굽어 있으면 멀리 가는 방향을 따른다
+        // 중계 헬리콥터는 플레이어(첫 화면에서는 비추고 있는 차) 앞쪽 하늘을 난다. 코스가 굽어 있으면 멀리 가는 방향을 따른다
         const helicopter = new Helicopter(), _ahead = {}, _below = {}, _right = new THREE.Vector3();
         helicopter.group.visible = false;
         scene.add(helicopter.group);
         function updateHelicopter(dt, seconds, driving) {
-            helicopter.group.visible = driving;
-            if (!driving) return engineAudio.chopper(Infinity, 0);
-            trackLine.sample(playerLoc.s, 0, _below); trackLine.sample(playerLoc.s + 260, 0, _ahead);
+            const s = driving ? playerLoc.s : menuMode === 'start' ? menuScene.broadcast.shot?.car.progress : undefined;
+            helicopter.group.visible = s !== undefined;
+            if (s === undefined) return engineAudio.chopper(Infinity, 0);
+            trackLine.sample(s, 0, _below); trackLine.sample(s + 260, 0, _ahead);
             helicopter.update(dt, seconds, { x: _below.x, y: Math.max(_below.y, _ahead.y), z: _below.z, heading: Math.atan2(_ahead.x - _below.x, _ahead.z - _below.z) });
             const { x, y, z } = helicopter.group.position, dx = x - camera.position.x, dz = z - camera.position.z, flat = Math.hypot(dx, dz) || 1, right = _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
-            engineAudio.chopper(paused ? Infinity : Math.hypot(flat, y - camera.position.y), (dx * right.x + dz * right.z) / flat);
+            engineAudio.chopper(paused || !driving ? Infinity : Math.hypot(flat, y - camera.position.y), (dx * right.x + dz * right.z) / flat);
         }
         function updateShow(dt, seconds) {
             const stops = [];
@@ -3431,10 +3373,10 @@
                 });
             });
 
-            document.querySelectorAll('.race-options fieldset').forEach(set => {
+            document.querySelectorAll('.race-options [role=group]').forEach(set => {
                 const name = set.dataset.option;
                 const sync = () => {
-                    document.querySelectorAll('.race-options fieldset').forEach(f => {
+                    document.querySelectorAll('.race-options [role=group]').forEach(f => {
                         f.classList.toggle('off', raceOptions.mode !== 'race' && ['level', 'laps', 'quali', 'weather'].includes(f.dataset.option) || f.dataset.option === 'tyre' && !longRace());
                         f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(raceOptions[f.dataset.option] === b.dataset.value)));
                     });
@@ -4259,8 +4201,11 @@
             if (IS_TOUCH && b.dataset.circuit !== circuit.id) setTimeout(() => { new Image().src = 'assets/circuits/' + b.dataset.circuit + '.webp'; }, 2500);
         }
 
-        const menuScene = new MenuScene(trackLine, camera);
+        const menuScene = new MenuScene(trackLine, camera, () => ({ openings: circuit.openings, edges: circuit.edges, ground: getTrackSurfaceY, facing: circuit.start.rotation }));
         let menuMode = null;        // 'start' | 'garage' | null(주행 중)
+        let showStarted = false;
+        /** 상대 차를 다 받은 순간 중계를 처음부터 시작한다. 빈 도로를 비추며 시간을 보내지 않는다 */
+        function startShow() { if (!showStarted) { showStarted = true; menuScene.ready = true; menuScene.reset(); } }
         function enterMenu(mode) {
             if (mode === 'start' && menuMode !== 'start') menuScene.reset();
             if (mode === 'garage') {
@@ -4270,13 +4215,15 @@
                 menuScene.spin = true;
             }
             menuMode = mode;
-            loadRivals().catch(() => {});
+            resolution.hold(mode === 'garage' ? (IS_TOUCH ? 1 : 2) : 3);
+            loadRivals().then(startShow, () => {});
             guide.mesh.visible = false;
             if (ghostCar) ghostCar.visible = false;
             tyreEffects.clear();
         }
         function leaveMenu() {
             menuMode = null;
+            resolution.hold();
             player.visible = true;
             brakeLight.visible = true;
             menuScene.release();
@@ -4495,7 +4442,7 @@
             if (film) cinema.begin();
             if (lookingBack) rearView.renderBehind(scene, player, camera.aspect);
             else {
-                if (inCockpit) rearView.renderMirror(scene, player, resolution.level > 2);
+                if (inCockpit) rearView.renderMirror(scene, player, resolution.shown > 2);
                 renderer.render(scene, camera);
             }
             if (film) cinema.end({ speed: feel.calm || paused || !driving || director.scene || !resolution.tier.blur ? 0 : Math.max(0, Math.min(1, (Math.abs(playerPhysics.speed) - 0.8) / 2)), night: weather.night, fair: 1 - weather.wet, keep: inCockpit ? 0 : 1, time: now / 1000 });

@@ -1,59 +1,67 @@
 import { AIRacers } from './ai-racers.js';
+import { Broadcast } from './attract.js';
 
-const SHOT_SECONDS = 7;
+const NOBODY = { progress: -1e6, lateral: 1e3, speed: 0, halfWidth: 0 };
 
-/** 첫 화면 배경(실제 서킷을 달리는 차들)과 차량 쇼룸의 카메라 */
+/** 첫 화면 배경에서 달리는 차들 */
+export class ShowRace extends AIRacers {
+    constructor(line) { super(line, 'normal'); }
+    run(dt) { this.step(dt, 10, NOBODY, Infinity); }
+    settle(seconds) { for (let t = 0; t < seconds; t += 1 / 30) this.run(1 / 30); }
+}
+
+/** 첫 화면 배경(실제 서킷을 달리는 차들의 중계)과 차량 쇼룸의 카메라 */
 export class MenuScene {
-    constructor(line, camera) {
+    /** track(): 지금 서킷의 { openings, edges, ground, facing(출발선에 선 차의 방향) } */
+    constructor(line, camera, track) {
         this.line = line;
         this.camera = camera;
+        this.track = track;
         this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.angle = 2.5;
         this.spin = true;
+        this.ready = false; // 상대 차를 다 받았는가
         this.reset();
     }
 
     reset() {
-        this.racers = new AIRacers(this.line, 'normal');
-        // 이미 달리고 있는 상태로 시작한다. 코스 앞부분의 긴 구간에 흩어 놓는다.
-        this.racers.cars.forEach((c, i) => { c.progress = 2700 - i * 26; c.speed = 120; });
         this.time = 0;
-        this.shot = -1;
+        this.racers = new ShowRace(this.line);
+        this.broadcast = new Broadcast(this.line, this.track());
+        this.broadcast.begin(this.racers);
+        this.racers.settle(1);
     }
 
+    /** 돌려주는 값: 지금 비추는 차의 자세. 장면이 바뀐 프레임이면 cut이 true다 */
     drive(dt) {
-        this.time += dt;
-        this.racers.step(dt, 10, { progress: -1e6, lateral: 1e3, speed: 0, halfWidth: 0 }, Infinity);
-        const target = this.racers.cars[1].pose;
-        const shot = Math.floor(this.time / SHOT_SECONDS) % 3;
-        const cut = shot !== this.shot;
-        this.shot = shot;
         const { camera } = this;
-        this.setFov(this.calm ? 50 : [38, 55, 46][shot]);
-        if (this.calm || shot === 2) {
-            // 헬리콥터 시점
-            const a = target.heading + 2.4 + (this.calm ? 0 : this.time * 0.05);
-            camera.position.set(target.x + Math.sin(a) * 34, target.y + 19, target.z + Math.cos(a) * 34);
-        } else if (shot === 0) {
-            // 코스 옆에 세워 둔 카메라가 지나가는 차를 따라 돈다.
-            if (cut) this.post = this.line.sample(this.racers.cars[1].progress + 330, -7);
-            camera.position.set(this.post.x, this.post.y + 2.2, this.post.z);
-        } else {
-            // 앞에서 끌고 가는 카메라
-            camera.position.set(target.x + Math.sin(target.heading + 0.32) * 17, target.y + 2.6, target.z + Math.cos(target.heading + 0.32) * 17);
+        if (!this.ready) { // 차가 준비되기 전에는 높은 곳에서 코스를 훑는다
+            const { line } = this, s = this.broadcast.openings[0] + (this.time += dt) * 9, a = line.sample(s, 0, {}), b = line.sample(s + 170, 0, {});
+            this.setFov(48); camera.position.set(a.x, a.y + 15, a.z); camera.lookAt(b.x, b.y + 9, b.z); this.offset(-0.12, 0);
+            return a;
         }
-        camera.lookAt(target.x, target.y + 1.2, target.z);
+        this.racers.run(dt);
+        if (this.calm) { // 움직임을 줄이는 설정이면 장면을 바꾸지 않고 멀리서 따라간다
+            const car = this.racers.cars[1], from = this.broadcast.along(car, -36, 0, 18);
+            this.setFov(42); camera.position.set(from.x, from.y, from.z); camera.lookAt(car.pose.x, car.pose.y + 1, car.pose.z); this.offset(-0.18, 0.12);
+            return car.pose;
+        }
+        const { from, to, fov, car } = this.broadcast.step(dt, this.racers);
+        this.setFov(fov);
+        camera.position.set(from.x, from.y, from.z);
+        camera.lookAt(to.x, to.y, to.z);
         // 차가 왼쪽 글자에 가리지 않게 화면 오른쪽에 둔다.
-        this.offset(-0.18, 0.12);
-        return target;
+        this.offset(-0.18, 0.09);
+        return car.pose;
     }
 
     showroom(dt, car, sidePanel) {
         if (this.spin && !this.calm) this.angle += dt * 0.25;
         const { camera } = this;
-        this.setFov(36);
-        const r = 16.5;
-        camera.position.set(car.x + Math.sin(this.angle) * r, car.y + 3.6, car.z + Math.cos(this.angle) * r);
+        // 코스 옆의 기둥과 벽에 부딪히지 않게 옆으로는 가깝게 돈다. 가까워진 만큼 넓게 잡아 차의 크기는 비슷하다
+        const { facing } = this.track(), turn = this.angle - facing, ahead = Math.cos(turn) * 16.5, aside = Math.sin(turn) * 10.5, s = Math.sin(facing), c = Math.cos(facing);
+        this.setFov(2 * Math.atan(5.36 / Math.hypot(ahead, aside)) * 180 / Math.PI);
+        camera.position.set(car.x + s * ahead + c * aside, car.y + 3, car.z + c * ahead - s * aside);
         camera.lookAt(car.x, car.y + 0.8, car.z);
         this.offset(sidePanel / 2, -0.01);
     }

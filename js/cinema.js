@@ -7,7 +7,7 @@ export class Cinema {
     constructor(renderer, lite) {
         this.renderer = renderer;
         this.lite = lite;
-        this.samples = lite ? 2 : 4;
+        this.samples = 4;
         this.size = new THREE.Vector2();
         this.scene = new THREE.Scene();
         this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -64,7 +64,7 @@ export class Cinema {
 
     /** 가장자리를 다듬는 정도 (1이면 최대) */
     smooth(share) {
-        this.samples = Math.max(2, (this.lite ? 2 : 4) * share);
+        this.samples = Math.max(2, 4 * share);
         if (this.target && 'samples' in this.target && this.target.samples !== this.samples) { this.target.samples = this.samples; this.target.dispose(); }
     }
 

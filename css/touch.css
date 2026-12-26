@@ -111,10 +111,10 @@ body.touch .f1-light { width: 22px; height: 22px; }
     body.touch .stat:first-of-type { margin-top: 6px; }
     body.touch .garage-side { padding: 10px 12px; align-self: stretch; display: flex; flex-direction: column; }
     body.touch .garage-side .race-options { gap: 7px; margin-bottom: 10px; }
-    body.touch .garage-side .race-options legend { width: 72px; font-size: 13px; }
+    body.touch .garage-side .race-options .label { width: 72px; font-size: 13px; }
     body.touch .garage-side .race-options button { padding: 8px 2px; font-size: 13px; }
     body.touch .garage-side .btn-primary { padding: 12px; font-size: 17px; margin-top: auto; position: sticky; bottom: 0; box-shadow: 0 14px 0 #0f1116; }
-    body.touch #vehicleList { gap: 5px; grid-auto-columns: minmax(92px, 1fr); scrollbar-width: none; }
+    body.touch #vehicleList { gap: 5px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(92px, 1fr); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
     body.touch .vehicle-card { padding: 6px 7px; gap: 0; }
     body.touch .vehicle-card .vehicle-img-wrap { height: 34px; }
     body.touch .vehicle-card .name { font-size: 12px; }
