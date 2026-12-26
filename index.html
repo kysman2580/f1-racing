@@ -2905,7 +2905,7 @@
             });
             flame.visible = ers.active;
             if (ers.active) flame.scale.set(0.9 + Math.random() * 0.5, 0.7 + Math.random() * 0.4, 1);
-            brakeLight.material.opacity = pedals.brake ? 0.95 : 0.25;
+            brakeLight.material.opacity = pedals.brake ? 0.95 : 0.07 + 0.18 * Math.max(weather.wet, weather.night); // 마른 낮에는 켜진 듯 만 듯
             // 가까운 상대 차들의 엔진음
             const heard = [];
             if (racers) for (const c of racers.cars) {

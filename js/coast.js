@@ -250,7 +250,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     stand(-560, 380, -1, { steps: 16, roof: true, gap: 6 });                 // 결승선 맞은편
     stand(1900, 2210, -1, { steps: 14 }); stand(3860, 4060, -1, { steps: 12 });   // 1번 코너, 헤어핀
     stand(5250, 5600, 1, { steps: 10 }); stand(10380, 10640, -1, { steps: 12 }); stand(15080, 15320, -1, { steps: 14 });
-    const neon = lightCorners({ centre, walls: side => side < 0 ? left : right, ribbon, at, pool, seated, closed: inPits, dark: paint('coastposts', { vertexColors: true, side: THREE.DoubleSide }) });
+    const neon = lightCorners({ centre, walls: side => side < 0 ? left : right, ribbon, at, pool, seated, anisotropy, closed: inPits, dark: paint('coastposts', { vertexColors: true, side: THREE.DoubleSide }) });
     neon.meshes.forEach(m => { m.name = 'neon'; });
     add(...neon.meshes);
     const clearOf = (x, z, far) => !few.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < far ** 2), built = q => q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300;

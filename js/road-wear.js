@@ -160,7 +160,7 @@ export function wearRoad(line, heightAt, { anisotropy, lite }) {
         const width = 3 + random() * 5, long = 9 + random() * 34, lat = -left + width / 2 + random() * Math.max(0, left + right - width), dark = 0.55 + random() * 0.45;
         marks.strip(s, long, width, ART.patch, { lateral: () => lat, alpha: () => dark });
         for (const at of [s, s + long]) marks.strip(at - 0.09, 0.18, width, ART.solid, { lateral: () => lat, alpha: () => dark * 0.5 });
-        if (random() < 0.45) marks.strip(s + long + 25, 0.22, left + right + 3, ART.solid, { lateral: () => (right - left) / 2, alpha: () => 0.42 });
+        if (random() < 0.45) marks.strip(s + long + 25, 0.13, left + right, ART.solid, { lateral: () => (right - left) / 2, alpha: () => 0.3 });
     }
     const group = new THREE.Group();
     group.add(rubber.mesh(rubberTexture(anisotropy), 1), marks.mesh(marksTexture(anisotropy), 2));

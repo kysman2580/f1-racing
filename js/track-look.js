@@ -96,7 +96,8 @@ const SURFACES = {
         diffuseColor.rgb *= 1.0 - patched * 0.13;
         // 갈라진 틈을 메운 타르: 노이즈의 등고선을 따라 구불구불 이어진다
         float seam = texture2D(uDetail, vLook.xz * 0.0135 + 0.63).g + (mid.b - 0.5) * 0.02;
-        float sealed = (1.0 - smoothstep(0.0012, 0.0034, abs(seam - 0.47))) * smoothstep(0.5, 0.58, texture2D(uDetail, vLook.zx * 0.0031 + 0.2).g);
+        float blur = fwidth(seam), sealed = (1.0 - smoothstep(0.0012, 0.0034 + blur * 1.5, abs(seam - 0.47))) * 0.0034 / (0.0034 + blur) // 멀리서는 점선으로 깨지지 않게 옅게 번진다
+            * smoothstep(0.5, 0.58, texture2D(uDetail, vLook.zx * 0.0031 + 0.2).g);
         diffuseColor.rgb *= 1.0 - sealed * 0.42;
         patched = max(patched, sealed);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.97, 1.0, 1.05), 0.65); // 흙빛을 뺀다
@@ -195,7 +196,7 @@ const ROAD_SHINE = (lite, paint) => `#include <lights_fragment_end>
                         float across = 1.0 - dot(way, normalize(to.xz)), along = mirrored.y - to.y;
                         float streak = exp(-across * 1500.0) * exp(-along * along * (along > 0.0 ? 9.0 : 26.0)) + 0.35 * exp(-across * 160.0) * exp(-along * along * 14.0);
                         float soft = exp(-across * 34.0) * exp(-along * along * 7.0) * (0.75 + ripple.x);
-                        reflectedLight.indirectSpecular += uLightColour[i] * (streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uWet + soft * strength * ${paint ? 0.14 : 0.36} * (1.0 - 0.8 * smoothstep(0.1, 0.35, diffuseColor.g)) * dry) * uNight / (1.0 + far * 0.012);
+                        reflectedLight.indirectSpecular += uLightColour[i] * (streak * (0.25 + strength) * mix(0.75, 1.25, lookPuddle) * uWet + soft * strength * ${paint ? 0.14 : 0.62} * (1.0 - 0.8 * smoothstep(0.1, 0.35, diffuseColor.g)) * dry) * uNight / (1.0 + far * 0.012);
                     }
                 }
             }

@@ -90,6 +90,19 @@ export function coastPath() {
 }
 
 /** 코너 바깥쪽인 칸마다 몇 번째 코너인지를, 아니면 -1을 준다. seated: 관중석이라 비워 둘 구간 */
+/** 곧은 길의 방호벽에 광고 전광판을 세울 구간. 자리마다 광고 번호, 없는 곳은 -1. blocked(i): 세울 수 없는 곳 */
+export function straightBoards(centre, side, blocked, { run = 20, rest = 34, kinds = 5 } = {}) {
+    const n = centre.length, marks = Array(n).fill(-1);
+    let kind = side > 0 ? 2 : 0;
+    for (let i = side > 0 ? 12 + (run + rest >> 1) : 12; i + run < n;) {
+        let free = true; for (let d = -2; d <= run + 2 && free; d++) { const k = (i + d + n) % n; free = !blocked(k) && Math.abs(centre[k].bend) < 0.0016; }
+        if (!free) { i += 3; continue; }
+        for (let d = 0; d < run; d++) marks[i + d] = kind;
+        kind = (kind + (side > 0 ? 2 : 1)) % kinds; i += run + rest;
+    }
+    return marks;
+}
+
 export function outsideOfCorners(centre, side, seated = []) {
     const n = centre.length, sharp = i => centre[(i % n + n) % n].bend * side < -0.0036, marks = Array(n).fill(-1);
     let corner = -1, rest = 99;

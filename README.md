@@ -39,7 +39,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/weather.js`: 비(흐린 하늘, 빗줄기, 물보라, 카메라 물방울). 젖은 노면은 `track-look.js`의 `WET`. 젖음은 0~1 값이라 서서히 바꿀 수 있다. 타임어택은 늘 맑다
 - `js/cinema.js`, `js/driver.js`: 비 오는 날의 화면 마무리(빛 번짐, 가장자리 흐림, 색 보정)와 드라이버 헬멧. 밤비의 조명탑은 `weather.js`의 `buildLamps`, 노면에 비치는 불빛은 `track-look.js`의 `LIGHTS`
 - `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
-- `js/neon.js`: 해안 서킷 코너 바깥의 화살표 전광판과 방호벽 위의 빛나는 띠
+- `js/neon.js`: 해안 서킷 코너 바깥의 화살표 전광판과 방호벽 위의 빛나는 띠, 곧은 길의 광고 전광판(자리는 `coast-path.js`의 `straightBoards`)
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
 - `js/pit-wall.js`: 두 서킷의 팀 지휘석과, 해안 서킷 차고 위층의 불 켜진 라운지
 - `js/start-lights.js`: 그리드 앞 코스 위의 출발 신호등

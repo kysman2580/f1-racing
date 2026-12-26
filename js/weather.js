@@ -18,7 +18,7 @@ float cloud(vec2 p) { return noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.28 + nois
 /** 비: 흐린 하늘, 빗줄기, 물보라, 카메라에 맺힌 물방울. wet(0~1)이 바뀌면 전부 따라 바뀐다. */
 export class Weather {
     constructor({ scene, sun, ambient, renderer, line, lite, tall = LAMP_HEIGHT }) {
-        Object.assign(this, { scene, sun, ambient, renderer, line, tall });
+        Object.assign(this, { scene, sun, ambient, renderer, line, tall, misty: !lite });
         this.wet = this.night = 0;
         this.lightDirection = null; // 밤에는 가까운 조명탑 쪽에서 빛이 온다
         this.time = 0;
@@ -33,7 +33,7 @@ export class Weather {
     }
 
     /** 서킷을 바꿀 때 조명탑 한 벌을 챙겨 두거나(lampSet) 다시 꺼내 쓴다(useLamps) */
-    get lampSet() { const { tall, lampGap, lamps, lampGroup, bank, glow, pole } = this; return { tall, lampGap, lamps, lampGroup, bank, glow, pole }; }
+    get lampSet() { const { tall, lampGap, lamps, lampGroup, bank, glow, pole, haze } = this; return { tall, lampGap, lamps, lampGroup, bank, glow, pole, haze }; }
     useLamps(set) { this.lampGroup.visible = false; Object.assign(this, set); this.lampGroup.visible = this.night > 0.01; }
 
     /** 코스를 따라 양쪽에 번갈아 선 조명탑. tall: 높이 */
@@ -57,7 +57,7 @@ export class Weather {
         this.lamps.forEach((l, i) => pole.setMatrixAt(i, place.makeTranslation(l.x, l.y - this.tall / 2, l.z)));
         pole.frustumCulled = false;
         this.bank = new THREE.InstancedMesh(new THREE.BoxGeometry(3.4, 1.5, 0.5), pole.material, count); // 투광등을 단 틀. 코스를 바라본다
-        this.bank.frustumCulled = false; this.lampGroup.add(this.bank); this.aimLamps();
+        this.bank.frustumCulled = false; this.lampGroup.add(this.bank);
         const geometry = new THREE.BufferGeometry().setFromPoints(this.lamps);
         const glow = new THREE.Points(geometry, new THREE.ShaderMaterial({
             uniforms: { uScale: { value: 500 } },
@@ -73,6 +73,8 @@ export class Weather {
         glow.renderOrder = 6;
         this.glow = glow; this.pole = pole;
         this.lampGroup.add(pole, glow);
+        // 바닷가 습한 공기에 드러난 빛줄기. 행렬의 첫 칸에 비추는 방향을, 마지막 칸에 등의 자리를 담는다
+        this.haze = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 1), HAZE, count); this.haze.frustumCulled = false; this.haze.renderOrder = 5; this.haze.visible = this.misty; this.lampGroup.add(this.haze); this.aimLamps();
     }
 
     /** 조명탑을 방호벽 너머로 옮긴다. clear(x, z, 쪽) → 놓을 자리 */
@@ -86,12 +88,14 @@ export class Weather {
         const place = new THREE.Matrix4(), p = {};
         this.lamps.forEach((l, i) => { const h = this.line.sample(this.line.locate(l.x, l.z).s, 0, p).heading; this.bank.setMatrixAt(i, place.makeRotationY(h + Math.PI / 2).setPosition(l.x + (l.x - p.x) * 0.02, l.y - 0.75, l.z + (l.z - p.z) * 0.02)); });
         this.bank.instanceMatrix.needsUpdate = true;
+        this.lamps.forEach((l, i) => { this.line.sample(this.line.locate(l.x, l.z).s, 0, p); this.haze.setMatrixAt(i, place.set((p.x - l.x) * 0.62, 0, 0, l.x, p.y - l.y, 1, 0, l.y, (p.z - l.z) * 0.62, 0, 1, l.z, 0, 0, 0, 1)); });
+        this.haze.instanceMatrix.needsUpdate = true;
     }
 
     /** 조명탑이 노면에 만드는 밝은 자리 [x, 땅 높이, z, 반경, 색]. 코스 쪽으로 기울여 비춘다 */
     pools() {
         const p = {};
-        return this.lamps.map(l => { this.line.sample(this.line.locate(l.x, l.z).s, 0, p); return [l.x + (p.x - l.x) * 0.62, p.y, l.z + (p.z - l.z) * 0.62, this.tall * 1.35, [1.8, 1.9, 2.05]]; });
+        return this.lamps.map((l, i) => { this.line.sample(this.line.locate(l.x, l.z).s, 0, p); return [l.x + (p.x - l.x) * 0.62, p.y, l.z + (p.z - l.z) * 0.62, this.tall * 1.05, i % 4 < 2 ? [1.95, 2.05, 2.25] : [2.2, 2.05, 1.8]]; });
     }
 
     /** s: 내 위치, red: 앞차들의 빨간 등 [{ x, y, z }] */
@@ -369,4 +373,13 @@ export class Weather {
         this.renderer.autoClear = true;
     }
 }
+const HAZE = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vAt; varying float vNear; void main() {
+        float t = 0.5 - position.y; vec3 ray = instanceMatrix[0].xyz, p = instanceMatrix[3].xyz + ray * t, eye = cameraPosition - p;
+        vec3 across = normalize(cross(ray, eye) + vec3(1e-4)); vAt = vec2(position.x, t); float far = length(eye);
+        vNear = smoothstep(6.0, 40.0, far) * exp(-far * 0.0022);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p + across * position.x * (0.8 + t * 11.0), 1.0); }`,
+    fragmentShader: 'varying vec2 vAt; varying float vNear; void main() { float w = max(0.0, 1.0 - vAt.x * vAt.x), l = 1.0 - vAt.y; gl_FragColor = vec4(vec3(0.80, 0.90, 1.0) * w * w * l * l * 0.17 * vNear, 1.0); }',
+});
 const _colour = new THREE.Color(), _colour2 = new THREE.Color(), _dir = new THREE.Vector3(), _to = new THREE.Vector3();

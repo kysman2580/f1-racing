@@ -165,7 +165,13 @@ function materialFor(kind, uniforms, lite, id) {
             .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
                 ${wheel ? 'totalEmissiveRadiance += vec3(1.5, 0.3, 0.035) * carGlow;' : 'totalEmissiveRadiance += vec3(1.7, 0.03, 0.02) * carGlow;'}
                 totalEmissiveRadiance += vec3(0.13, 0.16, 0.21) * pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 4.0) * uStudio * carOpen;`)
-            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat *= carCoat;\n#endif')
+            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat *= carCoat;\nif (vInfo.g < 0.0137) material.specularColor *= 0.3; // 도장은 투명한 겉면이 반짝이고, 속의 색은 하늘빛에 바래지 않는다\n#endif')
+            // 필름 색 보정은 밝은 빨강을 분홍으로 바꾼다. 밝기만 누르고 도장의 색은 지킨다
+            .replace('#include <tonemapping_fragment>', `
+                #ifdef TONE_MAPPING
+                    vec3 lit = gl_FragColor.rgb; float peak = max(lit.r, max(lit.g, lit.b)) + 1e-5;
+                    gl_FragColor.rgb = mix(toneMapping(lit), lit / peak * toneMapping(vec3(peak)).g, 0.75);
+                #endif`)
             // 틈과 안쪽일수록 하늘빛과 반사가 덜 든다
             .replace('#include <aomap_fragment>', `
                 float shade = carOpen * carOpen * 1.08;

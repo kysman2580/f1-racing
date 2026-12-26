@@ -47,12 +47,13 @@ export function plantGrove(places, { lite, anisotropy, random }) {
                 float a = mix(texture2D(uAlpha, vA).r, texture2D(uAlpha, vB).r, vMix);
                 if (a < mix(0.46, 0.2, smoothstep(40.0, 320.0, vFar))) discard;
                 vec3 c = mix(texture2D(uColour, vA).rgb, texture2D(uColour, vB).rgb, vMix), s = mix(texture2D(uShape, vA).rgb, texture2D(uShape, vB).rgb, vMix);
-                c = pow(c, vec3(2.2)) * vTint * mix(vec3(0.9, 1.0, 0.95), vec3(1.16, 1.02, 0.8), vWarm);
+                c = pow(c, vec3(2.2)); c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.86), 0.42 * uNight); // 전등 아래의 잎은 낮처럼 짙은 초록이 아니다
+                c *= vTint * mix(vec3(0.9, 1.0, 0.95), vec3(1.16, 1.02, 0.8), vWarm);
                 vec2 n = s.xy * 2.0 - 1.0; vec3 normal = normalize(vRight * n.x + vec3(0.0, n.y + 0.25, 0.0) + vToward * sqrt(max(0.05, 1.0 - dot(n, n))));
                 float open = s.z, thin = 0.35; // 잎은 빛을 조금 통과시킨다
                 vec3 light = mix(uGround, uSky, normal.y * 0.5 + 0.5) * mix(1.0, 0.42, uNight) * (0.25 + 0.75 * open);
                 light += uSun * mix(1.0, 0.03, uNight) * max(0.0, (dot(normal, uSunAt) + thin) / (1.0 + thin)) * open;
-                light += vPool * uNight * (0.3 + 2.3 * max(0.0, (dot(normal, vLamp) + thin) / (1.0 + thin))) * (0.3 + 0.7 * open);
+                light += vPool * uNight * 0.72 * (0.3 + 2.3 * max(0.0, (dot(normal, vLamp) + thin) / (1.0 + thin))) * (0.3 + 0.7 * open);
                 gl_FragColor = vec4(c * light * (1.0 - 0.25 * uWet), 1.0);
                 #include <tonemapping_fragment>
                 #include <encodings_fragment>
