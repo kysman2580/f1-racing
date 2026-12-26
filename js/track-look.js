@@ -315,7 +315,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
             if (uNight > 0.01) {
                 vec2 room = floor(vec2(vLook.x + vLook.z, vLook.y) / vec2(9.0, 4.5));
                 float lit = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
-                totalEmissiveRadiance += mix(vec3(1.0, 0.6, 0.24), vec3(0.62, 0.78, 1.0), step(0.8, fract(lit * 57.0))) * lookGlass * uNight * step(0.6, lit) * (lit * lit) * 0.5;
+                totalEmissiveRadiance += mix(vec3(1.0, 0.6, 0.24), vec3(0.62, 0.78, 1.0), step(0.8, fract(lit * 57.0))) * lookGlass * uNight * step(0.6, lit) * (lit * lit) * (0.26 + 0.5 * fract(vLook.y / 4.5)); // 천장 등에 가까울수록 밝다
             }`);
         if (bumps && !standing) {
             // 가까운 곳만 요철을 준다. 멀리서는 반짝거리는 노이즈가 되기 때문이다.

@@ -978,7 +978,7 @@
             <span class="race-info-value" id="tyreValue"></span>
         </div>
     </div>
-    <div id="sectorDashboard" class="race-info-panel sector-dashboard">
+    <div id="sectorDashboard" class="race-info-panel sector-dashboard blank">
         <div class="sector-title">SECTOR BEST</div>
         <div class="sector-subtitle">Start→S1 / S1→S2 / S2→Finish</div>
         <div id="sectorTimesContainer">
@@ -1969,7 +1969,7 @@
         function refreshGarageCards() {
             document.querySelectorAll('.vehicle-card').forEach(card => {
                 const id = card.dataset.vehicleId;
-                card.querySelector('.vehicle-price').textContent = store.mode === 'free' || !isPaidVehicle(id) ? t('Free') : isUnlockedPaid(id) ? t('Unlocked') : store.sales ? PAID_VEHICLE_PRICE[id] : t('Not on sale');
+                card.querySelector('.vehicle-price').textContent = store.mode === 'free' ? '' : !isPaidVehicle(id) ? t('Free') : isUnlockedPaid(id) ? t('Unlocked') : store.sales ? PAID_VEHICLE_PRICE[id] : t('Not on sale');
                 card.classList.toggle('paid-locked', !isUnlockedPaid(id));
             });
             document.getElementById('unlockLinkRequest').hidden = store.mode === 'free';
@@ -3410,7 +3410,7 @@
                 if (on) c.scrollIntoView({ block: 'nearest', inline: 'center' });
             });
             document.getElementById('garageName').textContent = getVehicleDisplayName(id);
-            document.getElementById('garagePrice').textContent = locked ? (store.sales ? t('{price}, one-time purchase', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale right now')) : t(isPaidVehicle(id) && store.mode !== 'free' ? 'Unlocked' : 'Free');
+            document.getElementById('garagePrice').textContent = locked ? (store.sales ? t('{price}, one-time purchase', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale right now')) : store.mode === 'free' ? '' : t(isPaidVehicle(id) ? 'Unlocked' : 'Free'); // 모두 무료일 때는 차마다 적지 않는다
             const racing = raceOptions.mode === 'race', trait = traitOf(id);
             document.getElementById('garageTrait').replaceChildren(...racing ? [Object.assign(document.createElement('b'), { textContent: t(trait.name) }), ' ' + t(trait.text)] : []);
             const bars = [['Speed', (stats.topSpeedKmh - 220) / 130, stats.topSpeedKmh + ' km/h'], ['Corner', stats.cornering / 100, stats.cornering], ['Accel', stats.accelMultiplier / 1.3, stats.accelMultiplier + '×']];
@@ -4147,6 +4147,8 @@
                 const s1Cls = (bestS1 != null && sessionBestS1 != null && Math.abs(bestS1 - sessionBestS1) < 0.001) ? 'purple' : (bestS1 != null ? 'green' : 'yellow');
                 const s2Cls = (bestS2 != null && sessionBestS2 != null && Math.abs(bestS2 - sessionBestS2) < 0.001) ? 'purple' : (bestS2 != null ? 'green' : 'yellow');
                 const s3Cls = (bestS3 != null && sessionBestS3 != null && Math.abs(bestS3 - sessionBestS3) < 0.001) ? 'purple' : (bestS3 != null ? 'green' : 'yellow');
+                document.getElementById('sectorDashboard').classList.toggle('blank', bestS1 == null);
+                document.getElementById('raceEndBtnWrap').hidden = !!racers || bestLapTime == null; // 레이스는 Esc 메뉴에서 끝낸다
                 if (s1Str !== _lastS1Str || s1Cls !== _lastS1Cls) {
                     _lastS1Str = s1Str; _lastS1Cls = s1Cls;
                     _hudSectorS1.textContent = s1Str;
@@ -4187,7 +4189,7 @@
             if (tyres) {
                 const { label, color } = COMPOUNDS[tyres.compound], text = label[0] + ' ' + Math.max(0, Math.round((1 - tyres.wear) * 100)) + '%';
                 const el = document.getElementById('tyreValue');
-                if (el.textContent !== text) { el.textContent = text; el.style.color = color; }
+                if (el.dataset.now !== text) { el.dataset.now = text; el.replaceChildren(Object.assign(document.createElement('i'), { textContent: text[0] }), text.slice(2)); el.firstChild.style.color = color; }
             }
             const ersBar = document.getElementById('ersBar');
             ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';

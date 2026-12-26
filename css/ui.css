@@ -88,6 +88,8 @@ button { font-weight: 600; }
 .garage-info { pointer-events: none; max-width: 420px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); }
 .garage-info h2 { font-size: clamp(36px, 4.6vw, 64px); font-weight: 900; font-style: italic; line-height: 1; }
 .garage-info p { font-size: 17px; margin: 6px 0 16px; }
+.garage-info #garagePrice:empty { margin: 0 0 12px; }
+.vehicle-card .vehicle-price:empty { display: none; }
 html[lang="ko"] body { word-break: keep-all; }
 body:not(.touch) .start-main h2 { font-size: clamp(40px, 5vw, 66px); line-height: 1.15; white-space: nowrap; }
 #garageTrait { font-size: 15px; margin: 12px 0 0; max-width: 420px; }
@@ -146,11 +148,30 @@ body.racing .race-info-panel, body.racing #hud, body.racing #minimapWrap, body.r
 #tower .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tower .g { font-weight: 400; font-size: 14px; }
 #tyreRow[hidden], #pitPanel[hidden] { display: none; }
-body.tyred:not(.touch) #tower { top: 240px; }
 /* 달리는 동안의 정보는 풍경을 덜 가리게 옅고 작게 둔다 */
 .race-info-panel, #hud, #tower { background: linear-gradient(90deg, rgba(10, 12, 17, 0.66), rgba(10, 12, 17, 0.44)); }
-body:not(.touch) #tower { width: 168px; font-size: 14px; }
-body:not(.touch) #tower li { padding: 2px 10px; }
+#tyreValue { display: inline-flex; align-items: center; gap: 6px; }
+#tyreValue i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid; background: #15171c; font: 900 10px/13px 'Titillium Web', sans-serif; text-align: center; }
+/* PC: 랩과 기록, 순위를 중계 화면처럼 한 덩어리로 묶는다 */
+body:not(.touch) .race-info-panel:not(.sector-dashboard) { width: 212px; min-width: 0; height: 84px; padding: 0; border-radius: 6px 6px 0 0; display: grid; grid-template: 48px 36px / auto 1fr; overflow: hidden; background: rgba(10, 12, 17, 0.8); }
+body:not(.touch) .race-info-panel:not(.sector-dashboard) .race-info-row { border: 0; padding: 0 12px; gap: 6px; min-width: 0; }
+body:not(.touch) .race-info-panel:not(.sector-dashboard) .race-info-row:nth-child(1), body:not(.touch) .race-info-panel:not(.sector-dashboard) .race-info-row:nth-child(3) .race-info-label, body:not(.touch) #tyreRow .race-info-label { display: none; }
+body:not(.touch) .race-info-panel:not(.sector-dashboard) .race-info-row:nth-child(2) { background: var(--accent); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); padding-right: 22px; }
+body:not(.touch) .race-info-row:nth-child(2) .race-info-label { color: #fff; font-size: 13px; font-weight: 700; }
+body:not(.touch) #lapCount { font-size: 22px; font-weight: 900; font-style: italic; }
+body:not(.touch) .race-info-panel:not(.sector-dashboard) .race-info-row:nth-child(3) { justify-content: flex-end; }
+body:not(.touch) #currentLapTime { font-size: 21px; font-weight: 700; }
+body:not(.touch) .race-info-panel:not(.sector-dashboard) .race-info-row:nth-child(4) { grid-area: 2 / 1 / 3 / 3; justify-content: flex-start; background: rgba(255, 255, 255, 0.07); }
+body:not(.touch) .race-info-row:nth-child(4) .race-info-label { font-size: 13px; }
+body:not(.touch) #bestLapTime { font-size: 15px; }
+body:not(.touch) #tyreRow:not([hidden]) { grid-area: 2 / 2 / 3 / 3; justify-self: end; }
+body:not(.touch) #tyreValue { font-size: 15px; }
+body:not(.touch) #tower { top: 104px; width: 212px; padding: 0; font-size: 14px; background: none; border-radius: 0 0 6px 6px; overflow: hidden; }
+body:not(.touch) #tower li { grid-template-columns: 26px 4px 1fr auto; height: 25px; padding: 0 12px 0 0; background: linear-gradient(90deg, rgba(10, 12, 17, 0.74), rgba(10, 12, 17, 0.5)); border-top: 1px solid rgba(255, 255, 255, 0.05); }
+body:not(.touch) #tower li span:first-child { align-self: stretch; display: grid; place-items: center; background: rgba(255, 255, 255, 0.09); font-weight: 700; }
+body:not(.touch) #tower li.me { background: #fff; }
+body:not(.touch) #tower li.me span:first-child { background: var(--accent); color: #fff; }
+body:not(.touch) #tower .n { font-weight: 700; letter-spacing: 0.02em; }
 body:not(.touch) #tower .g { font-size: 13px; }
 @media (max-height: 660px) { body:not(.touch) #tower li.far { display: none; } }
 #pitHint { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 110; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 5px; background: #0b4fae; color: #fff; font-size: 19px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -172,7 +193,7 @@ body.touch #pitHint { top: 84px; font-size: 15px; } /* 위쪽에는 속도계와
 #tower li.me.up span:first-child { color: #0a8f4a; }
 #tower li.me.down span:first-child { color: #c62818; }
 #tower li.fastest .g { background: #7b3ff2; color: #fff; padding: 0 5px; border-radius: 3px; }
-#raceFeed { position: fixed; right: 20px; top: 224px; z-index: 100; display: none; flex-direction: column; align-items: flex-end; gap: 8px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#raceFeed { position: fixed; right: 20px; top: 76px; z-index: 100; display: none; flex-direction: column; align-items: flex-end; gap: 8px; font-variant-numeric: tabular-nums; pointer-events: none; }
 body.racing #raceFeed { display: flex; }
 #split, #radio { background: var(--panel); color: #fff; border-radius: 4px; opacity: 0; transition: opacity 0.25s; }
 #split.show, #radio.show { opacity: 1; }
@@ -190,12 +211,39 @@ body.racing #raceFeed { display: flex; }
 .f1-gear-display, .f1-gear-display.reverse { font-family: inherit; font-size: 46px; font-weight: 900; font-style: italic; color: var(--accent); text-shadow: none; line-height: 1; }
 .f1-speed-value { font-family: inherit; font-size: 50px; font-weight: 900; font-style: italic; text-shadow: none; line-height: 1; }
 .f1-speed-unit { font-family: inherit; font-size: 15px; color: var(--muted); }
-#ersLabel { font-size: 13px; color: var(--muted); }
-#ersBar { background: #fff; }
+#ersLabel { font-size: 13px; color: #d5d9df; }
+#ersBar { background: linear-gradient(90deg, #ffb31a, #ffe04a); }
+#ersBar.active { background: #fff; }
+/* 속도계: 상자 대신 오른쪽 아래로 짙어지는 그늘 위에 숫자를 얹는다 */
+body:not(.touch) #hud.f1-dashboard { width: 300px; padding: 12px 20px 14px; border-radius: 8px; background: linear-gradient(105deg, rgba(10, 12, 17, 0.28), rgba(10, 12, 17, 0.78) 55%); }
+body:not(.touch) .f1-dashboard-main { margin-bottom: 8px; align-items: flex-end; }
+body:not(.touch) .f1-gear-box { width: 46px; height: 50px; border-radius: 5px; background: #fff; }
+body:not(.touch) .f1-gear-box.reverse { background: var(--accent); }
+body:not(.touch) .f1-gear-display { color: #0b0d11; font-size: 38px; }
+body:not(.touch) .f1-gear-display.reverse { color: #fff; font-size: 38px; }
+body:not(.touch) .f1-speed-value { font-size: 58px; line-height: 0.88; letter-spacing: 0; }
+body:not(.touch) .f1-rpm-strip { height: 9px; gap: 3px; background: none; border-radius: 0; overflow: visible; transform: skewX(-18deg); }
+.f1-rpm-segment { background: rgba(255, 255, 255, 0.16); }
+.f1-rpm-segment.on { box-shadow: none; }
+.f1-rpm-segment.on.green { background: #2fdc86; }
+.f1-rpm-segment.on.yellow { background: #ffd23f; }
+.f1-rpm-segment.on.red { background: #ff4238; }
+body:not(.touch) #ersWrap { margin-top: 5px; height: 6px; border-radius: 0; transform: skewX(-18deg); }
 .f1-dashboard-footer { font-size: 15px; }
 .f1-dashboard-footer span { font-size: 15px; }
 #minimapWrap { right: auto; left: 20px; bottom: 20px; background: none; display: block; padding: 0; }
-#raceEndBtnWrap { display: block; right: 20px; top: 178px; bottom: auto; }
+/* 구간 기록: 한 번이라도 재면 오른쪽 위에 세 칸으로 나온다 */
+body:not(.touch) .sector-dashboard { top: 20px; min-width: 0; padding: 0; background: none; }
+.sector-dashboard .sector-title { display: none; }
+#sectorTimesContainer { display: flex; gap: 3px; }
+#sectorTimesContainer .race-info-row { width: 82px; display: grid; gap: 0; justify-items: start; padding: 4px 9px 5px; background: rgba(10, 12, 17, 0.7); border: 0; border-top: 3px solid rgba(255, 255, 255, 0.3); border-radius: 3px; }
+#sectorTimesContainer .race-info-label { font-size: 11px; line-height: 1.2; }
+#sectorTimesContainer .race-info-value { font-size: 15px; line-height: 1.25; }
+#sectorTimesContainer .race-info-row:has(.sector-purple) { border-top-color: #a968ff; }
+#sectorTimesContainer .race-info-row:has(.sector-green) { border-top-color: #2fc977; }
+#sectorDashboard.blank { visibility: hidden; }
+#raceEndBtnWrap[hidden] { display: none; }
+#raceEndBtnWrap { display: block; right: 20px; top: auto; bottom: 178px; }
 #raceEndBtn { border: 0; border-radius: 4px; background: var(--panel); font-size: 14px; padding: 8px 14px; }
 #raceEndBtn:hover { background: #fff; color: #0b0d11; }
 #keyHint { display: block; font-size: 14px; font-weight: 600; transition: opacity 0.6s; background: var(--panel); padding: 7px 14px; border-radius: 4px; text-shadow: none; }
@@ -216,6 +264,16 @@ body.racing #raceFeed { display: flex; }
     .stat { padding: 1px 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* 출발 신호: 화면을 막는 상자 대신, 열마다 따로 매달린 얇은 등 */
+.f1-lights-overlay { padding-top: 7vh; }
+.f1-lights-gantry { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.f1-lights-gantry::before { content: ''; position: absolute; left: -14px; right: -14px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: linear-gradient(#3b4048, #15181d); }
+.f1-lights-grid { position: relative; gap: 12px; }
+.f1-lights-column { gap: 7px; padding: 8px; border-radius: 9px; background: linear-gradient(160deg, #23272e, #0c0e12 60%); box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.f1-lights-column .f1-light:nth-child(-n+2) { display: none; }
+.f1-light { width: 32px; height: 32px; background: radial-gradient(circle at 38% 30%, #4a3034, #1b1114 62%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6); }
+.f1-light.on { background: radial-gradient(circle at 42% 36%, #ffd9cf, #ff3b2b 34%, #d20d06 78%); box-shadow: 0 0 14px rgba(255, 40, 20, 0.85), 0 0 38px rgba(255, 30, 10, 0.5); }
+
 /* 신호 중에 멈추면 신호등이 창을 가리지 않게 한다 */
 body:has(.modal-overlay:not(.hidden)) #f1LightsOverlay { visibility: hidden; }
 

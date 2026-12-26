@@ -83,10 +83,9 @@ body.touch #radio { max-width: 46vw; padding: 4px 10px; font-size: 13px; }
 body.touch #radio b { display: none; }
 body.touch.overtake #tPedals #tErs span { background: rgba(250, 204, 21, 0.85); color: #0b0d11; text-shadow: none; opacity: 1; }
 body.touch .f1-lights-overlay { padding-top: 62px; }
-body.touch .f1-lights-gantry { padding: 10px 16px; }
-body.touch .f1-lights-column:nth-child(n) .f1-light:nth-child(-n+2) { display: none; }
-body.touch .f1-lights-column { gap: 6px; }
-body.touch .f1-light { width: 22px; height: 22px; }
+body.touch .f1-lights-grid { gap: 8px; }
+body.touch .f1-lights-column { gap: 5px; padding: 6px; }
+body.touch .f1-light { width: 21px; height: 21px; }
 
 /* ----- 메뉴 (낮은 화면) ----- */
 @media (max-height: 520px) {

@@ -217,11 +217,26 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     // ───── 건물 ─────
     const lamps = [], pools = [], pool = (x, y, z, radius, colour, k = 1) => pools.push([x, y, z, radius, colour.map(v => v * k)]), lamp = (x, y, z, size, colour) => lamps.push([x, y, z, size, colour]), WARM = [1, 0.66, 0.32], COOL = [0.75, 0.87, 1];
     // 창 하나가 9×4.5칸. 어두운 칸은 유리가 되고 밤에 몇몇 방의 불이 켜진다
-    const windows = (frame, open) => canvasMap(128, 64, (g, w, h) => { g.fillStyle = frame; g.fillRect(0, 0, w, h); g.fillStyle = '#050607'; const [a, b, c, d] = open; g.fillRect(a * w, b * h, c * w, d * h); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h * 0.94, w, h * 0.06); }, anisotropy);
-    const styles = [windows('#c9c4ba', [0.12, 0.2, 0.76, 0.6]), windows('#9ea6ad', [0.04, 0.14, 0.92, 0.74]), windows('#d8c3a5', [0.24, 0.18, 0.52, 0.62])].map((map, k) => paint('coastbldgtp' + k, { map }));
-    for (const m of styles) { m.map.repeat.set(1 / 9, 1 / 4.5); m.map.needsUpdate = true; }
+    // 그림 한 장에 방 4×4칸을 그려 방마다 창살, 커튼, 발코니가 조금씩 다르게 보인다
+    const windows = (frame, [a, b, c, d], { panes = 2, balcony = false, seed }) => canvasMap(1024, 512, (g, W, H) => {
+        const w = W / 4, h = H / 4, r = randomFrom(seed); g.fillStyle = frame; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},0.035)`; g.fillRect(r() * W, r() * H, 4 + r() * 20, 20 + r() * 90); }
+        for (let q = 0; q < 16; q++) {
+            const x = q % 4 * w, y = (q >> 2) * h, l = x + a * w, t = y + b * h, wide = c * w, high = d * h;
+            g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(l - 6, t - 6, wide + 12, high + 12);
+            g.fillStyle = '#050607'; g.fillRect(l, t, wide, high);
+            const blind = r(), cloth = ['#6f685c', '#5c5f63', '#7a6a55'][Math.floor(r() * 3)]; g.fillStyle = cloth;
+            if (blind < 0.3) { const drop = high * (0.2 + r() * 0.5); g.fillRect(l, t, wide, drop); g.fillStyle = 'rgba(0,0,0,0.22)'; for (let k = 0; k < drop; k += 7) g.fillRect(l, t + k, wide, 2); }
+            else if (blind < 0.62) { const side = wide * (0.1 + r() * 0.16); g.fillRect(l, t, side, high); g.fillRect(l + wide - side, t, side, high); g.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < side; k += 9) { g.fillRect(l + k, t, 3, high); g.fillRect(l + wide - k - 3, t, 3, high); } }
+            g.fillStyle = '#8b9095'; for (let k = 0; k <= panes; k++) g.fillRect(l + k * wide / panes - 3, t, 6, high); g.fillRect(l, t - 3, wide, 6); g.fillRect(l, t + high - 4, wide, 8);
+            g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x, y + h - 12, w, 3); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, y + h - 9, w, 9);
+            if (balcony) { const top = y + h * 0.66; g.fillStyle = 'rgba(225,228,230,0.92)'; g.fillRect(x + w * 0.06, top, w * 0.88, 5); for (let k = 0; k <= 22; k++) g.fillRect(x + w * 0.06 + k * w * 0.04 - 1, top, 3, h * 0.26); }
+        }
+    }, anisotropy);
+    const styles = [windows('#c9c4ba', [0.12, 0.16, 0.76, 0.72], { panes: 3, balcony: true, seed: 11 }), windows('#9ea6ad', [0.035, 0.12, 0.93, 0.76], { panes: 4, seed: 23 }), windows('#d8c3a5', [0.24, 0.16, 0.52, 0.64], { seed: 37 })].map((map, k) => paint('coastbldgtp' + k, { map }));
+    for (const m of styles) { m.map.repeat.set(1 / 36, 1 / 18); m.map.needsUpdate = true; }
     const blocks = styles.map(() => new Pile());
-    const tower = (x, z, w, h, d, k) => { x = Math.round(x / 9) * 9; z = Math.round(z / 9) * 9; const y = height(x, z) - 3; blocks[k].box(x, y, z, w, h, d); blocks[k].box(x, y + h, z, w * 0.4, 4.5, d * 0.45); lamp(x, y + h + 6, z, 3.2, [1, 0.12, 0.08]); pool(x, y + 3, z + d / 2, 34, WARM, 0.75); for (let q = 0; q < h * w / 260; q++) { const front = random() < 0.6; lamp(front ? x + (Math.floor(random() * w / 9) + 0.5) * 9 - w / 2 : x + (random() < 0.5 ? -1 : 1) * (w / 2 + 0.6), y + (Math.floor(random() * h / 4.5) + 0.5) * 4.5, front ? z + d / 2 + 0.6 : z + (random() - 0.5) * d, 2.2, random() < 0.8 ? WARM : COOL); } };
+    const tower = (x, z, w, h, d, k) => { x = Math.round((x - w / 2) / 9) * 9 + w / 2; z = Math.round((z - d / 2) / 9) * 9 + d / 2; const y = Math.floor((height(x, z) - 3) / 4.5) * 4.5; /* 창과 불 켜진 방의 칸을 맞춘다 */ blocks[k].box(x, y, z, w, h, d); blocks[k].box(x, y + h, z, w * 0.4, 4.5, d * 0.45); lamp(x, y + h + 6, z, 3.2, [1, 0.12, 0.08]); pool(x, y + 3, z + d / 2, 34, WARM, 0.75); for (let q = 0; q < h * w / 260; q++) { const front = random() < 0.6; lamp(front ? x + (Math.floor(random() * w / 9) + 0.5) * 9 - w / 2 : x + (random() < 0.5 ? -1 : 1) * (w / 2 + 0.6), y + (Math.floor(random() * h / 4.5) + 0.5) * 4.5, front ? z + d / 2 + 0.6 : z + (random() - 0.5) * d, 2.2, random() < 0.8 ? WARM : COOL); } };
     for (let x = -1750; x < 2850; x += 86 + random() * 30) for (let row = 0; row < 3; row++) {
         if (random() < 0.16) continue;
         const z = -190 - row * 105 - random() * 26; if (few.some(c => Math.hypot(c.x - x, c.z - z) < 120)) continue;

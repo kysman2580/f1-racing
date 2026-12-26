@@ -52,7 +52,7 @@ export class Weather {
         this.lampGroup = new THREE.Group();
         this.lampGroup.visible = false;
         this.group.add(this.lampGroup);
-        const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.26, this.tall, 6), new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.6, metalness: 0.5 }), count);
+        const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.22, this.tall, 10), new THREE.MeshStandardMaterial({ color: 0x8a9299, roughness: 0.5, metalness: 0.35, emissive: 0x0d0f12 }), count);
         const place = new THREE.Matrix4();
         this.lamps.forEach((l, i) => pole.setMatrixAt(i, place.makeTranslation(l.x, l.y - this.tall / 2, l.z)));
         pole.frustumCulled = false;
