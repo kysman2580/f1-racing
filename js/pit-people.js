@@ -164,9 +164,9 @@ const ROLES = {
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
-/** 자세 셋이 담긴 모형. aInfo: 광택, 다리(±), 고개 축에서의 거리(x, z) */
-export function roleGeometry(name, lite) {
-    const [tool, poses] = ROLES[name], shapes = poses.map(p => person(p, tool, lite)), g = new THREE.BufferGeometry(), smooth = shape => {
+/** 자세 셋이 담긴 모형. aInfo: 광택, 다리(±), 고개 축에서의 거리(x, z). rest(): 화면이 멈추지 않게 중간중간 쉰다 */
+export async function roleGeometry(name, lite, rest = async () => {}) {
+    const [tool, poses] = ROLES[name], shapes = [], made = [], g = new THREE.BufferGeometry(), smooth = shape => {
         const one = new THREE.BufferGeometry();
         one.setAttribute('position', new THREE.Float32BufferAttribute(shape.p, 3)); one.setIndex(shape.i); one.computeVertexNormals();
         // 관의 이음매에서 겹친 두 점의 법선을 맞춘다
@@ -180,7 +180,8 @@ export function roleGeometry(name, lite) {
         }
         return one;
     };
-    const [a, b, c] = shapes.map(smooth), put = (key, list, n) => g.setAttribute(key, new THREE.Float32BufferAttribute(list, n));
+    for (const pose of poses) { shapes.push(person(pose, tool, lite)); await rest(); made.push(smooth(shapes.at(-1))); await rest(); }
+    const [a, b, c] = made, put = (key, list, n) => g.setAttribute(key, new THREE.Float32BufferAttribute(list, n));
     g.setIndex(shapes[0].i); g.setAttribute('position', a.attributes.position); g.setAttribute('normal', a.attributes.normal);
     put('posB', b.attributes.position.array, 3); put('norB', b.attributes.normal.array, 3); put('posC', c.attributes.position.array, 3); put('norC', c.attributes.normal.array, 3);
     put('uv', shapes[0].uv, 2); put('color', shapes[0].c, 3); put('aInfo', shapes[0].g, 4);

@@ -191,7 +191,7 @@ export class Cockpit {
 
     /** 손 모델은 조종석을 처음 볼 때 받는다. */
     prepare() {
-        this.loading ||= this.arms.load().catch(error => { console.warn('driver model unavailable', error); });
+        return this.loading ||= this.arms.load().catch(error => { console.warn('driver model unavailable', error); });
     }
 
     add(group, mesh, x = 0, y = 0, z = 0, tint) {
@@ -337,8 +337,7 @@ export class Cockpit {
             for (const m of this.lit) { m.envMap = env; m.needsUpdate = true; }
         }
         const fair = (1 - wet) * (1 - night);
-        this.sun.intensity = 2 * fair;
-        this.sun.visible = fair > 0.02;
+        this.sun.intensity = 2 * fair; // 끄지 않고 어둡게만 한다. 빛의 수가 바뀌면 셰이더를 모두 다시 만든다
         this.hemi.intensity = 0.42 + 0.3 * wet * (1 - night) - 0.34 * night;
         for (const m of this.lit) m.envMapIntensity = 0.85 - 0.35 * night;
         let glow = 0;

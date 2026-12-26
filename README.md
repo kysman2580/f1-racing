@@ -60,7 +60,8 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/sky.js`: 실제 하늘 사진(Poly Haven, CC0)과 햇빛 방향, 차체에 비칠 환경맵
 - `js/grove.js`: 여덟 방향 그림으로 그리는 나무와 야자수. 그림과 바닥 사진(`assets/nature/`)은 `tools/bake-nature.mjs`로 만든다 (원본 Poly Haven, CC0)
 - `js/trackside.js`, `js/pile.js`: 두 서킷에 함께 쓰는 트랙 옆 소품과, 코드로 모형을 쌓는 도구
-- `js/warm-shaders.js`: 셰이더를 한꺼번에 걸어 두고 화면을 막지 않고 기다린다. 첫 로딩, 상대 차, 차고의 차에 쓴다
+- `js/warm-shaders.js`: 셰이더(그림자용까지)를 걸어 두고 화면을 막지 않고 기다린다. 화면이 도는 동안에는 `warmGently`로 두세 개씩 나눠 건다
+- `js/rehearsal.js`: 헬리콥터, 비, 조종석처럼 나중에 나올 것을 메뉴와 차고에서 한 점 크기로 미리 그려 둔다. 새 물건을 `scene`에 넣기 전에 `warmGently`와 `rehearse`를 거치게 한다. 빠뜨리면 `npm run check`가 알려 준다
 - `js/detail.js`, `js/car-detail.js`: 화면에 작게 보이는 차는 면을 줄인 모형으로 그린다. `js/draw-order.js`: 앞을 가리는 것부터 그려 가려질 땅은 칠하지 않는다. `js/light-chunks.js`: three.js의 빛 계산에서 버려지는 일을 던다(three.js를 올리면 맞는지 확인한다)
 - `js/quality.js`: 프레임이 밀리면 화질을 단계적으로(PC와 휴대폰이 따로) 낮추고, 여유가 생기면 다시 올린다. 고른 단계는 다음 접속 때도 쓴다
 - 배포: `node tools/pack-site.mjs <폴더>`로 배포용 폴더를 만든다. 코드를 버전별 주소에 두어 옛 파일과 섞이지 않는다

@@ -57,14 +57,19 @@ function rimPile() {
 }
 
 export class PitCrew {
-    constructor(lite = false) {
+    /** 사람 모형이 무거워 조금씩 만든다 */
+    static async make(lite, rest) {
+        const people = {}; for (const name of ROLE_NAMES) people[name] = await roleGeometry(name, lite, rest);
+        return new PitCrew(lite, people);
+    }
+    constructor(lite, people) {
         this.group = new THREE.Group();
         this.meshes = [];
         const keep = (mesh, coloured) => { if (coloured) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3), 3); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false; this.group.add(mesh); this.meshes.push(mesh); return mesh; };
         const suit = crewMaterial(), depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
         depth.onBeforeCompile = blended; depth.customProgramCacheKey = () => 'crewdepth';
         this.people = Object.fromEntries(ROLE_NAMES.map(name => {
-            const geometry = roleGeometry(name, lite), n = PER_SITE[name] * SITES;
+            const geometry = people[name], n = PER_SITE[name] * SITES;
             geometry.setAttribute('aBlend', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
             const mesh = keep(new THREE.InstancedMesh(geometry, suit, n), true);
             mesh.customDepthMaterial = depth; mesh.castShadow = mesh.receiveShadow = !lite;

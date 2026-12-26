@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { NIGHT, WET } from './track-look.js';
 
+const _view = new THREE.Vector4(); // 지금 그리는 화면의 크기
+
 // 결승 축하: 체커기, 밤하늘의 불꽃, 색종이. 그리고 관중석에서 흔드는 깃발. 움직임은 모두 셰이더에서 계산한다.
 
 const BURSTS = 7;
@@ -110,7 +112,7 @@ export class Party {
                 }`,
         }));
         for (const m of [this.fireworks, this.confetti]) { m.frustumCulled = false; m.visible = false; this.group.add(m); }
-        this.fireworks.onBeforeRender = (r, s, c) => { this.sky.uScale.value = r.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(c.fov * Math.PI / 360)); };
+        this.fireworks.onBeforeRender = (r, s, c) => { this.sky.uScale.value = r.getCurrentViewport(_view).w / (2 * Math.tan(c.fov * Math.PI / 360)); };
         this.left = 0; this.next = 0; this.shot = 0;
     }
 

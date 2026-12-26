@@ -223,7 +223,9 @@ body.intro #introTitle { display: grid; gap: 4px; }
 #introTitle b { font-size: clamp(28px, 4.6vw, 60px); font-weight: 900; font-style: italic; line-height: 1.05; }
 #introTitle span { font-size: clamp(15px, 1.5vw, 21px); font-weight: 600; }
 #introTitle small { margin-top: 8px; font-size: 14px; color: #d5d9df; }
-/* 숨기지 않고 투명하게 둔다. 숨겼다가 한꺼번에 나타나면 그때 처음 그리느라 0.4초쯤 멈춘다 */
+/* 숨기지 않고 투명하게 둔다. 숨겼다가 한꺼번에 나타나면 그때 처음 그리느라 0.2초쯤 멈춘다. 0.001처럼 너무 작으면 브라우저가 아예 그리지 않는다 */
 body.intro :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, .sector-dashboard, #f1LightsOverlay, #touchControls),
-body.finale :is(.race-info-panel, #hud, #minimapWrap, #raceEndBtnWrap, #keyHint, .sector-dashboard, #touchControls) { opacity: 0.001 !important; pointer-events: none; }
+body.finale :is(.race-info-panel, #hud, #minimapWrap, #raceEndBtnWrap, #keyHint, .sector-dashboard, #touchControls) { opacity: 0.012 !important; pointer-events: none; }
+/* 로딩 화면이 떠 있는 동안 계기판을 그 위에 거의 투명하게 한 번 그려 본다. 레이스에서 처음 그리면 0.2초쯤 멈춘다 */
+body.dress :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, .sector-dashboard, #f1LightsOverlay, #touchControls) { opacity: 0.012 !important; z-index: 2001 !important; pointer-events: none; }
 body.touch #introTitle { bottom: 14vh; }

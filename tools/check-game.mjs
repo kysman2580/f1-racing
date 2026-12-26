@@ -80,8 +80,14 @@ async function check(id) {
         await page.click('#nicknamePlayBtn', { timeout: 60000 });
         await page.waitForFunction(() => !document.getElementById('vehicleStartBtn').disabled, null, { timeout: 60000 });
         const load = Date.now() - started;
+        // 달리는 중에 셰이더를 새로 만들면 그때마다 화면이 멈춘다. 차고에서 준비가 끝나면 어느 시점으로 보아도 더 만들지 않아야 한다
+        await page.waitForFunction(() => __game.prepared, null, { timeout: 90000 });
+        const shaders = () => page.evaluate(() => __game.renderer.info.programs.map(p => p.id + ' ' + p.name)), before = new Set(await shaders());
         await page.click('#vehicleStartBtn');
         const r = await page.evaluate(inspect, { reach: REACH[id], seconds: 12 });
+        for (let i = 0; i < 4; i++) { await page.evaluate(() => { for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { key: 'c', code: 'KeyC', bubbles: true })); }); await page.waitForTimeout(400); }
+        const late = (await shaders()).filter(p => !before.has(p));
+        if (late.length) problems.push('달리는 중에 셰이더를 새로 만들었다: ' + late.join(', '));
         if (r.laps < 2) problems.push('한 바퀴를 끝내지 못했다');
         else if (r.lap === null) problems.push('얌전히 달린 랩이 삭제됐다');
         if (!r.sealed) problems.push(`벽이 샌다: s=${r.where}에서 ${r.farthest}까지 나감`);

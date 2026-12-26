@@ -7,6 +7,9 @@ const RIVALS = 2;     // 엔진음을 내는 가까운 상대 차 수
 export class EngineAudio {
     constructor() { this.ctx = null; this.muted = false; }
 
+    /** 소리 장치를 여는 데 0.5초쯤 걸려 로딩 중에 미리 해 둔다. 소리는 start 뒤에 난다 */
+    prepare() { try { if (!this.ctx) { this.build(); this.copter = this.buildChopper(); } } catch (error) { this.ctx = null; } }
+
     /** 브라우저 정책상 클릭/키 입력 뒤에 호출해야 한다. */
     start() {
         if (!this.ctx) this.build();

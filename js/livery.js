@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const W = 2048, SIDE_H = 0.27, TOP_Z = 0.17;
+// 그림의 가로. 휴대폰 화면에서는 차가 이보다 크게 보이지 않는다
+const W = matchMedia('(pointer: coarse)').matches ? 1536 : 2048, SIDE_H = 0.27, TOP_Z = 0.17;
 export const DECAL = { sideHeight: SIDE_H, topHalf: TOP_Z };
 
 /**
@@ -37,14 +38,17 @@ function write(g, text, x, y, size, colour, most, edge) {
     g.restore();
 }
 
+const made = new Map(); // 한 장이 15MB쯤이라 내 차와 상대 차가 같은 그림을 함께 쓴다
+export function createDecals(id) { if (!made.has(id)) made.set(id, drawDecals(id)); return made.get(id); }
+
 /** 위에서부터 왼쪽 옆면(코가 왼쪽), 오른쪽 옆면(글자만 뒤집음), 윗면. 투명한 곳은 원래 도색이 보인다. */
-export function createDecals(id) {
+function drawDecals(id) {
     const livery = LIVERY[id];
     if (!livery) return null;
     const sideH = Math.round(W * SIDE_H), topH = Math.round(W * TOP_Z * 2), canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = sideH * 2 + topH;
-    const g = canvas.getContext('2d');
+    const g = canvas.getContext('2d', { willReadFrequently: true }); // 그래픽 카드에서 그렸다가 옮기면 화면이 0.1초쯤 멈춘다
     const at = x => (x + 0.5) * W;
     const [nx, ny, ns] = livery.numberSide;
     const put = (flip, text, x, y, ...rest) => {
@@ -73,9 +77,11 @@ export function createDecals(id) {
     g.scale(1, 1.5); // 비스듬히 보이는 면이라 길게 늘인다
     write(g, livery.number, 0, 0, ts * W, livery.topInk || livery.ink, 0, livery.roundel ? null : livery.topEdge || livery.edge);
     g.restore();
-    const map = new THREE.CanvasTexture(canvas);
+    const map = new THREE.Texture();
     map.encoding = THREE.LinearEncoding; // 셰이더에서 직접 편다
-    map.premultiplyAlpha = true; // 글자 가장자리에 검은 테가 생기지 않게
+    // 뒤집고 투명도를 곱하는 일은 다른 스레드에서 해 둔다. 올리는 순간에 하면 0.05초쯤 멈춘다. 투명도를 미리 곱해야 글자 가장자리에 검은 테가 생기지 않는다
+    const give = (image, plain) => { map.image = image; map.flipY = map.premultiplyAlpha = plain; map.needsUpdate = true; };
+    (window.createImageBitmap ? createImageBitmap(canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' }) : Promise.reject()).then(image => give(image, false), () => give(canvas, true));
     map.anisotropy = 8;
     return { map, split: sideH / canvas.height };
 }

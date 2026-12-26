@@ -8,6 +8,8 @@ import { NIGHT, WET } from './track-look.js';
 import { Pile, canvasMap, paint, randomFrom, sharing } from './pile.js';
 import { ASH, BUSH, OLIVE, drawPalm, growPalm, plantGrove } from './grove.js';
 
+const _view = new THREE.Vector4(); // 지금 그리는 화면의 크기
+
 // 해안 야간 서킷의 모습. 재질 이름은 원본 서킷과 같은 규칙을 쓴다(road, rmbl, grass, grdrl, bld…): track-look.js가 이름을 보고 질감을 입히고, 물리도 이름으로 노면을 가린다.
 
 const KERB = 2.4, GAP = 27, ROWS = 460;           // 연석 폭, 방호벽까지의 기본 거리, 한 덩어리의 줄 수
@@ -310,7 +312,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
             vertexShader: `attribute float aSize; uniform float uScale, uTime, uNight; varying vec3 vColour; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; float size = aSize * uScale / max(1.0, -v.z);
                 vColour = color * uNight * min(1.0, 0.35 + size * 0.16) ${pulse ? '* (0.35 + 0.65 * smoothstep(-0.2, 0.6, sin(uTime * 2.2 - length(position.xy) * 0.16 + atan(position.y, position.x) * 2.0)))' : ''}; gl_PointSize = clamp(size, 2.0, 90.0); }`,
             fragmentShader: 'varying vec3 vColour; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); gl_FragColor = vec4(vColour * (exp(-r * r * 9.0) * 1.5 + 0.35 * pow(max(0.0, 1.0 - r), 2.0)), 1.0); }',
-        })); m.frustumCulled = false; m.renderOrder = 3; m.userData.decor = true; m.onBeforeRender = (r, s, c) => { m.material.uniforms.uScale.value = r.domElement.height / (2 * Math.tan(c.fov * Math.PI / 360)); }; return m;
+        })); m.frustumCulled = false; m.renderOrder = 3; m.userData.decor = true; m.onBeforeRender = (r, s, c) => { m.material.uniforms.uScale.value = r.getCurrentViewport(_view).w / (2 * Math.tan(c.fov * Math.PI / 360)); }; return m;
     };
     const glow = points(lamps), party = points(bulbs.map(([x, y, z, k, j]) => [x, y, z, 3.4, new THREE.Color().setHSL((j / 8 * 0.45 + 0.52) % 1, 0.95, 0.55).toArray()]), true);
     add(glow); wheel.add(party);

@@ -153,23 +153,40 @@ export class Weather {
     }
 
     /** 흐린 하늘을 차와 금속에 비칠 환경맵으로 만든다. */
+    /** 비와 밤의 환경맵을 미리 만들어 둔다. 날씨를 고르는 순간에 만들면 0.8초쯤 멈춘다. rest(): 다음 화면까지 쉰다 */
+    async prepare(warmShaders, rest) {
+        const { renderer } = this, { toneMapping, outputEncoding } = renderer, room = new THREE.WebGLRenderTarget(4, 4, { encoding: THREE.RGBEEncoding });
+        const { compile } = renderer; renderer.compile = () => {}; // 만드는 순간에 셰이더를 기다리지 않게 하고, 아래에서 뒤로 준비한다
+        const blur = this.pmrem ||= new THREE.PMREMGenerator(renderer); renderer.compile = compile;
+        const eye = new THREE.PerspectiveCamera(), card = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blur._blurMaterial);
+        for (const night of [0, 1]) {
+            if (this[night ? 'nightMap' : 'envMap']) continue;
+            const scene = this.surroundings(night), blurring = new THREE.Scene(); blurring.add(card);
+            renderer.toneMapping = THREE.NoToneMapping; renderer.outputEncoding = THREE.LinearEncoding; // PMREMGenerator가 그릴 때와 같은 조건. 셰이더는 부르는 즉시 걸리므로 바로 되돌린다
+            const ready = [warmShaders(renderer, scene, eye, [scene], { target: room, hidden: true }), warmShaders(renderer, blurring, eye, [blurring], { target: room })];
+            renderer.toneMapping = toneMapping; renderer.outputEncoding = outputEncoding;
+            await Promise.all(ready); await rest();
+            this.environment(night); await rest();
+        }
+        room.dispose();
+    }
+    surroundings(night) {
+        const scene = new THREE.Scene(), material = this.dome.material.clone();
+        material.uniforms.uAmount.value = 1;
+        material.uniforms.uNight.value = night;
+        // 차체에 비칠 조명탑 불빛
+        if (night) for (let i = 0; i < 10; i++) {
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.6, 10) }));
+            lamp.position.setFromSphericalCoords(40, 0.75 + (i % 3) * 0.2, i * 0.63);
+            scene.add(lamp);
+        }
+        scene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), material));
+        return scene;
+    }
+
     environment(night) {
         const key = night ? 'nightMap' : 'envMap';
-        if (!this[key]) {
-            const pmrem = new THREE.PMREMGenerator(this.renderer), scene = new THREE.Scene();
-            const material = this.dome.material.clone();
-            material.uniforms.uAmount.value = 1;
-            material.uniforms.uNight.value = night;
-            // 차체에 비칠 조명탑 불빛
-            if (night) for (let i = 0; i < 10; i++) {
-                const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.6, 10) }));
-                lamp.position.setFromSphericalCoords(40, 0.75 + (i % 3) * 0.2, i * 0.63);
-                scene.add(lamp);
-            }
-            scene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), material));
-            this[key] = pmrem.fromScene(scene, 0, 0.1, 1000).texture;
-            pmrem.dispose();
-        }
+        if (!this[key]) this[key] = (this.pmrem ||= new THREE.PMREMGenerator(this.renderer)).fromScene(this.surroundings(night), 0, 0.1, 1000).texture; // 만드는 도구는 버리지 않는다. 버리면 셰이더도 함께 버려진다
         return this[key];
     }
 

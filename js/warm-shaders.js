@@ -1,8 +1,24 @@
 // 셰이더를 한꺼번에 준비한다. three.js(r128)는 처음 그릴 때 하나씩 컴파일하고 끝나기를 기다려서, 수십 개면 화면이 몇 초씩 멈춘다.
 // 여기서는 컴파일을 모두 걸어 두기만 하고, 그래픽 드라이버가 여러 스레드에서 나눠 끝낼 때까지 화면을 막지 않고 기다린다.
+import * as THREE from 'three';
 
 const wait = ms => new Promise(done => setTimeout(done, ms)); // 탭이 가려져 있어도 진행되도록 rAF는 쓰지 않는다
+const flat = new THREE.WebGLRenderTarget(1, 1), depths = new Map(); // 그림자 판과 같은 형식의 버퍼, 종류 → 그림자용 재질
+const { traverse, traverseVisible } = THREE.Object3D.prototype;
 const pending = new Map(); // 준비 중인 프로그램 → 끝나면 풀리는 약속
+
+/** 그림자를 그릴 때만 쓰는 셰이더도 종류마다 하나씩 필요하다. three.js가 그림자 단계에서 고르는 재질과 같은 조건의 대역을 만든다 */
+function shadowTwins(casters) {
+    const twins = new Map();
+    for (const o of casters) for (const m of [o.material].flat()) {
+        const side = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side], { customDepthMaterial: own, isInstancedMesh, isSkinnedMesh, instanceColor } = o, key = [own?.uuid, side, !!isInstancedMesh, !!isSkinnedMesh, !!instanceColor].join();
+        if (twins.has(key)) continue;
+        if (!own && !depths.has(key)) depths.set(key, new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, skinning: !!isSkinnedMesh, side }));
+        if (own) own.side = side;
+        twins.set(key, { material: own || depths.get(key), geometry: o.geometry, skeleton: o.skeleton, isInstancedMesh, isSkinnedMesh, instanceColor });
+    }
+    return [...twins.values()];
+}
 
 /**
  * objects에 쓰인 재질을 scene의 빛과 안개 조건으로 준비한다. 끝나기 전에 그려도 그림은 맞고, 그 자리에서 기다릴 뿐이다.
@@ -14,9 +30,13 @@ export async function warmShaders(renderer, scene, camera, objects = [scene], { 
     const ask = gl.getProgramParameter, check = renderer.debug.checkShaderErrors, before = renderer.getRenderTarget();
     gl.getProgramParameter = function (program, name) { return name === gl.ACTIVE_UNIFORMS ? 0 : ask.call(gl, program, name); };
     renderer.debug.checkShaderErrors = false;
-    scene.traverse = visit => { for (const o of objects) o[hidden || o !== scene ? 'traverse' : 'traverseVisible'](c => { if (c === scene) return; if (c.material) for (const m of [c.material].flat()) materials.add(m); visit(c); }); };
-    try { renderer.setRenderTarget(target); renderer.compile(scene, camera); }
-    finally { delete scene.traverse; delete gl.getProgramParameter; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(before); }
+    const casters = [], { fog } = scene;
+    // scene의 traverse를 바꿔 두므로 훑을 때는 원래 함수를 쓴다
+    scene.traverse = visit => { for (const o of objects) (o !== scene ? o.traverse : hidden ? traverse : traverseVisible).call(o, c => { if (c === scene) return; if (c.material) for (const m of [c.material].flat()) materials.add(m); if (c.castShadow && c.isMesh) casters.push(c); visit(c); }); };
+    try {
+        renderer.setRenderTarget(target); renderer.compile(scene, camera);
+        const twins = shadowTwins(casters); if (twins.length) { scene.traverse = visit => twins.forEach(visit); scene.fog = null; renderer.setRenderTarget(flat); renderer.compile(scene, camera); }
+    } finally { scene.fog = fog; delete scene.traverse; delete gl.getProgramParameter; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(before); }
     const fresh = renderer.info.programs.filter(p => !known.has(p)), sent = new Set();
     let finish; const done = new Promise(ok => { finish = ok; }); for (const p of fresh) pending.set(p, done);
     gl.flush();

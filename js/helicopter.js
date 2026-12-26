@@ -3,6 +3,8 @@ import { fly, parked, station } from './flight.js';
 import { Pile, paint } from './pile.js';
 import { NIGHT } from './track-look.js';
 
+const _view = new THREE.Vector4(); // 지금 그리는 화면의 크기
+
 // 경주를 따라다니는 중계 헬리콥터. 두 서킷에서 함께 쓴다.
 const RED = [0.55, 0.025, 0.03], WHITE = [0.78, 0.79, 0.8], GLASS = [0.012, 0.016, 0.022], DARK = [0.045, 0.048, 0.055];
 
@@ -77,7 +79,7 @@ export class Helicopter {
                 vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = clamp(uSize * 4.5 / -p.z, 3.0, 60.0); }`,
             fragmentShader: 'varying vec3 vTint; void main() { float d = 1.0 - min(1.0, length(gl_PointCoord - 0.5) * 2.0); gl_FragColor = vec4(vTint * (d * d * d + step(0.8, d)), 1.0); }',
         }));
-        this.lamps.onBeforeRender = renderer => { this.lamps.material.uniforms.uSize.value = renderer.domElement.height; };
+        this.lamps.onBeforeRender = renderer => { this.lamps.material.uniforms.uSize.value = renderer.getCurrentViewport(_view).w; };
         this.group.add(this.lamps);
         this.group.rotation.order = 'YXZ'; this.group.traverse(m => { m.userData.decor = true; m.castShadow = false; });
     }
