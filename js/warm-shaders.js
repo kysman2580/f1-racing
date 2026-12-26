@@ -35,7 +35,8 @@ export async function warmShaders(renderer, scene, camera, objects = [scene], { 
     scene.traverse = visit => { for (const o of objects) (o !== scene ? o.traverse : hidden ? traverse : traverseVisible).call(o, c => { if (c === scene) return; if (c.material) for (const m of [c.material].flat()) materials.add(m); if (c.castShadow && c.isMesh) casters.push(c); visit(c); }); };
     try {
         renderer.setRenderTarget(target); renderer.compile(scene, camera);
-        const twins = shadowTwins(casters); if (twins.length) { scene.traverse = visit => twins.forEach(visit); scene.fog = null; renderer.setRenderTarget(flat); renderer.compile(scene, camera); }
+        const twins = shadowTwins(casters); for (const { material } of twins) materials.add(material); // 그림자용 재질도 끝난 뒤 유니폼 목록을 채워야 잎 사진이 전해진다
+        if (twins.length) { scene.traverse = visit => twins.forEach(visit); scene.fog = null; renderer.setRenderTarget(flat); renderer.compile(scene, camera); }
     } finally { scene.fog = fog; delete scene.traverse; delete gl.getProgramParameter; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(before); }
     const fresh = renderer.info.programs.filter(p => !known.has(p)), sent = new Set();
     let finish; const done = new Promise(ok => { finish = ok; }); for (const p of fresh) pending.set(p, done);

@@ -30,16 +30,29 @@ function wallDistance(centre) {
     });
 }
 
+const tone = (a, b, t) => Array.isArray(a) ? a.map((v, c) => mix(v, b[c], t)) : a === undefined ? a : mix(a, b, t);
+/** 굽은 곳은 한 칸(8)을 더 잘게 나눈다. 직선은 그대로 둔다 */
+const slices = (centre, i) => { const bend = Math.max(Math.abs(centre[i].bend), Math.abs(centre[mod(i + 1, centre.length)].bend)); return bend > 0.006 ? 4 : bend > 0.0016 ? 2 : 1; };
+/** i번째 점과 다음 점 사이를 곡선으로 이은 자리 */
+function between(centre, i, t) {
+    const a = centre[i], b = centre[mod(i + 1, centre.length)], q = 1 - t, keep = q * q * (1 + 2 * t), long = Math.hypot(b.x - a.x, b.z - a.z), from = long * t * q * q, to = long * t * t * q;
+    const fx = mix(a.fx, b.fx, t), fz = mix(a.fz, b.fz, t), size = Math.hypot(fx, fz);
+    return { x: a.x * keep + b.x * (1 - keep) + a.fx * from - b.fx * to, y: mix(a.y, b.y, t), z: a.z * keep + b.z * (1 - keep) + a.fz * from - b.fz * to, fx: fx / size, fz: fz / size };
+}
+
 /** 중심선을 따라 이어지는 띠. lanes(i): 그 줄의 [옆 거리, 높이] 목록 */
 function ribbon(centre, lanes, material, { solid = true, v = 1 / 26, skip = () => false } = {}) {
     const n = centre.length, group = [];
     for (let from = 0; from < n; from += ROWS) {
-        const pile = new Pile(), rows = Math.min(ROWS, n - from); let wide = 0;
+        const pile = new Pile(), rows = Math.min(ROWS, n - from); let wide = 0, row = 0;
         for (let r = 0; r <= rows; r++) {
-            const i = (from + r) % n, c = centre[i], list = lanes(i); wide = list.length;
-            list.forEach(([lat, up, shade], k) => pile.point(c.x - c.fz * lat, c.y + up, c.z + c.fx * lat, k / (wide - 1), (from + r) * 8 * v, shade));
+            const i = (from + r) % n, list = lanes(i), last = r === rows, cuts = last ? 1 : slices(centre, i), next = cuts > 1 ? lanes((i + 1) % n) : list, hidden = last || skip(i); wide = list.length;
+            for (let cut = 0; cut < cuts; cut++, row++) {
+                const t = cut / cuts, c = cut ? between(centre, i, t) : centre[i];
+                list.forEach(([lat, up, shade], k) => { const to = next[k] || [lat, up, shade], side = mix(lat, to[0], t); pile.point(c.x - c.fz * side, c.y + mix(up, to[1], t), c.z + c.fx * side, k / (wide - 1), (from + r + t) * 8 * v, cut ? tone(shade, to[2], t) : shade); });
+                if (!hidden) for (let k = 0; k < wide - 1; k++) { const a = row * wide + k; pile.quad(a, a + 1, a + wide, a + wide + 1); }
+            }
         }
-        for (let r = 0; r < rows; r++) if (!skip((from + r) % n)) for (let k = 0; k < wide - 1; k++) { const a = r * wide + k; pile.quad(a, a + 1, a + wide, a + wide + 1); }
         if (pile.i.length) group.push(pile.mesh(material, solid));
     }
     return group;

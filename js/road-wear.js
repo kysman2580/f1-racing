@@ -124,7 +124,14 @@ export function wearRoad(line, heightAt, { anisotropy, lite }) {
     for (let i = 0; i <= n; i++) {
         const k = i % n, { 3: left, 4: right } = line.points[k];
         const across = [-HALF, -3.4, 0, 3.4, HALF].map(l => { const at = Math.max(-left - 2, Math.min(right + 2, l)); return [at, 0.5 + at / (HALF * 2)]; });
-        rows.push([line.dist[k] + (i === n ? 0.01 : 0), across, line.dist[i] / 40, Math.min(1, 0.42 + slowing(k) * 0.6 + (1 - profile[k] / TOP) * 0.5)]);
+        const row = [line.dist[k] + (i === n ? 0.01 : 0), across, line.dist[i] / 40, Math.min(1, 0.42 + slowing(k) * 0.6 + (1 - profile[k] / TOP) * 0.5)];
+        // 굽은 곳은 사이를 더 채워 자국이 꺾여 보이지 않게 한다
+        if (i) {
+            const last = rows[rows.length - 1], long = line.dist[i] - line.dist[i - 1], turn = line.sample(line.dist[i - 1], 0, {}).heading - line.sample(line.dist[k], 0, {}).heading;
+            const cuts = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > 0.03 ? Math.ceil(long / 4) : 1, blend = (a, b, t) => a + (b - a) * t;
+            for (let c = 1; c < cuts; c++) { const t = c / cuts; rows.push([line.dist[i - 1] + long * t, across.map(([l, u], q) => [blend(last[1][q][0], l, t), blend(last[1][q][1], u, t)]), blend(last[2], row[2], t), blend(last[3], row[3], t)]); }
+        }
+        rows.push(row);
     }
     rubber.add(rows);
 

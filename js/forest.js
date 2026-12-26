@@ -84,6 +84,8 @@ export function plantForest(meshes, lite, more = []) {
         material.onBeforeCompile = shader => { useShade(shader); shader.uniforms.uWet = WET; shader.uniforms.uNight = NIGHT; shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWet, uNight;\n' + SHADE_HEAD).replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\nvLightFront *= mix(1.0, cloudShade((modelMatrix * instanceMatrix[3]).xz), (1.0 - uWet) * (1.0 - uNight));\n#ifdef DOUBLE_SIDED\nvLightBack = vLightFront;\nvIndirectBack = vIndirectFront;\n#endif'); };
         return material;
     });
+    // 그림자를 그릴 때도 잎 사이를 비운다. 없으면 네모난 판자 그대로 그림자가 진다
+    const outlines = lite ? [] : meshes.map(m => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.material.map, alphaTest: 0.45 }));
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
     for (const list of cells.values()) {
         const mesh = new THREE.InstancedMesh(shapes[0], materials[list[0].kind], list.length), box = new THREE.Box3(), middle = new THREE.Vector3();
@@ -102,7 +104,7 @@ export function plantForest(meshes, lite, more = []) {
         const [close, away] = shapes.map(shape => sharing(shape, ball));
         mesh.geometry = close; blocks.push({ mesh, close, away, reach: ball.radius + FAR });
         mesh.frustumCulled = true; // InstancedMesh는 기본으로 꺼져 있다
-        mesh.castShadow = !lite;
+        mesh.castShadow = !lite; if (!lite) mesh.customDepthMaterial = outlines[list[0].kind];
         group.add(mesh);
     }
     for (const m of meshes) m.visible = false;

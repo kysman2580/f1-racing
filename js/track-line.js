@@ -34,9 +34,12 @@ export class TrackLine {
         let dz = (b[2] - z[2]) * (1 - f) + (c[2] - a[2]) * f;
         const len = Math.hypot(dx, dz) || 1;
         dx /= len; dz /= len;
-        out.x = a[0] + (b[0] - a[0]) * f - dz * lateral;
+        // 점과 점 사이를 직선이 아니라 곡선으로 잇는다. 코너에서 꺾인 자국이 보이지 않는다.
+        const whole = this.dist[i + 1] - this.dist[i], q = 1 - f, before = whole * f * q * q, after = whole * f * f * q, keep = q * q * (1 + 2 * f);
+        const ax = b[0] - z[0], az = b[2] - z[2], al = Math.hypot(ax, az) || 1, bx = c[0] - a[0], bz = c[2] - a[2], bl = Math.hypot(bx, bz) || 1;
+        out.x = a[0] * keep + b[0] * (1 - keep) + ax / al * before - bx / bl * after - dz * lateral;
         out.y = a[1] + (b[1] - a[1]) * f;
-        out.z = a[2] + (b[2] - a[2]) * f + dx * lateral;
+        out.z = a[2] * keep + b[2] * (1 - keep) + az / al * before - bz / bl * after + dx * lateral;
         out.heading = Math.atan2(dx, dz);
         out.slope = ((b[1] - z[1]) * (1 - f) + (c[1] - a[1]) * f) / len;
         out.left = a[3];
