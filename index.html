@@ -1170,6 +1170,7 @@
     import { railSpots, runoffSpots } from './js/board-spots.js';
     import { CarDetail } from './js/car-detail.js';
     import { drawNearFirst } from './js/draw-order.js';
+    import { standStill } from './js/standstill.js';
     import { raiseBoards, seatCrowd, seatsOn } from './js/crowd.js';
     import { Helicopter } from './js/helicopter.js';
     import { Cinema } from './js/cinema.js';
@@ -1756,8 +1757,6 @@
             if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
             stage.add(root);
             stage.updateMatrixWorld(true);
-            // 서킷은 움직이지 않으니 매 프레임 위치를 다시 계산하지 않는다 (관람차만 빼고)
-            (function rest(o) { if (o.userData.moving) return; o.matrixAutoUpdate = false; o.children.forEach(rest); })(root);
             window.trackRoot = root;
             buildTrackObstacleBoxes();
             shadowCasters = new ShadowCasters(trackMeshes);
@@ -1829,6 +1828,7 @@
             const places = [...railSpots(trackLine, circuit.boards, wallAt), ...runoffSpots(trackLine, circuit.runoffs || [], wallAt, 1.7)];
             if (places.length) stage.add(raiseBoards(places));
             drawNearFirst(stage);
+            standStill(stage);
         }
 
         // 첫 로딩 진행률 (맵이 대부분을 차지한다)

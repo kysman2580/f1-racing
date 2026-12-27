@@ -203,6 +203,24 @@ const SURFACES = {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.66), scratch * 0.3);
         lookRough = 0.4 + (wide.g - 0.5) * 0.35 + scuff * 0.3 + grime * 0.2;`,
 };
+/** 해안의 가드레일. vStrip: x는 단면을 따라 위(0)에서 아래(1), y는 강판 한 장(4.3m)마다 1 */
+SURFACES.armco = `
+        float seg = vStrip.x * 11.0, panel = floor(vStrip.y), along = fract(vStrip.y), wide = fwidth(vStrip.y), near = 1.0 - smoothstep(0.004, 0.03, wide);
+        vec3 fine = texture2D(uDetail, vec2(vStrip.y * 1.7, seg * 0.11)).rgb, streak = texture2D(uDetail, vec2(vStrip.y * 0.11, seg * 0.19 + 0.3)).rgb;
+        float tint = fract(sin(panel * 12.9898) * 43758.5453), row = seg < 5.0 ? seg : seg - 5.0; // row: 강판 한 줄 안에서의 자리
+        diffuseColor.rgb = vec3(0.3, 0.315, 0.33) * (0.8 + 0.22 * tint) * (0.8 + 0.4 * fine.b);
+        diffuseColor.rgb *= 0.62 + 0.38 * smoothstep(0.0, 0.9, abs(row - 2.0)); // 가운데 골은 그늘진다
+        // 겹쳐 댄 이음매와 볼트
+        float lap = min(along, 1.0 - along), hole = min(abs(along - 0.035), abs(along - 0.965));
+        diffuseColor.rgb *= 1.0 - near * 0.6 * (1.0 - smoothstep(0.002, 0.006 + wide, lap));
+        diffuseColor.rgb *= 1.0 - near * 0.7 * (1.0 - smoothstep(0.35, 1.0, length(vec2(hole / 0.009, (abs(row - 2.0) - 0.9) / 0.32))));
+        // 바퀴가 스친 검은 줄, 아래로 갈수록 튄 흙
+        diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.56, 0.74, streak.b) * smoothstep(0.45, 0.6, streak.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.125, 0.09), 0.5 * smoothstep(5.0, 9.0, seg) * fine.g);
+        // 강판 밑과 사이: 어둠 속에 기둥만 보인다
+        float open = step(9.0, seg) + step(4.0, seg) * step(seg, 5.0), post = 1.0 - smoothstep(0.018, 0.018 + wide * 1.5, abs(fract(vStrip.y * 2.0 + 0.5) - 0.5) * 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(mix(vec3(0.02), vec3(0.075, 0.09, 0.035), smoothstep(9.8, 11.0, seg) * (0.5 + fine.r)), vec3(0.17, 0.175, 0.18), post), min(open, 1.0));
+        lookRough = 0.5 + 0.3 * fine.g;`;
 /** 벽면을 따라가는 좌표(at)와 서 있는 면인지(upright) */
 const WALL_PLACE = `vec3 plane = normalize(vPlane);
         float upright = 1.0 - smoothstep(0.4, 0.7, abs(plane.y));
@@ -322,6 +340,7 @@ function surfaceOf(name) {
     if (/grass/.test(name)) return 'grass';
     if (/gar2apx|bldgtp|bldgpk|bldne/.test(name)) return 'glass';
     if (/bld|segwall/.test(name) && !/tent|gurder|gsbar|bldgpc|bldgmm|twtpa/.test(name)) return 'wall';
+    if (/coastgrdrl/.test(name)) return 'armco';
     if (/grdrl/.test(name)) return 'rail';
     if (/grvl/.test(name)) return 'gravel';
     if (/hill/.test(name)) return 'slope';
@@ -340,7 +359,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
         useGlow(shader); useShade(shader);
         shader.uniforms.uLightAt = LIGHTS.at;
         shader.uniforms.uLightColour = LIGHTS.colour;
-        const standing = kind === 'wall' || kind === 'glass' || kind === 'rail';
+        const standing = kind === 'wall' || kind === 'glass' || kind === 'rail' || kind === 'armco';
         const turf = kind === 'grass' || kind === 'wild';
         const paved = kind === 'asphalt' || kind === 'kerb';
         shader.vertexShader = shader.vertexShader
@@ -362,6 +381,12 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
                 float lit = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
                 totalEmissiveRadiance += mix(vec3(1.0, 0.6, 0.24), vec3(0.62, 0.78, 1.0), step(0.8, fract(lit * 57.0))) * lookGlass * uNight * step(0.6, lit) * (lit * lit) * (0.26 + 0.5 * fract(vLook.y / 4.5)); // 천장 등에 가까울수록 밝다
             }`);
+        if (kind === 'armco') {
+            shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vStrip;').replace('#include <project_vertex>', '#include <project_vertex>\nvStrip = uv;');
+            // 가까이에서는 꺾인 면마다 빛을 따로 받는다. 멀리서는 자글거리지 않게 고르게 둔다
+            shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vStrip;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                { vec3 flatFace = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(flatFace, normal, smoothstep(40.0, 140.0, length(vViewPosition)))); }`);
+        }
         if (bumps && steep) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
                 {
                     vec2 at = lookSide < 0.5 ? vLook.xz : lookSide < 1.5 ? vLook.zy : vLook.xy, tilt = (texture2D(uPhotoBump, at * 0.11).xy + texture2D(uPhotoBump, at.yx * 0.031).xy - 1.0) * (1.0 - smoothstep(60.0, 260.0, length(vViewPosition)));

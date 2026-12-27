@@ -8,6 +8,24 @@ import { NIGHT, WET } from './track-look.js';
 // tools/build-car.mjs가 만든 차. 도색은 그림이 아니라 차 위의 좌표로 계산해 가까이서 봐도 경계가 또렷하다.
 const SCALE = 0.00004, LENGTH = 1.9;
 
+/** 바퀴 넷을 제자리에 놓아 한 덩어리로 묶는다. 구르고 꺾이는 것은 WHEEL_TURN이 그릴 때 계산한다. 순서: 앞 좌우, 뒤 좌우 */
+function joinWheels(front, rear, seats) {
+    const list = [front, front, rear, rear], total = list.reduce((n, g) => n + g.attributes.position.count, 0), joined = new THREE.BufferGeometry();
+    const position = new Float32Array(total * 3), normal = new Int8Array(total * 4), info = new Uint8Array(total * 4), which = new Uint8Array(total), index = [];
+    let from = 0;
+    list.forEach((g, i) => {
+        const { x, y, z, side } = seats[i], p = g.attributes.position, n = g.attributes.normal.array, near = g.index.array;
+        for (let k = 0; k < p.count; k++) { position.set([p.array[k * 3] + x, p.array[k * 3 + 1] + y, p.array[k * 3 + 2] * side + z], (from + k) * 3); normal.set([n[k * 4], n[k * 4 + 1], Math.max(-127, n[k * 4 + 2]) * side, 0], (from + k) * 4); }
+        info.set(g.attributes.aInfo.array.subarray(0, p.count * 4), from * 4); which.fill(i, from, from + p.count);
+        for (let k = 0; k < near.length; k += 3) index.push(from + near[k], from + near[k + (side > 0 ? 1 : 2)], from + near[k + (side > 0 ? 2 : 1)]); // 뒤집힌 쪽은 면의 앞뒤도 바꾼다
+        from += p.count;
+    });
+    joined.setAttribute('position', new THREE.BufferAttribute(position, 3)); joined.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
+    joined.setAttribute('aInfo', new THREE.BufferAttribute(info, 4, true)); joined.setAttribute('aWheel', new THREE.BufferAttribute(which, 1));
+    joined.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1));
+    return joined;
+}
+
 export async function loadRaceCar(url) {
     const file = await fetch(url);
     if (!file.ok) throw new Error(url + ' ' + file.status);
@@ -27,20 +45,13 @@ export async function loadRaceCar(url) {
         g.setIndex(new THREE.BufferAttribute(new Uint32Array(index.buffer, index.byteOffset, index.length), 1));
         return g;
     });
-    const { ground, wheels: seats } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, at))); // 바퀴 자리와 바닥 높이
-    const car = new THREE.Group(), shell = new THREE.Mesh(body), fittings = new THREE.Mesh(parts), wheels = [];
-    car.add(shell, fittings);
-    for (const [name, geometry] of [['front', front], ['rear', rear]]) for (const side of [1, -1]) {
-        const { x, y, inner: z } = seats[name], pivot = new THREE.Group(), wheel = new THREE.Mesh(geometry);
-        pivot.position.set(x, y, z * side);
-        pivot.scale.z = side;
-        pivot.add(wheel);
-        car.add(pivot);
-        wheels.push({ pivot, wheel, front: name === 'front', side });
-    }
+    const { ground, wheels: hubs } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, at))); // 바퀴 자리와 바닥 높이
+    const car = new THREE.Group(), shell = new THREE.Mesh(body), fittings = new THREE.Mesh(parts);
+    const seats = ['front', 'rear'].flatMap(name => [1, -1].map(side => ({ x: hubs[name].x, y: hubs[name].y, z: hubs[name].inner * side, side }))), wheels = new THREE.Mesh(joinWheels(front, rear, seats));
+    car.add(shell, fittings, wheels);
     const screen = glass ? new THREE.Mesh(glass) : null;
     if (screen) car.add(screen);
-    Object.defineProperty(car.userData, 'parts', { value: { shell, fittings, wheels, screen, ground, radius: [seats.front.r, seats.rear.r] } });
+    Object.defineProperty(car.userData, 'parts', { value: { shell, fittings, wheels, seats, screen, ground, radius: [hubs.front.r, hubs.rear.r] } });
     return car;
 }
 
@@ -78,7 +89,12 @@ function sidewallTexture() {
 
 const HEAD = `
 uniform vec3 uBase, uWave, uLine, uAccent, uRim, uBand, uPlate;
-uniform float uNight, uHeat, uStudio, uSplit, uGlow, uGround, uRadius, uSide;
+uniform float uNight, uHeat, uStudio, uSplit, uGlow, uGround;
+#ifdef CAR_WHEEL
+varying vec2 vWheel;
+#define uRadius vWheel.x
+#define uSide vWheel.y
+#endif
 uniform sampler2D uDecal, uWeave, uSidewall;
 varying vec3 vAt, vWay;
 varying vec4 vInfo;
@@ -155,6 +171,9 @@ diffuseColor.rgb = colour;
 metalnessFactor = metal;
 roughnessFactor = rough;`;
 
+/** 바퀴의 꼭짓점을 축을 중심으로 굴리고(uRoll.x) 앞바퀴는 꺾는다(uRoll.y). uSeats: 축의 자리와 좌우(±1) */
+const WHEEL_HEAD = 'attribute float aWheel; uniform vec4 uSeats[4]; uniform vec2 uRoll, uRadii; varying vec2 vWheel;\nvec3 rollWheel(vec3 p, vec4 seat) { float c = cos(uRoll.x), s = sin(uRoll.x), t = aWheel < 1.5 ? uRoll.y : 0.0, u = cos(t), v = sin(t); p = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z * seat.w); return vec3(u * p.x + v * p.z, p.y, u * p.z - v * p.x); }';
+
 function materialFor(kind, uniforms, lite, id) {
     const wheel = kind !== 'body', material = lite ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.04 });
     material.onBeforeCompile = shader => {
@@ -162,6 +181,10 @@ function materialFor(kind, uniforms, lite, id) {
         shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nattribute vec4 aInfo;\nvarying vec4 vInfo;\nvarying vec3 vAt, vWay;\nvarying float vSky;\nuniform sampler2D uShade; uniform vec4 uShadeArea; uniform float uNight, uWet;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = aInfo; vAt = position; vWay = normal;\n{ vec3 stand = (modelMatrix * vec4(position, 1.0)).xyz; float open = texture2D(uShade, (stand.xz - uShadeArea.xy) * uShadeArea.zw).r; vSky = mix(1.0, smoothstep(0.1, 0.85, open), (1.0 - uWet) * (1.0 - uNight)); }');
+        if (wheel) shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\n' + WHEEL_HEAD)
+            .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec4 seat = uSeats[int(aWheel + 0.5)]; vec3 restNormal = vec3(normal.xy, normal.z * seat.w); objectNormal = rollWheel(restNormal, seat);')
+            .replace('vAt = position; vWay = normal;', 'vAt = position - seat.xyz; vAt.z *= seat.w; vWay = restNormal; vWheel = vec2(aWheel < 1.5 ? uRadii.x : uRadii.y, -seat.w); transformed = seat.xyz + rollWheel(vAt, seat);');
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>' + HEAD)
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n{' + look(LIVERIES[id]) + '}')
@@ -195,7 +218,7 @@ function materialFor(kind, uniforms, lite, id) {
 let shared = null;
 /** 재질을 입히고 바퀴를 움직이는 조종기를 돌려준다. dressCar와 쓰는 법이 같다. */
 export function dressRaceCar(car, id, { lite }) {
-    const { shell, fittings, wheels, screen, ground, radius } = car.userData.parts, paint = LIVERIES[id], colour = hex => ({ value: new THREE.Color(hex).convertSRGBToLinear() });
+    const { shell, fittings, wheels, seats, screen, ground, radius } = car.userData.parts, paint = LIVERIES[id], colour = hex => ({ value: new THREE.Color(hex).convertSRGBToLinear() });
     shared ||= { weave: weaveTexture(), sidewall: sidewallTexture() };
     const decals = createDecals(id);
     const uniforms = {
@@ -203,8 +226,8 @@ export function dressRaceCar(car, id, { lite }) {
         uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSplit: { value: decals.split }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall },
     };
     shell.material = fittings.material = materialFor('body', uniforms, lite, id);
-    // 앞뒤 바퀴의 크기가 다른 차가 있어 넷을 따로 입힌다
-    for (const w of wheels) w.wheel.material = materialFor('wheel', { ...uniforms, uSide: { value: w.side > 0 ? -1 : 1 }, uRadius: { value: radius[w.front ? 0 : 1] } }, lite, id);
+    const roll = new THREE.Vector2();
+    wheels.material = materialFor('wheel', { ...uniforms, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
     if (screen) {
         screen.material = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.6 });
         screen.renderOrder = 2;
@@ -216,7 +239,7 @@ export function dressRaceCar(car, id, { lite }) {
             const rate = speed / (radius[0] / LENGTH * size);
             spin = (spin + Math.sign(rate) * Math.min(38, Math.abs(rate)) * dt) % (Math.PI * 2);
             turn += (-steer * 0.38 - turn) * Math.min(1, dt * 14);
-            for (const w of wheels) { w.wheel.rotation.z = spin; if (w.front) w.pivot.rotation.y = turn; }
+            roll.set(spin, turn);
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
         set band(value) { uniforms.uBand.value.set(value ?? paint.band).convertSRGBToLinear(); },

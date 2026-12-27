@@ -110,8 +110,11 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         add(ribbon(centre, verge(inner, rim), turf, { skip: i => paved(i) || pit(i) }), ribbon(centre, verge(rim, i => wall[i] + 0.4), sand, { skip: i => !sandy(i) && !sandy((i + 1) % n) }), ribbon(centre, verge(inner, i => wall[i] + 0.4), apron, { skip: i => !paved(i) || pit(i) }));
         add(ribbon(centre, i => strip([[side * wall[i], -0.14], [side * (wall[i] + 14), -0.5]]), turf, { skip: i => paved(i) || pit(i) }));
         // 방호벽: 두 줄로 튀어나온 가드레일, 직선에서는 콘크리트
-        const rail = paint('coastgrdrl', { color: 0x9ba1a6, side: THREE.DoubleSide }), block = paint('coastsegwall', { color: 0xa9aaa6, side: THREE.DoubleSide });
-        add(ribbon(centre, i => strip([[side * wall[i], 1.35], [side * (wall[i] - 0.16), 1.2], [side * wall[i], 1.03], [side * wall[i], 0.92], [side * (wall[i] - 0.16), 0.75], [side * wall[i], 0.56], [side * wall[i], 0.42], [side * (wall[i] - 0.16), 0.26], [side * wall[i], -0.3]]), rail, { skip: i => paved(i) || pit(i) }));
+        const rail = paint('coastgrdrl', { color: 0xffffff, side: THREE.DoubleSide }), block = paint('coastsegwall', { color: 0xa9aaa6, side: THREE.DoubleSide });
+        // 위에서 아래로: 골이 두 개씩 진 강판 두 줄, 그 밑은 안쪽으로 물러난 기둥 자리 (js/track-look.js의 armco가 이 순서로 칠한다)
+        const beams = [[0, 1.36], [-0.16, 1.26], [-0.05, 1.12], [-0.16, 0.98], [0, 0.88], [0.02, 0.82], [-0.14, 0.72], [-0.04, 0.58], [-0.14, 0.44], [0.02, 0.34], [0.12, 0.33], [0.12, -0.35]];
+        const rails = ribbon(centre, i => strip(beams.map(([out, up]) => [side * (wall[i] + out), up])), rail, { v: 1 / 11.6, skip: i => paved(i) || pit(i) }); if (side < 0) for (const m of rails) { const { uv } = m.geometry.attributes; for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k)); }
+        add(rails);
         add(ribbon(centre, i => strip([[side * (wall[i] - 0.25), -0.2], [side * (wall[i] - 0.12), 1.25], [side * (wall[i] + 0.3), 1.25], [side * (wall[i] + 0.3), -0.5]]), block, { skip: i => pit(i) ? !pitWall(i) : !paved(i), v: 1 / 12 }));
         if (side < 0) continue;
         // 피트: 갈라지는 길부터 차고 앞까지 이어진 바닥과 바깥벽(차고 앞은 건물이 벽이다)

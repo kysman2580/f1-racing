@@ -3,7 +3,7 @@ import { FIRST } from './draw-order.js';
 import { pickStep, pixelsPerUnit, simplify } from './detail.js';
 
 const STEPS = [0.025, 0.05, 0.1, 0.2, 0.3], MODEL = 1.9 / 8;   // 게임 속 거리로 잰 칸의 크기, 게임 속 길이 → 모형 길이
-const known = new WeakMap(), asked = new Map();                // 원본 → 줄인 모형들(바퀴 넷은 원본 둘을 나눠 쓴다), 번호 → 다 됐을 때 할 일
+const known = new WeakMap(), asked = new Map();                // 원본 → 줄인 모형들, 번호 → 다 됐을 때 할 일
 let helper = null, last = 0;
 
 function answer({ data: { id, step, index } }) { asked.get(id)(step, index); if (step === STEPS.length - 1) asked.delete(id); }
@@ -34,7 +34,7 @@ export class CarDetail {
     constructor(car, ready = () => {}) {
         const { shell, fittings, wheels } = car.userData.parts;
         this.car = car; this.step = -1;
-        this.meshes = [shell, fittings, ...wheels.map(w => w.wheel)].map(mesh => { mesh.renderOrder = FIRST.car; mesh.geometry.computeBoundingSphere(); prepare(mesh, ready); return { mesh, full: mesh.geometry }; });
+        this.meshes = [shell, fittings, wheels].map(mesh => { mesh.renderOrder = FIRST.car; mesh.geometry.computeBoundingSphere(); prepare(mesh, ready); return { mesh, full: mesh.geometry }; });
     }
     /** pixels: 그리는 화면의 높이. slack: 눈감아 줄 어긋남(점). 가까이서 찬찬히 볼 때는 작게 준다 */
     update(camera, pixels, slack) {
