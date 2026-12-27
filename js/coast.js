@@ -176,6 +176,8 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         const far = Math.sqrt(near), base = sum / all, away = ease(70, 520, far);
         let y = base - 0.7 - 2.6 * (1 - ease(22, 46, far)) + away * swell(x, z) * 46;
         y += ease(-2500, -4000, z) * (90 + 190 * swell(x * 0.6 + 900, z)) + ease(3500, 4500, Math.abs(x)) * 60 * swell(z, x);   // 멀리 산줄기
+        // 멀어질수록 잔 능선과 골이 생긴다
+        const fold = ease(240, 1000, far); if (fold > 0) y += fold * (26 * (1 - Math.abs(Math.sin(x * 0.0072 + 1.7 * Math.sin(z * 0.0041)))) + 13 * (1 - Math.abs(Math.sin(z * 0.013 - x * 0.006 + 1.3 * Math.sin(x * 0.009)))) - 14) * (0.35 + swell(x, z));
         const shore = ease(SHORE - 66, SHORE + 40, z);
         return mix(mix(y, Math.min(y, 0.4), ease(-60, 20, z)), -9, shore);
     };
@@ -315,6 +317,13 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         const kind = swell(q.x * 1.7 + 400, q.z * 1.7) + random() * 0.3 > 0.62 ? OLIVE : ASH; planted.push([q.x, height(q.x, q.z) - 0.4, q.z, kind, (kind === OLIVE ? 1.35 : 1.25) + random() * 0.75]);
     }
     for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 2.5 + random() ** 2 * 26)); if (shaded(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
+    // 언덕을 덮는 숲: 능선과 골을 따라 무리 지어 자란다
+    const wild = randomFrom(77), onLand = (x, z) => { const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL); return Math.min(...[0, 1, cols + 1, cols + 2].map(k => land.p[(r * (cols + 1) + c + k) * 3 + 1])); }; // 땅은 칸마다 평평해 실제 면에 맞춘다
+    for (let tries = 0, left = lite ? 600 : 2000; left > 0 && tries < 40000; tries++) {
+        const q = { x: -4300 + wild() * 8600, z: -4000 + wild() * 3800 };
+        if (swell(q.x * 2.1 + 300, q.z * 2.1) + wild() * 0.12 < 0.6 || shaded(q) || !clearOf(q.x, q.z, 210)) continue;
+        planted.push([q.x, onLand(q.x, q.z) - 0.5, q.z, wild() < 0.6 ? OLIVE : ASH, 1.7 + wild() * 1.3]); left--;
+    }
     for (let i = planted.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [planted[i], planted[k]] = [planted[k], planted[i]]; }
     const grove = plantGrove(planted, { lite, anisotropy, random }); add(grove.mesh);
 
@@ -330,7 +339,18 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     const legs = new Pile(); for (const s of [-1, 1]) for (let k = 0; k < 10; k++) legs.box(hub[0] + s * (26 - k * 2.6), k * 7.1 - 2, hub[2] - 5, 2.4, 7.6, 2.4, 0, 0.8); legs.box(hub[0], -9, hub[2], 74, 10.4, 40, 0, 0.7); const house = [3560, 210]; for (let k = 0; k < 12; k++) legs.box(house[0], k * 5 - 3, house[1], 13 - k * 0.55, 5, 13 - k * 0.55, 0, k % 4 < 2 ? [0.95, 0.95, 0.93] : [0.75, 0.12, 0.1]); legs.box(house[0], 57, house[1], 9, 5, 9, 0, 0.3); legs.box(house[0], -9, house[1], 60, 8, 60, 0, 0.5); add(legs.mesh(paint('coastlegs', { vertexColors: true })));
     lamp(house[0], 60, house[1], 46, [1, 0.9, 0.7]);
     for (let i = 0; i < (lite ? 380 : 900); i++) { const a = random(), x = -7000 + a * 14000, hill = 60 + 150 * (0.5 + 0.5 * Math.sin(x * 0.0011 + 1)) * random() ** 2; lamp(x, hill * 0.6, 5200 + random() * 500, 9 + random() * 9, random() < 0.75 ? WARM : COOL); } // 만 건너편
-    const ridge = new Pile(); for (let k = 0; k <= 60; k++) { const x = -9000 + k * 300, h = 130 + 150 * swell(x, 900) + 60 * Math.sin(k * 1.7); ridge.point(x, SEA - 5, 5900); ridge.point(x, h, 6100); if (k) ridge.quad(k * 2 - 2, k * 2, k * 2 - 1, k * 2 + 1); } add(ridge.mesh(paint('coastridge', { color: 0x1c2733, side: THREE.DoubleSide })));
+    // 만 건너편의 산줄기 세 겹. 멀수록 하늘빛에 묻힌다
+    const ridge = new Pile(), RIDGES = 3, SPAN = 420;
+    for (let layer = 0; layer < RIDGES; layer++) for (let k = 0; k <= SPAN; k++) {
+        const x = -11000 + k * 22000 / SPAN, q = x + layer * 5200, crest = (a, b) => 1 - Math.abs(Math.sin(q * a + b)), z = 5900 + layer * 350;
+        const h = (70 + layer * 110) * (0.55 + 0.9 * swell(q * 0.7, layer * 900)) + 95 * crest(0.0011, layer) + 38 * crest(0.0043, 1.3 * Math.sin(q * 0.002)) + 13 * crest(0.017, 1.1 * Math.sin(q * 0.007)) + 5 * Math.sin(q * 0.061);
+        const low = ridge.point(x, SEA - 5, z, layer, 0); ridge.point(x, h, z + 200, layer, 1); if (k) ridge.quad(low - 2, low, low - 1, low + 1);
+    }
+    const hills = ridge.mesh(new THREE.ShaderMaterial({
+        uniforms: { uNight: NIGHT, uWet: WET, fogColor: { value: new THREE.Color() } }, side: THREE.DoubleSide,
+        vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 vAt; uniform float uNight, uWet; uniform vec3 fogColor; void main() { float deep = (0.42 - vAt.x * 0.12) * (0.55 + 0.45 * vAt.y) * (1.0 - uWet); gl_FragColor = vec4(fogColor * mix(vec3(1.0) - deep * vec3(1.15, 0.95, 0.72), vec3(1.0 - deep * 1.2), uNight), 1.0); }',
+    })); add(hills);
 
     /** 밤에만 켜지는 불빛들 */
     const points = (list, pulse) => {
@@ -352,6 +372,6 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         clear: (x, z, side) => { let best = 1e12, i = 0; for (let k = 0; k < n; k += 2) { const d = (centre[k].x - x) ** 2 + (centre[k].z - z) ** 2; if (d < best) { best = d; i = k; } } const c = centre[i], lat = side * ((side < 0 ? left[i] : inPits(i) && !pitWall(i) ? edge(i) : right[i]) + 1.6); return [c.x - c.fz * lat, c.y, c.z + c.fx * lat]; },
         /** 나무를 일부만 그린다 */
         thin(share) { grove.mesh.geometry.instanceCount = Math.round(planted.length * share); },
-        update(time, fog, sun, ambient, eye) { palmRows.forEach(r => r.view(eye)); grove.update(fog, sun, ambient); neon.update(time, fog); outfield.update(time); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
+        update(time, fog, sun, ambient, eye) { palmRows.forEach(r => r.view(eye)); grove.update(fog, sun, ambient); neon.update(time, fog); outfield.update(time); const u = sea.material.uniforms; u.uTime.value = time % 1000; u.fogColor.value.copy(fog.color); u.fogNear.value = fog.near; u.fogFar.value = fog.far * 1.6; hills.material.uniforms.fogColor.value.copy(fog.color); party.material.uniforms.uTime.value = time % 1000; wheel.children.forEach(c => { c.rotation.z = time * 0.03; }); },
     };
 }

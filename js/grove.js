@@ -43,16 +43,18 @@ export function plantGrove(places, { lite, anisotropy, random }) {
             }`,
         fragmentShader: `uniform sampler2D uColour, uAlpha, uShape; uniform vec3 uSunAt, uSun, uSky, uGround, fogColor; uniform float uNight, uWet, fogNear, fogFar;
             varying vec2 vA, vB; varying float vMix, vFar, vTint, vWarm; varying vec3 vRight, vToward, vPool, vLamp;
+            // 한 그루 안에서는 vMix가 같다. 섞을 필요가 없으면 한 장만 읽는다
+            vec3 seen(sampler2D map) { return vMix <= 0.0 ? texture2D(map, vA).rgb : vMix >= 1.0 ? texture2D(map, vB).rgb : mix(texture2D(map, vA).rgb, texture2D(map, vB).rgb, vMix); }
             void main() {
-                float a = mix(texture2D(uAlpha, vA).r, texture2D(uAlpha, vB).r, vMix);
+                float a = seen(uAlpha).r;
                 if (a < mix(0.46, 0.2, smoothstep(40.0, 320.0, vFar))) discard;
-                vec3 c = mix(texture2D(uColour, vA).rgb, texture2D(uColour, vB).rgb, vMix), s = mix(texture2D(uShape, vA).rgb, texture2D(uShape, vB).rgb, vMix);
+                vec3 c = seen(uColour), s = seen(uShape);
                 c = pow(c, vec3(2.2)); c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.86), 0.42 * uNight); // 전등 아래의 잎은 낮처럼 짙은 초록이 아니다
                 c *= vTint * mix(vec3(0.9, 1.0, 0.95), vec3(1.16, 1.02, 0.8), vWarm);
                 vec2 n = s.xy * 2.0 - 1.0; vec3 normal = normalize(vRight * n.x + vec3(0.0, n.y + 0.25, 0.0) + vToward * sqrt(max(0.05, 1.0 - dot(n, n))));
                 float open = s.z, thin = 0.35; // 잎은 빛을 조금 통과시킨다
                 vec3 light = mix(uGround, uSky, normal.y * 0.5 + 0.5) * mix(1.0, 0.42, uNight) * (0.25 + 0.75 * open);
-                light += uSun * mix(1.0, 0.03, uNight) * max(0.0, (dot(normal, uSunAt) + thin) / (1.0 + thin)) * open;
+                light += uSun * mix(1.0, 0.1, uNight) * max(0.0, (dot(normal, uSunAt) + thin) / (1.0 + thin)) * open;
                 light += vPool * uNight * 0.72 * (0.3 + 2.3 * max(0.0, (dot(normal, vLamp) + thin) / (1.0 + thin))) * (0.3 + 0.7 * open);
                 gl_FragColor = vec4(c * light * (1.0 - 0.25 * uWet), 1.0);
                 #include <tonemapping_fragment>
