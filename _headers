@@ -1,2 +1,7 @@
 /assets/circuits/*
   Cache-Control: public, max-age=604800
+
+# 지도(.glb)는 원래 종류로 보내면 서버가 압축하지 않는다. 압축해 주는 종류로 알린다. 게임은 종류를 보지 않고 내용만 읽는다
+/assets/map/*
+  ! Content-Type
+  Content-Type: application/wasm
