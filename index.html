@@ -1836,7 +1836,7 @@
         function reportProgress(part, e) {
             const total = part === 'track' ? (IS_TOUCH ? 6e6 : 8.5e6) : 1.3e6;
             loadProgress[part] = Math.min(1, e.loaded / (e.lengthComputable && e.total ? e.total : total));
-            const all = loadProgress.track * 0.86 + loadProgress.car * 0.14;
+            const all = loadProgress.track > 0.99 ? 1 : loadProgress.track * 0.86 + loadProgress.car * 0.14; // 지형을 다 받으면 준비 단계다. 차는 미리 받아 둔 경우 알려 오지 않는다
             document.getElementById('loadBar').style.transform = 'scaleX(' + all.toFixed(3) + ')';
             document.getElementById('loadingText').textContent = all < 0.99 ? t('Loading the circuit… {percent}%', { percent: Math.round(all * 100) }) : t('Preparing the circuit…');
         }
