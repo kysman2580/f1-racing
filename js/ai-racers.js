@@ -1,8 +1,10 @@
 // AI 상대 차량. 레이싱 라인을 따라 달리면서 코너마다 한 번씩 작전을 정한다.
 //   defend: 뒤차가 붙으면 코너 안쪽을 막는다 (코너가 조금 느려진다)
 //   dive:   앞차 안쪽으로 늦게 브레이크를 밟고 들어간다
+//   counter: 코너에서 안쪽을 내주면 바깥으로 크게 돌아 탈출에서 되받아친다
 //   mistake: 브레이크가 너무 늦어 바깥으로 밀려난다. 뒤에서 압박하면 더 자주 나온다
 import { HALF_LENGTH, halfWidthOf, overlap } from './car-contact.js';
+import { balancePace } from './race-pace.js';
 import { YELLOW_AFTER, YELLOW_BEFORE } from './stewards.js';
 import { Tyres } from './tyres.js';
 
@@ -38,6 +40,8 @@ const BOXES = [0, 1, 3, 4, 5]; // 2번 정비 칸은 플레이어 자리. 여섯
 const TIGHT_RADIUS = 210;  // 이보다 급하면 작전을 거는 코너로 본다
 const DIVE_DELAY = 9;      // 늦게 브레이크를 밟는 거리
 const MISTAKE_DELAY = 24;
+const COUNTER_SECONDS = 2.2, COUNTER_GRIP = 1.22; // 되받아치는 동안과, 그동안의 가속
+const LATE_SECONDS = 1.1, LATE_GRIP = 0.8;        // 늦게 브레이크를 밟고 들어간 차는 탈출이 느리다
 const GRID_GAP = 16;
 const SPIN_SHARE = 0.16;   // 브레이크 실수 가운데 스핀으로 번지는 몫
 const SPIN_TURN = 1.7, SPIN_REST = 2.6; // 한 바퀴 도는 시간과, 다시 출발하기까지 서 있는 시간(초)
@@ -47,6 +51,7 @@ export class AIRacers {
     /** pitLane을 주면 타이어가 닳고 피트에 들어간다. */
     constructor(line, level, grid = openGrid(), pitLane = null) {
         this.line = line;
+        this.level = level;
         this.pitLane = pitLane;
         this.events = [];
         this.pitGuests = []; // 피트에 있는 플레이어
@@ -79,6 +84,11 @@ export class AIRacers {
                 patience: 0.62 + Math.random() * 0.25, // 이만큼 닳으면 피트에 들어간다
                 box: BOXES[i % BOXES.length],
                 pit: null,
+                effort: 1,   // 멀리 떨어졌을 때 서두르거나 여유를 부리는 몫 (race-pace.js)
+                stops: 0,    // 피트에 들른 횟수
+                chased: null, // 코너에 들어설 때 바로 뒤에 있던 차
+                counter: 0,  // 되받아치는 남은 시간(초)
+                late: 0,     // 늦은 브레이크 탓에 탈출이 느린 남은 시간(초)
                 overtake: 0, // 남은 추월 모드(초)
                 nudged: 0,   // 플레이어가 뒤에서 받은 뒤 남은 시간(초). 같은 충돌을 여러 번 세지 않는다
                 pose: {},
@@ -95,8 +105,11 @@ export class AIRacers {
     step(dt, raceTime, player, finishDistance) {
         const others = [...this.cars, player];
         this.events = [];
+        if (player.me) balancePace(this.cars, player, this.level, dt);
         for (const car of this.cars) {
             if (car.nudged > 0) car.nudged -= dt;
+            if (car.counter > 0) car.counter -= dt;
+            if (car.late > 0) car.late -= dt;
             if (raceTime < car.reaction) continue;
             if (car.pit) { this.drivePits(car, dt); continue; }
             const s = this.line.wrap(car.progress);
@@ -114,12 +127,12 @@ export class AIRacers {
             let target = car.profile[delay ? this.line.indexAt(this.line.wrap(s - delay)) : i];
             if (inCorner && plan === 'mistake') target *= 0.8;
             else if (inCorner && plan === 'defend') target *= 0.97;
-            if (target < car.top * 0.99) target *= grip;
+            if (target < car.top * 0.99) target *= grip * car.effort;
             if (yellow) target = Math.min(target * 0.86, car.top * 0.8);
             // 추월 모드는 직선에서만 쓴다.
             const straight = !yellow && target >= car.top * 0.99, boosting = straight && car.overtake > 0;
             const towed = straight && others.some(o => { const gap = this.gap(car.progress, o.progress); return gap > 6 && gap < 48 && Math.abs(o.lateral - car.lateral) < 4; });
-            const top = car.top * (1 + (boosting ? 0.05 : 0) + (towed ? 0.04 : 0));
+            const top = car.top * (1 + (boosting ? 0.05 : 0) + (towed ? 0.04 : 0)) * (1 + (car.effort - 1) * 0.7);
             if (straight) target = top;
             if (boosting) car.overtake -= dt;
 
@@ -168,7 +181,7 @@ export class AIRacers {
             car.lateral += car.side * dt;
 
             if (car.finishTime !== null) target = Math.min(target, 90);
-            if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * grip * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
+            if (car.speed < target) car.speed = Math.min(target, car.speed + car.accel * grip * (car.counter > 0 ? COUNTER_GRIP : car.late > 0 ? LATE_GRIP : 1) * Math.pow(Math.max(0.02, 1 - car.speed / (top * 1.02)), 0.62) * dt);
             else {
                 if (plan === 'mistake' && !car.lockup && car.speed > target + 8) {
                     car.lockup = 0.9;
@@ -277,6 +290,7 @@ export class AIRacers {
         const d = this.line.wrap(car.progress) - this.pitLane.entry;
         car.pit = this.pitLane.start({ d, lateral: car.lateral - 3, speed: car.speed, box: car.box });
         car.pit.progress = car.progress - d;
+        car.stops++; car.chased = null;
         car.corner = car.plan = null;
         car.lockup = 0;
         this.events.push({ type: 'pit', racer: car });
@@ -308,7 +322,15 @@ export class AIRacers {
     planCorner(car, s, raceTime, others) {
         if (car.corner) {
             const past = this.line.wrap(s - car.corner.start);
-            if (past > car.corner.length && past < this.line.length / 2) { car.corner = car.plan = null; car.lockup = 0; }
+            // 안쪽으로 들어온 차가 앞으로 나갔으면, 그 차가 바깥으로 밀리는 사이 빨리 가속한다
+            if (car.chased && past < car.corner.length + 40 && car.counter <= 0 && car.plan !== 'mistake' && !car.chased.pit) {
+                const lost = this.gap(car.progress, car.chased.progress);
+                if (lost > 1 && lost < 22) { car.counter = COUNTER_SECONDS; this.events.push({ type: 'counter', racer: car, against: car.chased }); car.chased = null; }
+            }
+            if (past > car.corner.length && past < this.line.length / 2) {
+                if (car.plan === 'dive') car.late = LATE_SECONDS;
+                car.chased = null;
+                car.corner = car.plan = null; car.lockup = 0; }
             // 막으려는 쪽에 뒤차가 이미 들어와 있으면 비워 둔다.
             else if (car.plan === 'defend' && others.some(o => {
                 const gap = this.gap(car.progress, o.progress);
@@ -328,6 +350,7 @@ export class AIRacers {
             else if (-gap < close) { close = -gap; behind = o; }
         }
         const pressed = close < 10 + car.speed * 0.45;
+        car.chased = pressed ? behind : null;
         if (Math.random() < car.errors * (pressed ? 1.8 : 1)) car.plan = 'mistake';
         else if (!this.underYellow(s) && ahead < 12 + car.speed * 0.2 && Math.random() < car.attack) car.plan = 'dive';
         else if (pressed && Math.random() < car.defend) {

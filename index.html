@@ -2321,6 +2321,8 @@
         const towerOrder = new Map(); // 차 → { place, moved, left }
         let calledPosition = 0, positionHeld = 0;
         let bestsKey = '';          // 지금 베스트가 어느 차·모드의 기록인지
+        let overtakes = 0;          // 플레이어가 앞지른 차의 수
+        let pitStops = 0;           // 플레이어가 타이어를 간 횟수
         let racers = null;          // AIRacers (타임어택이면 null)
         let raceClock = 0;          // 소등 후 경과 시간(초)
         let raceFinished = false;
@@ -2398,6 +2400,7 @@
             const others = racers.cars.filter(c => c.pit);
             if (pitLane.step(SIM_STEP, pitRun, others.map(c => c.pit))) {
                 tyres.fit(pitChoice);
+                pitStops++;
                 showTyreColor();
                 buzz(60);
             }
@@ -2626,6 +2629,7 @@
                 if (type === 'spin' && gap > YELLOW_BEFORE) radio.say('spin', t('{name} has spun. Watch for yellow flags.', { name: racer.name }), { every: 10 });
                 else if (type === 'mistake' && gap > 0 && gap < 130) radio.say('mistake', t('{name} locked up! Go for it!', { name: racer.name }), { urgent: true, every: 8 });
                 else if (type === 'pit' && Math.abs(gap) < 260) radio.say('rivalpit', t(gap > 0 ? '{name} ahead is going into the pits.' : '{name} behind is going into the pits.', { name: racer.name }), { every: 15 });
+                else if (type === 'counter' && against.me) radio.say('counter', t('{name} is fighting back on the exit!', { name: racer.name }), { urgent: true, every: 14 });
                 else if (type === 'defend' && against.me) radio.say('blocking', t('{name} is covering the inside. Try the outside.', { name: racer.name }), { every: 25 });
             }
             positionHeld = playerPosition === calledPosition ? 0 : positionHeld + dt;
@@ -2635,6 +2639,7 @@
                 const gap = next && control.gap(next, standings[playerPosition - 1]);
                 radio.say('position', playerPosition === 1 ? t('We are leading the race!') : !calledPosition ? t('We are P{place}. {name} is ahead.', { place: playerPosition, name: next.name })
                     : gained ? t('Good move, P{place}.', { place: playerPosition }) + (gap ? ' ' + t('{name} is {gap}s ahead.', { name: next.name, gap: gap.toFixed(1) }) : '') : t('We lost a place. P{place}.', { place: playerPosition }), { every: 6 });
+                if (gained) overtakes += calledPosition - playerPosition;
                 calledPosition = playerPosition;
             }
             if (laps > 1 && lapCount === laps && hasLeftFinishLine) radio.say('final', t('Final lap. Push!'), { every: 1e6, urgent: true });
@@ -2752,6 +2757,7 @@
             cockpit.setVehicle(selectedVehicleId);
             if (!IS_TOUCH || CAMERA_MODES[cameraMode] === 'Cockpit') needSeat(); // 휴대폰은 1인칭을 켤 때만 받는다
             passing.clear();
+            pitStops = overtakes = 0;
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid || openGrid(RIVALS), longRace() ? pitLane : null) : null;
             tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
             pitRun = null;
@@ -2840,7 +2846,7 @@
             tow += Math.max(-dt / 1.3, Math.min(dt / 0.7, pull - tow));
 
             if (racers && lightsOutHappened) {
-                racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true }, Number(raceOptions.laps) * trackLine.length);
+                racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true, pit: !!pitRun, stops: pitStops }, Number(raceOptions.laps) * trackLine.length);
                 racers.pitGuests = pitRun ? [pitRun] : [];
                 if (!pitRun) hitRivals();
                 if (tyres) updateTyres();
@@ -2964,7 +2970,7 @@
             radio.reset();
             startFinale({
                 title: playerPosition === 1 ? t('🏆 You win!') : t('Finished P{place}', { place: playerPosition }),
-                desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : '') + (penalty ? ' · ' + t('Includes a {n}s penalty', { n: penalty }) : ''),
+                desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (overtakes ? ' · ' + t('Overtakes {n}', { n: overtakes }) : '') + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : '') + (penalty ? ' · ' + t('Includes a {n}s penalty', { n: penalty }) : ''),
                 rows: standings.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
                 next: t('Race again'),
             });

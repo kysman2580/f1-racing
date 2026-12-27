@@ -105,6 +105,8 @@ const KO = {
     'Fastest lap! {time}': '가장 빠른 랩이에요! {time}', '{name} has the fastest lap, {time}.': '{name}, 가장 빠른 랩 {time}.',
     'Overtake mode on. Use ERS to pass {name}.': '추월 모드 켜졌어요. ERS로 {name}, 제쳐요!', '{name} behind has overtake mode. Defend!': '뒤에 {name}, 추월 모드예요. 막아요!',
     '{name} locked up! Go for it!': '{name}, 브레이크 실수! 지금이에요!', '{name} ahead is going into the pits.': '앞차 {name}, 피트로 들어가요.', '{name} behind is going into the pits.': '뒤차 {name}, 피트로 들어가요.',
+    '{name} is fighting back on the exit!': '{name}, 탈출에서 되받아쳐요!',
+    'Overtakes {n}': '추월 {n}번',
     '{name} is covering the inside. Try the outside.': '{name}, 안쪽을 막고 있어요. 바깥쪽을 노려요.',
     'We are leading the race!': '우리가 선두예요!', 'We are P{place}. {name} is ahead.': '현재 {place}위. 앞차는 {name}.', 'Good move, P{place}.': '좋아요, {place}위!', '{name} is {gap}s ahead.': '앞차 {name}, {gap}초 차이.',
     'We lost a place. P{place}.': '순위를 내줬어요. {place}위.', 'Final lap. Push!': '마지막 랩이에요. 힘내요!', 'Battery is empty. Braking recharges it.': '배터리가 비었어요. 브레이크를 밟으면 충전돼요.',
