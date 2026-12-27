@@ -24,3 +24,15 @@ test('예선과 관전처럼 플레이어가 없으면 제 속도로 달린다',
     for (let i = 1; i < 600; i++) race.step(1 / 60, i / 60, { progress: -1e6, lateral: 1e3, speed: 0, halfWidth: 0 }, 1e9);
     assert.ok(race.cars.every(c => c.effort === 1));
 });
+test('코너에서 플레이어에게 앞질리면 되받아친다', () => {
+    const line = buildCircuit('spa').line, race = new AIRacers(line, 'normal', openGrid(5)), [me] = race.cars, corner = race.corners.find(c => c.length > 80);
+    race.cars = [me];
+    Object.assign(me, { progress: corner.start + 30, lateral: 0, speed: 60, corner, plan: null });
+    // 플레이어 정보는 게임에서처럼 스텝마다 새 물건이다
+    const player = gap => ({ progress: me.progress + gap, lateral: 6, speed: 70, halfWidth: 1.9, me: true, stops: 0 });
+    me.chased = player(-10);
+    race.step(1 / 60, 30, player(-4), 1e9);
+    assert.equal(me.counter, 0);
+    race.step(1 / 60, 30.1, player(5), 1e9);
+    assert.ok(me.counter > 0); assert.deepEqual(race.events.map(e => [e.type, e.against.me]), [['counter', true]]);
+});

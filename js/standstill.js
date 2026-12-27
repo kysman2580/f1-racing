@@ -4,7 +4,6 @@ export function standStill(stage) {
     const movers = [];
     stage.updateMatrixWorld(true);
     (function rest(o) { if (o.userData.moving) { movers.push(o); return; } o.matrixAutoUpdate = false; o.children.forEach(rest); })(stage);
-    const all = stage.updateMatrixWorld;
-    /** force: 무대를 통째로 다시 계산해 달라는 부탁 */
-    stage.updateMatrixWorld = function (force) { if (force) all.call(this, true); else for (const o of movers) o.updateMatrixWorld(); };
+    // 장면은 매 프레임 자식에게 '모두 다시 계산하라'(force)고 시킨다. 무대는 늘 원점에 있으니 따르지 않아도 된다
+    stage.updateMatrixWorld = () => { for (const o of movers) o.updateMatrixWorld(); };
 }

@@ -110,6 +110,7 @@ export class AIRacers {
             if (car.nudged > 0) car.nudged -= dt;
             if (car.counter > 0) car.counter -= dt;
             if (car.late > 0) car.late -= dt;
+            if (car.chased?.me) car.chased = player; // 플레이어 정보는 스텝마다 새로 온다. 코너에 들어설 때의 것을 계속 보면 앞질린 줄 모른다
             if (raceTime < car.reaction) continue;
             if (car.pit) { this.drivePits(car, dt); continue; }
             const s = this.line.wrap(car.progress);
@@ -329,8 +330,9 @@ export class AIRacers {
             }
             if (past > car.corner.length && past < this.line.length / 2) {
                 if (car.plan === 'dive') car.late = LATE_SECONDS;
-                car.chased = null;
-                car.corner = car.plan = null; car.lockup = 0; }
+                car.corner = car.plan = car.chased = null;
+                car.lockup = 0;
+            }
             // 막으려는 쪽에 뒤차가 이미 들어와 있으면 비워 둔다.
             else if (car.plan === 'defend' && others.some(o => {
                 const gap = this.gap(car.progress, o.progress);

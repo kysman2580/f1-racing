@@ -87,14 +87,18 @@ export function enterFullscreen() {
     }
 }
 
-let wakeLock = null;
+let wakeLock = null, awake = false;
 /** 주행 중에 화면이 꺼지지 않게 한다. */
 export async function keepAwake(on) {
+    awake = on;
     if (!IS_TOUCH || !navigator.wakeLock) return;
     try {
         if (on && (!wakeLock || wakeLock.released)) wakeLock = await navigator.wakeLock.request('screen');
         else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
     } catch (e) { /* 배터리 절약 모드 등 */ }
 }
+
+// 다른 앱에 다녀오면 풀려 있다
+if (IS_TOUCH) document.addEventListener('visibilitychange', () => { if (awake && !document.hidden) keepAwake(true); });
 
 export const buzz = ms => { if (IS_TOUCH && navigator.vibrate) navigator.vibrate(ms); };

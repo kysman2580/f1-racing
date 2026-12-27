@@ -2320,8 +2320,9 @@
         let towerTime = 0;
         const towerOrder = new Map(); // 차 → { place, moved, left }
         let calledPosition = 0, positionHeld = 0;
-        let bestsKey = '';          // 지금 베스트가 어느 차·모드의 기록인지
-        let overtakes = 0;          // 플레이어가 앞지른 차의 수
+        let bestsKey = '';          // 지금 베스트가 어느 서킷·차·모드의 기록인지
+        let overtakes = 0;          // 플레이어가 코스에서 앞지른 차의 수
+        let wereAhead = [];         // 순위를 마지막으로 셌을 때 앞에 있던 차들: [차, 그때까지 피트에 들른 횟수]
         let pitStops = 0;           // 플레이어가 타이어를 간 횟수
         let racers = null;          // AIRacers (타임어택이면 null)
         let raceClock = 0;          // 소등 후 경과 시간(초)
@@ -2608,6 +2609,13 @@
             if (kind === 'green') flagTimer = setTimeout(() => { el.className = ''; }, 1800);
         }
 
+        /** 앞에 있다가 뒤로 간 차를 센다. 피트에 들어가서 순위가 내려간 차는 앞지른 것이 아니다 */
+        function countOvertakes() {
+            const ahead = standings.slice(0, playerPosition - 1);
+            overtakes += wereAhead.filter(([car, stops]) => !ahead.includes(car) && car.stops === stops).length;
+            wereAhead = ahead.map(car => [car, car.stops]);
+        }
+
         /** 레이스 이벤트를 추월 모드와 팀 라디오로 옮긴다. */
         function directRace(dt) {
             const laps = Number(raceOptions.laps);
@@ -2639,7 +2647,7 @@
                 const gap = next && control.gap(next, standings[playerPosition - 1]);
                 radio.say('position', playerPosition === 1 ? t('We are leading the race!') : !calledPosition ? t('We are P{place}. {name} is ahead.', { place: playerPosition, name: next.name })
                     : gained ? t('Good move, P{place}.', { place: playerPosition }) + (gap ? ' ' + t('{name} is {gap}s ahead.', { name: next.name, gap: gap.toFixed(1) }) : '') : t('We lost a place. P{place}.', { place: playerPosition }), { every: 6 });
-                if (gained) overtakes += calledPosition - playerPosition;
+                countOvertakes();
                 calledPosition = playerPosition;
             }
             if (laps > 1 && lapCount === laps && hasLeftFinishLine) radio.say('final', t('Final lap. Push!'), { every: 1e6, urgent: true });
@@ -2758,6 +2766,7 @@
             if (!IS_TOUCH || CAMERA_MODES[cameraMode] === 'Cockpit') needSeat(); // 휴대폰은 1인칭을 켤 때만 받는다
             passing.clear();
             pitStops = overtakes = 0;
+            wereAhead = [];
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid || openGrid(RIVALS), longRace() ? pitLane : null) : null;
             tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
             pitRun = null;
@@ -2789,7 +2798,9 @@
             endShow();
             setPaused(true);
             paused = false;
-            document.body.classList.remove('racing');
+            document.body.classList.remove('racing', 'pitting', 'offtrack', 'tow', 'overtake');
+            document.getElementById('pitPanel').hidden = true;
+            for (const id of ['raceToast', 'slipstream']) document.getElementById(id).classList.remove('show', 'on');
             keepAwake(false);
             for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
             document.getElementById('raceEndBtnWrap').classList.remove('visible');
@@ -2806,6 +2817,7 @@
             playerPhysics.speed = 0;
             playerPhysics.velocity.set(0, 0, 0);
             playerPhysics.gear = 1;
+            _heldAt.copy(player.position); // 벽 너머에서 돌아온 것을 벽을 뚫은 것으로 보지 않게
             snapCameraToStartView();
             snapPoses();
         }
@@ -2955,6 +2967,7 @@
 
         function finishRace() {
             raceFinished = true;
+            countOvertakes(); // 결승선 바로 앞에서 앞지른 차까지
             const total = Number(raceOptions.laps) * trackLine.length;
             const me = { me: true, name: playerNickname || 'YOU', progress: total, finishTime: raceClock };
             if (control.entry(me).sectors < Number(raceOptions.laps) * 3) control.lap(me, raceClock); // 마지막 랩은 결승선에서 바로 끝나 아직 적히지 않았다
@@ -3040,8 +3053,8 @@
             lapCount = 1;
             nextSplit = 1;
             // 다시 시작해도 같은 차라면 아직 등록하지 않은 베스트를 유지한다.
-            // 레이스와 타임어택은 차 성능이 달라 섞지 않는다.
-            const key = selectedVehicleId + ' ' + raceOptions.mode;
+            // 레이스와 타임어택은 차 성능이 다르고 서킷마다 길이가 달라 섞지 않는다.
+            const key = [circuit.id, selectedVehicleId, raceOptions.mode].join(' ');
             if (bestsKey !== key) {
                 bestsKey = key;
                 bestLapTime = null;
@@ -3461,10 +3474,10 @@
                 });
             });
 
-            document.querySelectorAll('.race-options [role=group]').forEach(set => {
+            document.querySelectorAll('.race-options [data-option]').forEach(set => {
                 const name = set.dataset.option;
                 const sync = () => {
-                    document.querySelectorAll('.race-options [role=group]').forEach(f => {
+                    document.querySelectorAll('.race-options [data-option]').forEach(f => {
                         f.classList.toggle('off', raceOptions.mode !== 'race' && ['level', 'laps', 'quali', 'weather'].includes(f.dataset.option) || f.dataset.option === 'tyre' && !longRace());
                         f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(raceOptions[f.dataset.option] === b.dataset.value)));
                     });
@@ -4175,7 +4188,7 @@
                 }
             }
             const posStr = racers ? playerPosition + ' / ' + standings.length : '1';
-            document.getElementById('positionWrap').style.visibility = racers ? 'visible' : 'hidden';
+            document.getElementById('positionWrap').style.visibility = racers ? '' : 'hidden'; // visible이라고 적으면 숨긴 계기판 위로 혼자 드러난다
             let gapStr = '', delta = null;
             if (racers && !raceFinished && standings.length) {
                 const other = standings[playerPosition === 1 ? 1 : playerPosition - 2];
