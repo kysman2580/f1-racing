@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { outsideOfCorners } from './coast-path.js';
+import { DECK, DEEP, buildDeck } from './deck.js';
 import { Pile, paint, randomFrom } from './pile.js';
 import { pickDecks } from './seating.js';
 import { NIGHT } from './track-look.js';
 
 // 해안 서킷의 방호벽 너머: 나무를 비추는 정원 조명, 천막이 늘어선 관람 데크, 언덕길의 가로등, 하늘을 훑는 빛줄기.
 // 불빛은 모두 미리 굽는 불빛 지도(pool)와 점(lamp)이라 늘려도 매 프레임의 일이 늘지 않는다.
-const TINTS = [[1, 0.6, 0.26], [0.2, 0.8, 0.72], [1, 0.72, 0.4], [0.5, 0.36, 1]], WARM = [1, 0.7, 0.36];
-const DECK = 34, DEEP = 15, OUT = 13;          // 데크의 길이와 깊이, 방호벽에서 떨어진 거리
+const TINTS = [[1, 0.6, 0.26], [0.42, 0.66, 0.68], [1, 0.72, 0.4], [0.5, 0.36, 1]], WARM = [1, 0.7, 0.36];
+const OUT = 13;          // 데크와 방호벽 사이의 거리
 
 export function lightOutfield({ centre, walls, at, height, clearOf, taken, seated, lamp, pool, lite }) {
     const n = centre.length, random = randomFrom(911), wallAt = (s, side) => walls(side)[Math.floor(s / 8) % n], marks = { [-1]: outsideOfCorners(centre, -1), 1: outsideOfCorners(centre, 1) };
     const nearStand = (s, side, far) => seated.some(([from, to, where]) => where === side && s > from - far && s < to + far || where === side && s - n * 8 > from - far);
 
     // ───── 관람 데크 ─────
-    const wood = new Pile(), cloth = new Pile(), people = [];
+    const woods = [], cloth = new Pile(), people = [];
     const free = (s, side) => {
         if (nearStand(s, side, 60)) return false;
         const lat = side * (wallAt(s, side) + OUT + DEEP / 2);
@@ -24,27 +25,9 @@ export function lightOutfield({ centre, walls, at, height, clearOf, taken, seate
     const decks = pickDecks(n * 8, free, 430).map(([s, side]) => {
         const c = at(s, side * (wallAt(s, side) + OUT + DEEP / 2)), spot = (along, back, up = 0) => [c.x + c.fx * along - c.fz * side * back, y + up, c.z + c.fz * along + c.fx * side * back];
         let y = c.y + 2; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) y = Math.max(y, height(c.x + c.fx * a * DECK / 2 - c.fz * b * DEEP / 2, c.z + c.fz * a * DECK / 2 + c.fx * b * DEEP / 2) + 0.7);
-        const tint = TINTS[Math.floor(random() * TINTS.length)], stripe = tint.map(v => 0.12 + v * 0.55);
-        wood.box(c.x, y - 9, c.z, DEEP, 9, DECK, c.turn, [0.34, 0.27, 0.2]);
-        for (let a = -DECK / 2; a <= DECK / 2; a += DECK / 12) wood.rod(spot(a, -DEEP / 2 + 0.3), spot(a, -DEEP / 2 + 0.3, 1.7), 0.07, 0.5);
-        for (const up of [0.9, 1.7]) wood.rod(spot(-DECK / 2, -DEEP / 2 + 0.3, up), spot(DECK / 2, -DEEP / 2 + 0.3, up), 0.08, 0.6);
-        for (const mid of [-11.3, 0, 11.3]) {
-            const W = 5, B = 2.4, corners = [[-W, -W], [W, -W], [W, W], [-W, W]].map(([a, b]) => [mid + a, B + b]);
-            for (const [a, b] of corners) wood.rod(spot(a, b), spot(a, b, 6.4), 0.13, 0.75);
-            // 지붕은 가운데가 솟은 천막. 한 면을 세 폭으로 나누어 가운데 폭에 색을 넣는다
-            corners.forEach(([a, b], k) => {
-                const [a1, b1] = corners[(k + 1) % 4];
-                for (let q = 0; q < 3; q++) {
-                    const shade = q === 1 ? stripe : [0.86, 0.85, 0.82], edge = t => [a + (a1 - a) * t, b + (b1 - b) * t], [p0, p1] = [edge(q / 3), edge((q + 1) / 3)], rim = [p0, p1].map(p => cloth.point(...spot(...p, 6.4), 0, 0, shade)), hem = [p0, p1].map(p => cloth.point(...spot(...p, 5.5), 0, 0, shade));
-                    const waist = [p0, p1].map(([x, z]) => cloth.point(...spot(mid + (x - mid) * 0.35, B + (z - B) * 0.35, 8.1), 0, 0, shade)), top = cloth.point(...spot(mid, B, 10.4), 0, 0, shade);
-                    cloth.quad(hem[0], hem[1], rim[0], rim[1]); cloth.quad(rim[0], rim[1], waist[0], waist[1]); cloth.i.push(waist[0], waist[1], top);
-                }
-            });
-            const q = spot(mid, B); pool(q[0], y + 1, q[2], 9, WARM, 1.5); lamp(...spot(mid, B, 5.6), 6, WARM);
-        }
-        // 천막 사이에 늘어진 전구 줄
-        for (let k = 0; k <= 26; k++) { const t = k / 26, sag = Math.sin(t * 3 % 1 * Math.PI) * 1.3; lamp(...spot((t - 0.5) * (DECK - 1), -DEEP / 2 + 0.8, 7.2 - sag), 1.5, k % 2 ? WARM : tint); }
-        for (let i = 0; i < (lite ? 26 : 60); i++) people.push(spot((random() - 0.5) * (DECK - 2), -DEEP / 2 + 1 + random() ** 1.7 * (DEEP - 3), 0.35).concat(1.6));
+        let low = c.y; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) low = Math.min(low, height(c.x + c.fx * a * DECK / 2 - c.fz * b * DEEP / 2, c.z + c.fz * a * DECK / 2 + c.fx * b * DEEP / 2));
+        const wood = new Pile(); woods.push(wood); // 데크마다 따로 두어 화면 밖의 것은 그리지 않는다
+        people.push(...buildDeck({ wood, cloth, lamp, pool, spot, turn: c.turn, random, tint: TINTS[Math.floor(random() * TINTS.length)], drop: Math.min(9, y - low + 1.2), lite }));
         return c;
     });
 
@@ -93,9 +76,10 @@ export function lightOutfield({ centre, walls, at, height, clearOf, taken, seate
     }));
     sky.frustumCulled = false; sky.renderOrder = 3; sky.userData.decor = true;
 
+    const timber = paint('coastdeck', { vertexColors: true });
     return {
         people, decks,
-        meshes: [wood.mesh(paint('coastdeck', { vertexColors: true })), cloth.mesh(paint('coasttent', { vertexColors: true, side: THREE.DoubleSide })), sky],
+        meshes: [...woods.map(w => w.mesh(timber)), cloth.mesh(paint('coasttent', { vertexColors: true, side: THREE.DoubleSide })), sky],
         update(time) { uniforms.uTime.value = time % 1000; },
     };
 }

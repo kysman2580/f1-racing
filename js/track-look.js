@@ -220,7 +220,7 @@ SURFACES.wild = SURFACES.grass + `
         // 비탈을 따라 돌담을 쌓은 계단밭
         float step = vLook.y / 6.5 + (clump.g - 0.5) * 0.5, thin = 1.0 - smoothstep(0.12, 0.55, fwidth(step)), farmed = smoothstep(0.5, 0.56, field.g) * smoothstep(0.985, 0.95, face.y) * climb, wall = smoothstep(0.7, 0.8, fract(step)) * thin;
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * 1.25, vec3(0.13, 0.12, 0.1) * (0.6 + tuft.b * 0.8), wall), farmed * 0.8);
-        float scrub = smoothstep(0.5, 0.6, tuft.b * 0.3 + tuft.g * 0.2 + clump.g * 0.5) * (1.0 - farmed * 0.8);
+        float scrub = smoothstep(60.0, 260.0, length(vViewPosition)) * smoothstep(0.5, 0.6, tuft.b * 0.3 + tuft.g * 0.2 + clump.g * 0.5) * (1.0 - farmed * 0.8);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.5, 0.46), scrub * climb);
         float bare = smoothstep(0.17, 0.27, 1.0 - face.y + (clump.b - 0.5) * 0.16) * climb;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.185, 0.155) * (0.5 + tuft.b), bare * 0.75);
