@@ -10,9 +10,10 @@ export const LIVERIES = {
             float slant = x + 1.25 * y + 0.1 * az;
             float nose = 0.012 + 0.018 * smoothstep(-0.92, -0.5, x) + 0.045 * smoothstep(-0.5, -0.2, x) - az;
             float across = min(slant + 0.15 + 0.03 * sin(y * 20.0), 0.085 - slant);
-            float wave = mix(across, nose, 1.0 - past(x + 0.205 + az * 0.5));
-            colour = mix(uBase, uWave, past(wave));
-            colour = mix(colour, uLine, past(wave + 0.0075) * (1.0 - past(wave + 0.0025)));
+            // 두 무늬를 따로 칠한 다음에 섞는다. 거리를 섞으면 이음매에 가는 흰 금이 생긴다
+            vec3 band = mix(vec3(past(across), past(across + 0.0025), past(across + 0.0075)), vec3(past(nose), past(nose + 0.0025), past(nose + 0.0075)), 1.0 - past(x + 0.205 + az * 0.5));
+            colour = mix(uBase, uWave, band.x);
+            colour = mix(colour, uLine, band.z * (1.0 - band.y));
             if (x > 0.2) colour = mix(colour, uWave, past(0.0035 - abs(x * 0.55 - y - 0.052)));`,
         side: '!(az < 0.075 && x < 0.075)', top: 'x < 0.0',
         detail: `

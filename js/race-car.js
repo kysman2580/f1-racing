@@ -149,8 +149,8 @@ vec3 colour = carbonColour; float rough = 0.36 + 0.14 * (1.0 - carbon), metal = 
         // 글자와 번호: 옆면은 좌우에서, 윗면은 위에서 비춰 붙인다
         vec3 spot = vec3(x, y - uGround, vAt.z) / ${LENGTH.toFixed(3)};
         vec4 decal = vec4(0.0);
-        if (abs(way.z) > 0.24 && ${paint.side}) decal = decalAt(vec2(spot.x, -spot.y), uSideBox, way.z > 0.0 ? 0.0 : uSideBox.w - uSideBox.y);
-        else if (way.y > 0.55 && ${paint.top}) decal = decalAt(spot.xz, uTopBox, 2.0 * (uSideBox.w - uSideBox.y));
+        if (way.y > 0.55 && ${paint.top}) decal = decalAt(spot.xz, uTopBox, 2.0 * (uSideBox.w - uSideBox.y)); // 코의 둥근 어깨까지는 윗면이다. 옆면을 먼저 보면 윗면 번호의 양 끝이 잘린다
+        else if (abs(way.z) > 0.24 && ${paint.side}) decal = decalAt(vec2(spot.x, -spot.y), uSideBox, way.z > 0.0 ? 0.0 : uSideBox.w - uSideBox.y);
         colour = mix(colour, pow(min(decal.rgb / max(decal.a, 0.001), vec3(1.0)), vec3(2.2)), smoothstep(0.3, 0.7, decal.a));
 
         // 판 사이의 틈, 방열 구멍, 아래쪽 카본, 조종석 안과 공기 흡입구

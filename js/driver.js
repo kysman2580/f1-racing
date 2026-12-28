@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 /** 조종석에 앉은 드라이버의 헬멧 [앞으로, 위로, 크기] */
 const SEAT = {
-    kysman: [-0.13, 0.8, 0.2], tcrWhite: [0, 0.62, 0.19], redBlack: [0.14, 0.84, 0.2], white: [-0.13, 0.77, 0.2],
-    green: [0, 0.72, 0.19], electric: [-0.46, 0.76, 0.19], turbo: [-0.17, 0.9, 0.2], classic: [-0.89, 0.98, 0.2],
+    kysman: [-0.13, 0.8, 0.2], tcrWhite: [0, 0.68, 0.19], redBlack: [0.14, 0.7, 0.2], white: [-0.13, 0.77, 0.2],
+    green: [0, 0.72, 0.19], electric: [-0.46, 0.76, 0.19], turbo: [-0.17, 0.9, 0.2], classic: [-0.89, 0.93, 0.2],
 };
 const COLOURS = {
     kysman: ['#0a3bb5', '#f4f6f8'], tcrWhite: ['#f4f6f8', '#c60f18'], redBlack: ['#d01219', '#f4f6f8'], white: ['#0c1a3c', '#12a79f'],

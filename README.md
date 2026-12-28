@@ -35,12 +35,12 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/i18n.js`: 화면 언어(영어 기본, 한국어). 영어 원문이 열쇠라서 새 문구는 `t('English')`로 쓰고 `KO`에 번역을 더한다. 태그가 섞인 문장은 `data-t`와 `KO_HTML`. `?lang=ko`로 바로 한국어로 열 수 있다
 - `js/race-car.js`: 차 모델 불러오기, 재질, 바퀴 회전과 조향. 도색은 `js/car-liveries.js`가 차 위의 좌표로 칠한다
 - `tools/build-car.mjs`: 단면 곡선으로 그린 차체에 정밀 부품을 붙여 `assets/Cars/opt/*.bin`(PC 40000면), `m/`(휴대폰 24000면), `ai/`(상대 차, 9000면에 `LITE=8000,1700`)를 만든다. 차마다의 단면과 부품은 `tools/cars/*.mjs`, 도구는 `tools/car-kit.mjs`, 차체는 `tools/car-hull.mjs`(덩어리 `hull`, 조종석 구멍 `well`, 흡입구 `mouth`, 바닥 `floorPlate`, 바퀴 덮개 `fender`), 부품은 `tools/car-parts.mjs`. 부품의 안팎은 `outward`가 바로잡는다
-- 새 차를 더할 때: `tools/cars/`, `CAR_MODELS`·`VEHICLE_STATS`·이름·카드(`index.html`), `car-liveries.js`, `livery.js`, `driver.js`, `cockpit.js`의 `KIT`, `car-traits.js`, 썸네일, 그리고 racing-api `records.js`의 `TOP_KMH`
+- 새 차를 더할 때: `tools/cars/`, `CAR_MODELS`·`VEHICLE_STATS`·이름·카드(`index.html`), `car-liveries.js`, `livery-marks.js`, `driver.js`, `cockpit.js`의 `KIT`, `car-traits.js`, 썸네일, 그리고 racing-api `records.js`의 `TOP_KMH`
 - `js/cockpit.js`, `js/speed-feel.js`: 조종석(핸들·헤일로, 화면 위에 겹쳐 그림)과 고개 쏠림·떨림·공기 줄기. 시점 위치는 `index.html`의 `MOUNTS`. 움직임 줄이기 설정에서는 떨림을 끈다
 - `js/rear-view.js`: 조종석 거울(작은 화면에 몇 프레임마다 한 번 그림)과 `B`를 누르는 동안의 뒤돌아보기
 - `js/weather.js`: 비(흐린 하늘, 빗줄기, 물보라, 카메라 물방울). 젖은 노면은 `track-look.js`의 `WET`. 젖음은 0~1 값이라 서서히 바꿀 수 있다. 타임어택은 늘 맑다
 - `js/cinema.js`, `js/driver.js`: 비 오는 날의 화면 마무리(빛 번짐, 가장자리 흐림, 색 보정)와 드라이버 헬멧. 밤비의 조명탑은 `weather.js`의 `buildLamps`, 노면에 비치는 불빛은 `track-look.js`의 `LIGHTS`
-- `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 그림에는 글자가 있는 네모만 담는다(크기 계산은 `js/decal-sheet.js`). 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
+- `js/livery-marks.js`, `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). 앞의 것은 자리와 크기, 뒤의 것은 그림. 차체나 글자를 바꾸면 `test/livery.test.js`가 잘리는 곳을 알려 준다(모형을 재는 도구는 `tools/car-surface.mjs`). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 그림에는 글자가 있는 네모만 담는다(크기 계산은 `js/decal-sheet.js`). 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
 - `js/neon.js`: 해안 서킷 코너 바깥의 화살표 전광판과 방호벽 위의 빛나는 띠, 곧은 길의 광고 전광판(자리는 `coast-path.js`의 `straightBoards`)
 - `js/views.js`: 시점의 순서와, 시점 사이를 옮겨 가는 카메라의 움직임. 떠난 자리를 차 기준으로 기억해 잇는 일은 index.html의 `flyFrom`과 `followFlight`
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
