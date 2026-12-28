@@ -55,7 +55,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/forest.js`, `js/crowd.js`: 서킷 모델의 판자 나무를 부피 있는 나무로 바꾸고, 관중석과 방호벽 뒤에 관중을, 가드레일 뒤에 가상 광고판을 놓는다. 물리에는 영향이 없다
 - `js/car-traits.js`: 차마다 다른 레이스 전용 능력과 느린 차의 성능 보정. 타임어택은 원래 성능(`VEHICLE_STATS`) 그대로이고, 리더보드에는 타임어택 랩만 올릴 수 있다
 - `js/car-contact.js`: 차 크기와 차끼리 겹침 판정. 밀어내기는 `ai-racers.js`의 `contact()`(플레이어)와 `separate()`(AI끼리)
-- `js/forecast.js`: 도중에 바뀌는 날씨. 비(`rain`)와 노면의 물기(`road`)를 따로 재고, 접지력은 `js/tyres.js`의 `SOAKED`·`bareGrip`. 타임어택은 늘 맑다
+- `js/forecast.js`: 도중에 바뀌는 날씨. 비(`rain`)와 노면의 물기(`road`)를 따로 재고, 접지력은 `js/tyres.js`의 `SOAKED`·`bareGrip`. 타임어택은 늘 맑다. 알린 변화까지 내다본 노면은 `ahead()`, 그것으로 고르는 타이어는 `Tyres.forChange()`
 - `js/wall-contact.js`: 벽의 종류(철판·콘크리트·타이어)마다 다른 충격 흡수와 쿵 소리를 낼 때. 불꽃·먼지·자국·조각은 `js/effects.js`의 `wall`·`scuff`·`shatter`, 소리는 `js/engine-audio.js`의 `hit`·`scrape`
 - `js/race-control.js`: 통과 시간으로 재는 차 간격, 패스티스트 랩, 추월 모드(섹터 끝에서 앞차와 1초 안이면 4초), 팀 라디오.
 - `js/touch.js`, `css/touch.css`: 휴대폰·태블릿 조작과 화면 배치. 휴대폰은 서킷만 가벼운 `scene-m.glb`를 불러오고, 차는 면을 줄인 `opt/m/`을 쓴다

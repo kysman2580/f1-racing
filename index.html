@@ -2395,7 +2395,7 @@
             const owed = stewards.serve(); // 페널티는 타이어를 갈기 전에 서서 치른다
             pitRun.timer += owed;
             if (owed) showToast(t('Serving a {n}s penalty', { n: owed }), 'bad', 2600);
-            choosePitTyre(Tyres.suggest(lapsLeft(), forecast.road));
+            choosePitTyre(forecast.changing ? Tyres.forChange(lapsLeft(), n => forecast.ahead(n)) : Tyres.suggest(lapsLeft(), forecast.road));
             document.getElementById('pitPanel').hidden = false;
             document.body.classList.add('pitting');
         }
@@ -2463,7 +2463,7 @@
             const { rain, road } = forecast, settled = v => v === 0 || v === 1;
             // 하늘빛은 조금씩만 바꿔도 되므로 눈에 띌 만큼 달라졌을 때만 고친다
             if (Math.abs(rain - weather.wet) > 0.008 || Math.abs(road - weather.road) > 0.008 || (settled(rain) && rain !== weather.wet) || (settled(road) && road !== weather.road)) setWeather(rain, weather.night, road);
-            if (racers) racers.wet = road;
+            if (racers) Object.assign(racers, { wet: road, sky: forecast });
             if (tyres) tyres.wet = road;
         }
 

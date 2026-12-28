@@ -43,6 +43,7 @@ const MISTAKE_DELAY = 24;
 const COUNTER_SECONDS = 2.2, COUNTER_GRIP = 1.22; // 되받아치는 동안과, 그동안의 가속
 const LATE_SECONDS = 1.1, LATE_GRIP = 0.8;        // 늦게 브레이크를 밟고 들어간 차는 탈출이 느리다
 const GRID_GAP = 16;
+const STOP_COST = 0.5;     // 피트에 한 번 드는 시간. Tyres.loss와 같은 단위로, 스파와 해안에서 잰 값의 사이
 const SPIN_SHARE = 0.16;   // 브레이크 실수 가운데 스핀으로 번지는 몫
 const SPIN_TURN = 1.7, SPIN_REST = 2.6; // 한 바퀴 도는 시간과, 다시 출발하기까지 서 있는 시간(초)
 
@@ -51,6 +52,7 @@ export class AIRacers {
     /** pitLane을 주면 타이어가 닳고 피트에 들어간다. wet: 출발할 때 노면의 물기 0~1. 달리는 동안에는 this.wet을 바꾼다 */
     constructor(line, level, grid = openGrid(), pitLane = null, wet = 0) {
         this.wet = wet;
+        this.sky = null; // 도중에 날씨가 바뀌는 레이스에서는 Forecast를 넣어 준다
         this.line = line;
         this.level = level;
         this.pitLane = pitLane;
@@ -82,7 +84,7 @@ export class AIRacers {
                 reaction: 0.15 + Math.random() * 0.35,
                 finishTime: null,
                 tyres: pitLane && new Tyres(wet > SOGGY ? 'wet' : pick({ soft: 0.35, medium: 0.45, hard: 0.2 })),
-                nerve: Math.random() * 0.08, // 비가 와도 이만큼 더 버틴다
+                nerve: Math.random() * 0.2, // 날씨가 바뀔 때 이만큼 더 버틴다
                 patience: 0.62 + Math.random() * 0.25, // 이만큼 닳으면 피트에 들어간다
                 box: BOXES[i % BOXES.length],
                 pit: null,
@@ -283,11 +285,14 @@ export class AIRacers {
     wantsPit(car, finishDistance) {
         const lapsLeft = (finishDistance - car.progress) / this.line.length;
         // 마지막 바퀴를 앞두고는 완전히 닳았을 때만 들어간다.
-        const wrong = car.tyres.misfit * lapsLeft > 0.1 + car.nerve; // 노면에 안 맞는 타이어로 남은 랩을 버티는 것보다 가는 게 빠르다
-        if (car.finishTime !== null || lapsLeft < 0.9 || !wrong && car.tyres.wear < (lapsLeft < 1.5 ? 1.15 : car.patience)) return false;
+        if (car.finishTime !== null || lapsLeft < 0.9) return false;
+        // 날씨가 바뀌는 중이거나 타이어가 노면에 안 맞으면, 닳은 정도가 아니라 남은 랩에서 피트에 드는 시간보다 더 버는지로 정한다
+        const roadAt = this.sky ? n => this.sky.ahead(n) : () => this.wet;
+        const turning = !!this.sky?.changing || car.tyres.misfit > 0, next = turning ? Tyres.forChange(lapsLeft, roadAt) : Tyres.suggest(lapsLeft, this.wet);
+        if (turning ? car.tyres.loss(lapsLeft, roadAt) - new Tyres(next).loss(lapsLeft, roadAt) < STOP_COST + car.nerve : car.tyres.wear < (lapsLeft < 1.5 ? 1.15 : car.patience)) return false;
         // 같은 칸을 쓰는 차가 안에 있으면 한 바퀴 더 돈다
         if (this.cars.some(o => o !== car && o.pit && o.box === car.box)) return false;
-        car.next = Tyres.suggest(lapsLeft, this.wet);
+        car.next = next;
         return true;
     }
 
