@@ -1156,6 +1156,7 @@
     import { buildStations } from './js/pit-wall.js';
     import { buildTerraces } from './js/fans.js';
     import { warmShaders } from './js/warm-shaders.js';
+    import { wallKind, WallFeel, WALLS } from './js/wall-contact.js';
     import { Rehearsal } from './js/rehearsal.js';
     import { AI_CARS, AI_NAMES, AIRacers, openGrid, rankRacers, simulateQualifying } from './js/ai-racers.js';
     import { halfWidthOf } from './js/car-contact.js';
@@ -1464,6 +1465,7 @@
         let splitLines = circuit.splits;
         let TRACK_START_ROTATION_Y = circuit.start.rotation;
         const PLAYER_COLLISION_RADIUS = 2.5;   // 장애물과의 충돌 반경
+        const PLAYER_NOSE = 3.9;               // 달리는 쪽으로는 앞코(후진이면 뒷날개) 끝까지 잰다
 
         const trackLine = circuit.line; // 서킷을 바꾸면 내용만 바뀐다. 여러 곳에서 이 하나를 함께 쓴다
         let trackMeshes = [];
@@ -1662,8 +1664,8 @@
         const _playerNewPos = new THREE.Vector3();
         const _timingPrevPos = { x: 0, z: 0 };
         const _timingCurrPos = { x: 0, z: 0 };
-        /** 부딪히면 { normal(수평, 차 쪽을 향함), push(벽에서 떨어져야 할 거리) }, 아니면 null */
-        function checkTrackObstacleCollision(currentPos, newPosition, radius) {
+        /** 부딪히면 { normal(수평, 차 쪽을 향함), push(벽에서 떨어져야 할 거리), at(닿은 자리), kind(벽의 종류) }, 아니면 null */
+        function checkTrackObstacleCollision(currentPos, newPosition, radius, nose = radius) {
             if (!obstacleGrid) return null;
             const cast = (origin, dir, far) => {
                 _rayObstacle.set(origin, dir);
@@ -1674,20 +1676,20 @@
                 if (normal.lengthSq() < 1e-6) normal.copy(dir).negate();
                 normal.normalize();
                 if (normal.dot(dir) > 0) normal.negate();
-                return { normal, distance: hit.distance };
+                return { normal, distance: hit.distance, at: hit.point, kind: wallKind(hit.object.material.name) };
             };
             _moveDir.subVectors(newPosition, currentPos).setY(0);
             const dist = _moveDir.length();
             if (dist >= 1e-6) {
-                const hit = cast(currentPos, _moveDir.normalize(), dist + radius);
-                if (hit) return { normal: hit.normal, push: 0 };
+                const hit = cast(currentPos, _moveDir.normalize(), dist + nose);
+                if (hit) return { ...hit, push: 0 };
             }
             // 달리는 방향의 양옆. 벽과 나란히 미끄러질 때 벽 속으로 파고들지 않게 한다
             for (let a = -1; a < 2; a += 2) {
                 if (dist >= 1e-6) _dirObstacle.set(_moveDir.z * a, 0, -_moveDir.x * a);
                 else _dirObstacle.set(0, 0, a);
                 const hit = cast(newPosition, _dirObstacle, radius);
-                if (hit) return { normal: hit.normal, push: radius - hit.distance };
+                if (hit) return { ...hit, push: radius - hit.distance };
             }
             return null;
         }
@@ -2410,7 +2412,7 @@
             playerPhysics.speed = pitRun.speed / 60;
             playerPhysics.rotation = p.heading;
             playerPhysics.velocity.set(Math.sin(p.heading), 0, Math.cos(p.heading)).multiplyScalar(playerPhysics.speed);
-            playerPhysics.steerInput = driftAmount = hitStrength = 0;
+            playerPhysics.steerInput = driftAmount = hitStrength = 0; wallTouch = null;
             playerPhysics.gear = 1 + Math.max(0, F1_GEAR_MAX_SPEED.findIndex(v => v * 0.8 > playerPhysics.speed));
             pedals.accel = playerPhysics.speed > before;
             pedals.brake = pitRun.stage === 'stop' || playerPhysics.speed < before;
@@ -2738,7 +2740,7 @@
             raceClock = 0;
             survivalTime = 0;
             wrongWayTime = 0;
-            hitStrength = 0;
+            hitStrength = 0; wallTouch = null; wallFeel.reset(); engineAudio.scrape('steel', 0);
             standings = [];
             document.getElementById('pauseModal').classList.add('hidden');
             document.getElementById('resultModal').classList.add('hidden');
@@ -2898,6 +2900,24 @@
             updateFeedback();
         }
 
+        let knock = 0; // 벽에 받힌 순간 몸이 쏠리는 쪽
+        /** 벽이나 차에 닿았을 때의 소리, 불꽃, 먼지, 자국 */
+        function feelContact(speed, ground) {
+            const thud = wallFeel.step(SIM_STEP, hitStrength, !!wallTouch, speed), { velocity, rotation } = playerPhysics;
+            if (wallTouch) wallFeel.kind = wallTouch.kind;
+            engineAudio.scrape(wallFeel.kind || 'steel', wallFeel.rub);
+            knock = 0;
+            if (thud) { engineAudio.hit(thud, wallTouch?.kind); buzz(Math.min(80, 20 + thud * 80)); }
+            if (!wallTouch) { if (thud) tyreEffects.sparks(player.position.x, player.position.y, player.position.z); return; }
+            const { at, normal, kind } = wallTouch, look = WALLS[kind], vx = velocity.x * 60, vz = velocity.z * 60;
+            if (thud) {
+                tyreEffects.wall(at, normal, ground, vx, vz, Math.min(1, thud * 1.5), look, true);
+                if (thud > 0.22) tyreEffects.shatter(at, normal, ground, vx, vz, thud);
+                knock = (normal.x * Math.cos(rotation) - normal.z * Math.sin(rotation)) * Math.min(1, thud * 2);
+            } else tyreEffects.wall(at, normal, ground, vx, vz, Math.min(1, speed / 2.5), look, false);
+            if (look.marks && speed > 0.25) tyreEffects.scuff(at, normal, ground);
+        }
+
         const towGain = () => 0.06 * tow * traitOf(selectedVehicleId).tow;
         const _side = new THREE.Vector3();
         let roughness = 0;          // 연석 0.6, 잔디 1
@@ -2919,8 +2939,7 @@
             roughness = speed < 0.1 ? 0 : onGrass ? 1 : onKerb ? 0.6 : 0;
             if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
             engineAudio.update({ tow, gear: playerPhysics.gear, boost: ers.active, launch: !!lights && lights.step >= 3 && !lightsOutHappened, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
-            if (hitStrength > 0.06) { engineAudio.hit(hitStrength); buzz(Math.min(80, 20 + hitStrength * 80)); }
-            if (hitStrength > 0.02) tyreEffects.sparks(player.position.x, player.position.y, player.position.z);
+            feelContact(speed, ground);
             // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
             const dry = weather.wet < 0.5, dip = ground - 2 * floor.last + floor.before, slope = Math.max(-0.3, Math.min(0.3, (ground - floor.last) / Math.max(speed, 0.5)));
             floor.before = floor.last;
@@ -3025,7 +3044,7 @@
             updatePlayer();
             updateRace(SIM_STEP);
             stepShow(SIM_STEP);
-            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow });
+            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow, knock });
             updateCamera();
         }
 
@@ -3883,11 +3902,13 @@
             return raceOptions.mode === 'race' ? raceStats(selectedVehicleId, stats) : stats;
         }
         function corneringTurn(stats) { return 1 + (stats.cornering - 28) / 57 * 0.22; }
-        let hitStrength = 0;
+        let hitStrength = 0, wallTouch = null; // wallTouch: 이번 스텝에 닿은 벽
+        const wallFeel = new WallFeel();
         const contactShift = { x: 0, z: 0 };
         const _slide = new THREE.Vector3();
         /** 정면으로 박으면 크게 감속하고, 스치면 벽을 따라 미끄러진다. */
-        function slideAlongWall({ normal, push }) {
+        function slideAlongWall(touch) {
+            const { normal, push, kind } = wallTouch = touch, { absorb, scrub } = WALLS[kind];
             const speed = playerPhysics.velocity.length();
             const into = speed > 1e-6 ? Math.max(0, -playerPhysics.velocity.dot(normal) / speed) : 0;
             hitStrength = into * Math.abs(playerPhysics.speed) / 3;
@@ -3897,7 +3918,7 @@
                 player.position.copy(_playerNewPos);
             }
             playerPhysics.velocity.copy(_slide);
-            playerPhysics.speed *= 0.992 * (1 - 0.7 * into * into);
+            playerPhysics.speed *= scrub * (1 - absorb * into * into);
             // 차 앞머리를 벽과 나란한 쪽으로 조금 돌려준다.
             if (into > 0 && into < 0.8 && playerPhysics.speed > 0) {
                 const tangent = Math.atan2(_slide.x, _slide.z);
@@ -4061,8 +4082,9 @@
             playerPhysics.velocity.lerp(_playerTargetVel, grip);
 
             _playerNewPos.copy(player.position).add(playerPhysics.velocity);
-            const hitObstacle = checkTrackObstacleCollision(player.position, _playerNewPos, PLAYER_COLLISION_RADIUS);
+            const hitObstacle = checkTrackObstacleCollision(player.position, _playerNewPos, PLAYER_COLLISION_RADIUS, PLAYER_NOSE);
             hitStrength = 0;
+            wallTouch = null;
             if (!hitObstacle) {
                 player.position.copy(_playerNewPos);
             } else {

@@ -221,6 +221,22 @@ SURFACES.armco = `
         float open = step(9.0, seg) + step(4.0, seg) * step(seg, 5.0), post = 1.0 - smoothstep(0.018, 0.018 + wide * 1.5, abs(fract(vStrip.y * 2.0 + 0.5) - 0.5) * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(mix(vec3(0.02), vec3(0.075, 0.09, 0.035), smoothstep(9.8, 11.0, seg) * (0.5 + fine.r)), vec3(0.17, 0.175, 0.18), post), min(open, 1.0));
         lookRough = 0.5 + 0.3 * fine.g;`;
+/** 해안의 타이어 벽. vStrip: x는 아래(0)에서 위(1), y는 타이어 한 줄(0.67m)마다 1. 네 줄씩 번갈아 파랑과 흰색을 칠했다 */
+SURFACES.stack = `
+        float stackCol = floor(vStrip.y), stackRow = floor(vStrip.x * 5.0), wide = max(fwidth(vStrip.y), fwidth(vStrip.x) * 5.0), near = 1.0 - smoothstep(0.15, 0.6, wide);
+        vec2 spot = vec2(fract(vStrip.y), fract(vStrip.x * 5.0)) * 2.0 - 1.0;
+        float seed = fract(sin(stackCol * 12.9898 + stackRow * 78.233) * 43758.5453);
+        vec3 fine = texture2D(uDetail, vec2(vStrip.y * 0.9, vStrip.x * 1.7) + seed).rgb, streak = texture2D(uDetail, vec2(vStrip.y * 0.07, vStrip.x * 0.4)).rgb;
+        vec3 paint = mod(floor(stackCol / 4.0), 2.0) < 0.5 ? vec3(0.035, 0.12, 0.42) : vec3(0.44, 0.45, 0.45);
+        // 트레드 홈과, 칠이 벗겨져 드러난 고무
+        float groove = near * smoothstep(0.1, 0.3, abs(spot.y)) * (1.0 - smoothstep(0.72, 0.86, abs(spot.y))) * smoothstep(-0.2, 0.7, sin((vStrip.y * 14.0 + abs(spot.y) * 0.8) * 6.2832));
+        float worn = smoothstep(0.5, 0.95, fine.b * 0.45 + streak.g * 0.6 + (seed - 0.5) * 0.3);
+        diffuseColor.rgb = mix(paint * (0.8 + 0.4 * seed), vec3(0.028, 0.028, 0.03), clamp(worn * 0.6 + groove * 0.45, 0.0, 1.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.11, 0.08), 0.55 * smoothstep(0.3, 0.0, vStrip.x) * (0.4 + fine.g));
+        // 타이어 사이의 어두운 틈
+        float gap = max(smoothstep(0.74, 1.0, abs(spot.x)), smoothstep(0.8, 1.0, abs(spot.y)));
+        diffuseColor.rgb *= 1.0 - mix(0.3, 0.92 * gap, near);
+        lookRough = 0.75 + 0.2 * fine.g;`;
 /** 벽면을 따라가는 좌표(at)와 서 있는 면인지(upright) */
 const WALL_PLACE = `vec3 plane = normalize(vPlane);
         float upright = 1.0 - smoothstep(0.4, 0.7, abs(plane.y));
@@ -339,6 +355,7 @@ function surfaceOf(name) {
     if (/rdgrass/.test(name)) return 'bank';
     if (/grass/.test(name)) return 'grass';
     if (/gar2apx|bldgtp|bldgpk|bldne/.test(name)) return 'glass';
+    if (/walltyre/.test(name)) return 'stack';
     if (/bld|segwall/.test(name) && !/tent|gurder|gsbar|bldgpc|bldgmm|twtpa/.test(name)) return 'wall';
     if (/coastgrdrl/.test(name)) return 'armco';
     if (/grdrl/.test(name)) return 'rail';
@@ -359,7 +376,7 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
         useGlow(shader); useShade(shader);
         shader.uniforms.uLightAt = LIGHTS.at;
         shader.uniforms.uLightColour = LIGHTS.colour;
-        const standing = kind === 'wall' || kind === 'glass' || kind === 'rail' || kind === 'armco';
+        const standing = kind === 'wall' || kind === 'glass' || kind === 'rail' || kind === 'armco' || kind === 'stack';
         const turf = kind === 'grass' || kind === 'wild';
         const paved = kind === 'asphalt' || kind === 'kerb';
         shader.vertexShader = shader.vertexShader
@@ -381,6 +398,19 @@ function addDetail(material, kind, detail, bumps, anisotropy) {
                 float lit = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
                 totalEmissiveRadiance += mix(vec3(1.0, 0.6, 0.24), vec3(0.62, 0.78, 1.0), step(0.8, fract(lit * 57.0))) * lookGlass * uNight * step(0.6, lit) * (lit * lit) * (0.26 + 0.5 * fract(vLook.y / 4.5)); // 천장 등에 가까울수록 밝다
             }`);
+        if (kind === 'stack') {
+            shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vStrip;').replace('#include <project_vertex>', '#include <project_vertex>\nvStrip = uv;');
+            // 평평한 면이지만 타이어 하나하나가 둥글게 빛을 받는다
+            shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vStrip;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                {
+                    vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec2 sx = dFdx(vStrip), sy = dFdy(vStrip);
+                    float turn = sign(sy.y * sx.x - sx.y * sy.x), fade = 1.0 - smoothstep(0.2, 0.8, max(abs(sx.y), abs(sy.y)));
+                    vec3 up = normalize(px * sy.y - py * sx.y) * turn, along = normalize(py * sx.x - px * sy.x) * turn;
+                    vec2 lean = vec2(fract(vStrip.y), fract(vStrip.x * 5.0)) * 2.0 - 1.0;
+                    lean = vec2(lean.x * 0.85, lean.y * lean.y * lean.y * 0.8) * fade;
+                    normal = normalize(normal * sqrt(max(0.05, 1.0 - dot(lean, lean))) + along * lean.x + up * lean.y);
+                }`);
+        }
         if (kind === 'armco') {
             shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vStrip;').replace('#include <project_vertex>', '#include <project_vertex>\nvStrip = uv;');
             // 가까이에서는 꺾인 면마다 빛을 따로 받는다. 멀리서는 자글거리지 않게 고르게 둔다

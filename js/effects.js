@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 
+const _piece = new THREE.Object3D();
+/** 벽을 뚫고 가지 않게, 벽으로 파고드는 속도를 뺀다 */
+const glance = (vx, vz, n) => { const into = Math.min(0, vx * n.x + vz * n.z); return [vx - n.x * into, vz - n.z * into]; };
 const SMOKE = 90;
 const MARKS = 500;
 const SPARKS = 1000;
+const SCUFFS = 240;  // 벽에 남는 자국
+const SHARDS = 28;   // 깨져 나가는 조각
 
 /** 타이어 연기와 스키드 마크. 미리 만든 버퍼를 돌려 쓰므로 주행 중 메모리가 늘지 않는다. */
 export class TyreEffects {
@@ -51,6 +56,24 @@ export class TyreEffects {
         scene.add(mesh);
         this.nextMark = 0;
         this.last = null;
+
+        // 벽을 긁고 간 검은 자국. 타이어 자국과 같은 재질이다
+        this.scuffs = new THREE.BufferAttribute(new Float32Array(SCUFFS * 4 * 3), 3);
+        const walls = new THREE.BufferGeometry();
+        walls.setAttribute('position', this.scuffs);
+        walls.setIndex(index.slice(0, SCUFFS * 6));
+        this.scuffMesh = new THREE.Mesh(walls, mesh.material);
+        this.scuffMesh.frustumCulled = this.scuffMesh.visible = false;
+        scene.add(this.scuffMesh);
+        this.nextScuff = 0;
+        this.lastScuff = null;
+
+        // 세게 박았을 때 튀는 카본 조각
+        this.shards = Array.from({ length: SHARDS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), turn: new THREE.Euler(), spin: new THREE.Vector3(), size: 1, ground: 0 }));
+        this.shardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.08, 0.5), new THREE.MeshBasicMaterial({ color: 0x141518 }), SHARDS);
+        this.shardMesh.frustumCulled = this.shardMesh.visible = false;
+        scene.add(this.shardMesh);
+        this.nextShard = 0;
     }
 
     createGlow(color, size) {
@@ -120,6 +143,47 @@ void main() {
         }
     }
 
+    /** 벽에 닿은 자리. at: 닿은 점, n: 벽에서 차 쪽으로, (vx, vz): 차의 속도(초당), amount: 0~1, look: WALLS의 한 줄 */
+    wall(at, n, ground, vx, vz, amount, look, burst) {
+        const [gx, gz] = glance(vx, vz, n), count = Math.round(look.sparks * (burst ? 12 + 60 * amount : 5 * amount));
+        for (let i = 0; i < count; i++) {
+            const p = this.spark(ground + 0.05), keep = 0.55 + Math.random() * 0.4, out = 1 + Math.random() ** 2 * (burst ? 14 : 6);
+            p.life = 0.6 + Math.random() * 0.4; p.fade = 1.5 + Math.random() * 2;
+            p.base.set(vx, 0, vz);
+            p.p.set(at.x + n.x * 0.1 - vx * Math.random() / 60, ground + 0.35 + Math.random() * 0.5, at.z + n.z * 0.1 - vz * Math.random() / 60);
+            p.v.set(gx * keep + n.x * out + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 3 + Math.random() ** 3 * 7, gz * keep + n.z * out + (Math.random() - 0.5) * 3);
+        }
+        const clouds = burst ? Math.round(1 + 7 * amount * look.dusty) : Math.random() < 0.5 * amount * look.dusty ? 1 : 0;
+        for (let i = 0; i < clouds; i++) this.puff(at.x + n.x * (0.4 + Math.random()), ground + 0.3 + Math.random() * 0.9, at.z + n.z * (0.4 + Math.random()), look.dust);
+    }
+
+    /** 벽을 따라 이어지는 자국. 매 스텝 부르고, 멀리 떨어졌으면 새로 시작한다 */
+    scuff(at, n, ground) {
+        const x = at.x + n.x * 0.09, z = at.z + n.z * 0.09, last = this.lastScuff;
+        const moved = last ? Math.hypot(x - last.x, z - last.z) : 0;
+        if (last && moved < 0.5) return;
+        if (last && moved < 9) {
+            for (const [low, high] of [[0.38, 0.5], [0.6, 0.78]]) {
+                this.scuffs.array.set([last.x, last.y + low, last.z, last.x, last.y + high, last.z, x, ground + low, z, x, ground + high, z], this.nextScuff * 12);
+                this.nextScuff = (this.nextScuff + 1) % SCUFFS;
+            }
+            this.scuffs.needsUpdate = this.scuffMesh.visible = true;
+        }
+        this.lastScuff = { x, y: ground, z };
+    }
+
+    shatter(at, n, ground, vx, vz, strength) {
+        const [gx, gz] = glance(vx, vz, n);
+        for (let i = 0, count = Math.min(SHARDS, Math.round(strength * 26)); i < count; i++) {
+            const s = this.shards[this.nextShard], r = () => Math.random() - 0.5, keep = 0.2 + Math.random() * 0.5, out = 3 + Math.random() * 9;
+            this.nextShard = (this.nextShard + 1) % SHARDS;
+            s.life = 2 + Math.random(); s.ground = ground + 0.04; s.size = 0.1 + Math.random() ** 2 * 0.4;
+            s.p.set(at.x + n.x * 0.4, ground + 0.4 + Math.random() * 0.5, at.z + n.z * 0.4);
+            s.v.set(gx * keep + n.x * out + r() * 5, 3 + Math.random() * 7, gz * keep + n.z * out + r() * 5);
+            s.turn.set(r() * 6, r() * 6, r() * 6); s.spin.set(r() * 30, r() * 30, r() * 30);
+        }
+    }
+
     /** 휠 너트에서 튀는 작은 불꽃. (ox, oz): 바퀴 바깥쪽 */
     nut(x, y, z, ox, oz) {
         for (let i = 0; i < 9; i++) {
@@ -157,12 +221,16 @@ void main() {
     smoke(x, groundY, z, rotation, color = 0xe5e7eb) {
         if (Math.random() >= 0.6) return;
         const fx = Math.sin(rotation), fz = Math.cos(rotation), side = Math.random() < 0.5 ? -1.6 : 1.6;
+        this.puff(x - fx * 2.6 - fz * side, groundY + 0.6, z - fz * 2.6 + fx * side, color);
+    }
+
+    puff(x, y, z, color) {
         const p = this.puffs[this.nextPuff];
         this.nextPuff = (this.nextPuff + 1) % SMOKE;
         p.life = 1;
         p.sprite.visible = true;
         p.sprite.material.color.setHex(color);
-        p.sprite.position.set(x - fx * 2.6 - fz * side, groundY + 0.6, z - fz * 2.6 + fx * side);
+        p.sprite.position.set(x, y, z);
     }
 
     /** groundY: 노면 높이, rotation: 차 방향 */
@@ -213,6 +281,7 @@ void main() {
         }
         this.streaks.visible = alive;
         if (alive) position.needsUpdate = aTail.needsUpdate = aHeat.needsUpdate = true;
+        this.tumble(dt);
         for (const p of this.puffs) {
             if (p.life <= 0) continue;
             p.life -= dt * 1.4;
@@ -223,7 +292,34 @@ void main() {
         }
     }
 
+    tumble(dt) {
+        if (!this.shardMesh.visible && !this.shards.some(s => s.life > 0)) return;
+        let alive = false;
+        this.shards.forEach((s, i) => {
+            if (s.life > 0) {
+                alive = true;
+                s.life -= dt;
+                s.v.y -= 26 * dt;
+                s.p.addScaledVector(s.v, dt);
+                s.turn.x += s.spin.x * dt; s.turn.y += s.spin.y * dt; s.turn.z += s.spin.z * dt;
+                if (s.p.y < s.ground) { s.p.y = s.ground; s.v.y *= -0.35; s.v.x *= 0.55; s.v.z *= 0.55; s.spin.multiplyScalar(0.5); }
+            }
+            _piece.position.copy(s.p);
+            _piece.rotation.copy(s.turn);
+            _piece.scale.setScalar(s.life > 0 ? s.size * Math.min(1, s.life * 3) : 0);
+            _piece.updateMatrix();
+            this.shardMesh.setMatrixAt(i, _piece.matrix);
+        });
+        this.shardMesh.instanceMatrix.needsUpdate = true;
+        this.shardMesh.visible = alive;
+    }
+
     clear() {
+        for (const s of this.shards) s.life = 0;
+        this.shardMesh.visible = this.scuffMesh.visible = false;
+        this.scuffs.array.fill(0);
+        this.scuffs.needsUpdate = true;
+        this.lastScuff = null;
         for (const p of this.sparkles) p.life = 0;
         this.streaks.geometry.attributes.aHeat.array.fill(0);
         this.streaks.visible = false;

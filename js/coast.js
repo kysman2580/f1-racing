@@ -62,7 +62,6 @@ function ribbon(centre, lanes, material, { solid = true, v = 1 / 26, skip = () =
 const swell = (x, z) => Math.sin(x * 0.0021 + 1.3) * Math.cos(z * 0.0026 - 0.4) * 0.5 + Math.sin(x * 0.0047 - z * 0.0035) * 0.28 + Math.sin(x * 0.011 + z * 0.009 + 2) * 0.12 + 0.5;
 
 /** 띠를 따라 가로로 이어지는 그림 */
-const turnMap = m => { const { uv } = m.geometry.attributes; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k)); return m; };
 
 /** 앞에서 들여다본 차고 다섯 칸: 팀 이름을 단 머리판, 조명, 공구함, 타이어 */
 function garages(anisotropy) {
@@ -123,16 +122,17 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         add(ribbon(centre, i => [[edge(i) - 0.25, -0.2], [edge(i) - 0.12, 1.25], [edge(i) + 0.3, 1.25], [edge(i) + 0.3, -0.5]], block, { skip: i => !pit(i) || garage(i), v: 1 / 12 }), ribbon(centre, i => [[edge(i), -0.14], [edge(i) + 14, -0.7]], turf, { skip: i => !pit(i) || garage(i) }));
     }
 
-    // 타이어 벽: 넓은 탈출 구역 끝에 쌓고 고무 띠로 묶는다
-    const tyres = canvasMap(256, 128, (g, w, h) => {
-        g.fillStyle = '#050506'; g.fillRect(0, 0, w, h);
-        for (let r = 0; r < 4; r++) for (let k = -1; k < 5; k++) { const x = (k + 0.5) * 64, y = r * 32, f = g.createLinearGradient(x - 32, 0, x + 32, 0); f.addColorStop(0, '#08080a'); f.addColorStop(0.45, '#2c2d30'); f.addColorStop(1, '#070708'); g.fillStyle = f; g.fillRect(x - 30, y + 3, 60, 26); g.fillStyle = 'rgba(0,0,0,0.5)'; for (let q = 0; q < 9; q++) g.fillRect(x - 28 + q * 7, y + 7, 1.6, 18); }
-        for (let k = 0; k < 2; k++) { g.fillStyle = k ? '#c9cbcc' : '#b3161c'; g.fillRect(k * 128, 34, 128, 40); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(k * 128, 68, 128, 6); }
+    // 타이어 벽: 넓은 탈출 구역 끝에 쌓는다. 앞면의 타이어 모양은 js/track-look.js의 stack, 윗면은 구멍이 보이는 타이어
+    const topMap = canvasMap(64, 64, (g, w, h) => {
+        g.fillStyle = '#030304'; g.fillRect(0, 0, w, h);
+        const f = g.createRadialGradient(32, 32, 12, 32, 32, 31); f.addColorStop(0, '#000'); f.addColorStop(0.12, '#1d1e21'); f.addColorStop(0.55, '#35363a'); f.addColorStop(1, '#0c0c0e');
+        g.fillStyle = f; g.beginPath(); g.arc(32, 32, 31, 0, 7); g.arc(32, 32, 12, 0, 7, true); g.fill();
     }, anisotropy);
-    const stacked = paint('coastsegwalltyre', { map: tyres, side: THREE.DoubleSide }), stackTop = paint('coasttyretop', { color: 0x17181a });
+    const stacked = paint('coastsegwalltyre', { side: THREE.DoubleSide }), stackTop = paint('coasttyretop', { map: topMap }), TYRE = 1.8;
     for (const [side, wall] of [[-1, left], [1, right]]) {
         const strip = list => side < 0 ? list.reverse() : list, bare = i => !(wall[i] > GAP + 12 && wall[(i + 1) % n] > GAP + 12);
-        add(ribbon(centre, i => strip([[side * (wall[i] - 1.9), -0.25], [side * (wall[i] - 1.86), 1.75]]), stacked, { v: 1 / 6, skip: bare }).map(turnMap), ribbon(centre, i => strip([[side * (wall[i] - 1.86), 1.75], [side * (wall[i] + 0.2), 1.75]]), stackTop, { solid: false, skip: bare }));
+        const fronts = ribbon(centre, i => strip([[side * (wall[i] - 1.9), -0.25], [side * (wall[i] - 1.86), 1.75]]), stacked, { v: 1 / TYRE, skip: bare }); if (side < 0) for (const m of fronts) { const { uv } = m.geometry.attributes; for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k)); }
+        add(fronts, ribbon(centre, i => strip([[side * (wall[i] - 1.86), 1.75], [side * (wall[i] + 0.2), 1.75]]), stackTop, { solid: false, v: 1 / TYRE, skip: bare }));
     }
 
     // 철망: 관중과 도로 사이. 기둥은 위에서 코스 쪽으로 꺾인다

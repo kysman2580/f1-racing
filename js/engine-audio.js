@@ -47,6 +47,12 @@ export class EngineAudio {
         this.tyreGain = ctx.createGain();
         this.tyreGain.gain.value = 0;
         src.connect(this.tyreFilter).connect(this.tyreGain).connect(this.master);
+        // 벽을 긁는 소리: 벽의 종류마다 울리는 높이가 다르다
+        this.scrapeFilter = ctx.createBiquadFilter();
+        this.scrapeFilter.type = 'bandpass';
+        this.scrapeGain = ctx.createGain();
+        this.scrapeGain.gain.value = 0;
+        src.connect(this.scrapeFilter).connect(this.scrapeGain).connect(this.master);
         // 바람 소리
         this.windFilter = ctx.createBiquadFilter();
         this.windFilter.type = 'bandpass';
@@ -225,13 +231,39 @@ export class EngineAudio {
         osc.stop(t + 0.25);
     }
 
-    hit(strength) {
+    /** 벽에 문지르는 동안 매 스텝. rub: 0~1 */
+    scrape(kind, rub) {
+        if (!this.ctx || (!rub && !this.scraping)) return;
+        this.scraping = rub > 0;
+        const t = this.ctx.currentTime, [pitch, narrow, level] = { steel: [2300, 5, 0.6], concrete: [900, 0.9, 0.3], tyres: [260, 1.2, 0.45] }[kind];
+        this.scrapeFilter.frequency.setTargetAtTime(pitch * (0.75 + 0.35 * rub) * (0.94 + 0.12 * Math.random()), t, 0.02);
+        this.scrapeFilter.Q.value = narrow;
+        this.scrapeGain.gain.setTargetAtTime(level * rub * (0.8 + 0.4 * Math.random()), t, 0.03);
+    }
+
+    /** 부딪히는 소리. 철판은 땡 울리고, 콘크리트는 짧게 부서지고, 타이어는 둔하게 먹힌다 */
+    hit(strength, kind = 'car') {
         if (!this.ctx) return;
-        const t = this.ctx.currentTime;
+        const t = this.ctx.currentTime, loud = Math.min(1, 0.25 + strength);
+        const ring = (from, to, level, seconds, type = 'sine') => {
+            const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(from, t);
+            osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
+            gain.gain.setValueAtTime(level * loud, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + seconds);
+            osc.connect(gain).connect(this.master);
+            osc.start(t);
+            osc.stop(t + seconds);
+        };
+        if (kind === 'steel') { const bend = 0.94 + Math.random() * 0.12; [[212, 0.16, 0.5], [437, 0.1, 0.38], [731, 0.07, 0.3], [1187, 0.04, 0.2]].forEach(([f, level, seconds]) => ring(f * bend, f * bend * 0.985, level, seconds, 'triangle')); }
+        if (kind === 'concrete') this.burst(0.35 * loud, 1700, 0.12);
+        if (kind !== 'car') ring(kind === 'tyres' ? 85 : 120, 38, kind === 'tyres' ? 0.6 : 0.4, 0.22);
+        const muffled = kind === 'tyres';
         const src = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
         src.buffer = this.noise;
         filter.type = 'lowpass';
-        filter.frequency.value = 700;
+        filter.frequency.value = muffled ? 300 : 700;
         gain.gain.setValueAtTime(Math.min(0.8, 0.2 + strength), t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
         src.connect(filter).connect(gain).connect(this.master);

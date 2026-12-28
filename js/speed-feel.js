@@ -30,8 +30,8 @@ export class SpeedFeel {
         this.points.forEach(p => { p.y = -1e5; });
     }
 
-    /** 시뮬레이션 한 스텝. speed: 0~3.6, steer: -1~1, rough: 연석·잔디의 거칠기 0~1 */
-    step(dt, { speed, steer, rough, boost, hit, tow = 0 }) {
+    /** 시뮬레이션 한 스텝. speed: 0~3.6, steer: -1~1, rough: 연석·잔디의 거칠기 0~1, knock: 벽에 받혀 몸이 쏠리는 쪽(오른쪽이 +) */
+    step(dt, { speed, steer, rough, boost, hit, tow = 0, knock = 0 }) {
         const s = this.sway, ratio = Math.min(1, Math.abs(speed) / 3.3);
         const g = (speed - this.lastSpeed) / dt / 1.2; // 대략 -1(급제동) ~ 0.6(가속)
         this.lastSpeed = speed;
@@ -45,6 +45,8 @@ export class SpeedFeel {
         ease('x', -steer * ratio * 0.035, 0.08); // 코너 바깥으로
         ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.075, 0.045); // 시선은 코너 안쪽으로
         ease('roll', steer * ratio * 0.035, 0.07);
+        s.x += knock * 0.11;
+        s.roll += knock * 0.05;
         const strength = 0.004 * ratio ** 3 + (boost ? 0.0035 : 0) + 0.004 * tow + 0.024 * rough * Math.min(1, ratio * 2.5) + 0.05 * this.impact;
         const t = this.time * (rough > 0 ? 95 : 62);
         this.shake.x = wave(t, 1.3) * strength;
