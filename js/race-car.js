@@ -204,7 +204,7 @@ function materialFor(kind, uniforms, lite, id) {
                 reflectedLight.indirectDiffuse *= min(1.0, shade);
                 float shine = saturate(pow(saturate(dot(geometry.normal, geometry.viewDir)) + carOpen, exp2(-16.0 * material.specularRoughness - 1.0)) - 1.0 + carOpen) * smoothstep(0.1, 0.75, carOpen);
                 // 나무 그늘에서는 해가 가리고, 하늘도 잎에 덮여 차에 덜 비친다
-                reflectedLight.indirectSpecular *= shine * (0.3 + 0.7 * vSky) * (1.0 - 0.6 * step(vInfo.g, 0.0137) * (1.0 - uNight) * (1.0 - uStudio)); // 한낮의 흰 구름이 도장 색을 덮지 않게 한다
+                reflectedLight.indirectSpecular *= shine * (0.3 + 0.7 * vSky) * (1.0 - mix(0.05, 0.5, smoothstep(0.15, 0.75, saturate(dot(geometry.normal, geometry.viewDir)))) * step(vInfo.g, 0.0137) * (1.0 - uNight) * (1.0 - uStudio)); // 한낮의 흰 구름이 도장 색을 덮지 않게 마주 보는 면만 누른다. 비스듬한 면에는 하늘과 숲이 또렷이 비친다
                 reflectedLight.indirectDiffuse *= 0.62 + 0.38 * vSky;
                 reflectedLight.directSpecular *= vSky; reflectedLight.directDiffuse *= 0.15 + 0.85 * vSky;
                 reflectedLight.directDiffuse *= smoothstep(-0.15, 0.6, carOpen);`);

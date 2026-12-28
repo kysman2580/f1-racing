@@ -1984,7 +1984,7 @@
         /** 차마다 화면에 보이는 크기에 맞는 모형을 쓴다. 차고와 중계 장면에서는 더 곱게 */
         function matchCarDetail(close) {
             const pixels = cinema.view.y;
-            playerDetail?.update(camera, pixels, close ? 0.9 : 3);
+            playerDetail?.update(camera, pixels, close ? 0.9 : 2);
             rivalDetails.forEach((d, i) => rivalCars[i].visible && d.update(camera, pixels, close ? 1.5 : 3));
         }
         let carLoadToken = 0;

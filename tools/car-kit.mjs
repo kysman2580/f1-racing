@@ -288,3 +288,18 @@ export function weld(m) {
     m.f.forEach((f, i) => { const g = f.map(v => { const key = m.p[v].map(q => Math.round(q * 1e5)).join() + '|' + m.tag[i]; if (!seen.has(key)) seen.set(key, out.p.push(m.p[v]) - 1); return seen.get(key); }); if (g[0] !== g[1] && g[1] !== g[2] && g[0] !== g[2]) { out.f.push(g); out.tag.push(m.tag[i]); } });
     return out;
 }
+/** 재질이 달라도 자리가 같은 점은 하나로 잇는다. 이어진 가장자리는 면을 줄여도 벌어지지 않는다 */
+export function sew(m) {
+    const seen = new Map(), out = empty();
+    m.f.forEach((f, i) => { const g = f.map(v => { const key = m.p[v].map(q => Math.round(q * 1e5)).join(); if (!seen.has(key)) seen.set(key, out.p.push(m.p[v]) - 1); return seen.get(key); }); if (g[0] !== g[1] && g[1] !== g[2] && g[0] !== g[2]) { out.f.push(g); out.tag.push(m.tag[i]); } });
+    return out;
+}
+/** 덩어리마다 부피를 재어 안팎이 뒤집힌 것을 바로잡는다. 뒤집힌 부품은 속이 보이고 그늘도 거꾸로 져서 새까맣다 */
+export function outward(m) {
+    const up = m.p.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, sum = new Map();
+    for (const [a, b, c] of m.f) { up[root(a)] = root(b); up[root(b)] = root(c); }
+    for (const [a, b, c] of m.f) { const r = root(a), o = m.p[r], [p, q, s] = [a, b, c].map(k => sub(m.p[k], o)); sum.set(r, (sum.get(r) || 0) + dot(p, cross(q, s))); }
+    let turned = 0; const f = m.f.map(t => sum.get(root(t[0])) < 0 ? (turned++, [t[0], t[2], t[1]]) : t);
+    console.log('뒤집힌 면', turned, '/', m.f.length);
+    return { p: m.p, f, tag: m.tag };
+}

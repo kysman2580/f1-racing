@@ -1,25 +1,30 @@
 // AI로 만든 차 모델을 다듬어 게임용 차로 만든다.
 //   node --stack-size=4000 tools/build-car.mjs <차 이름> <원본.glb> <출력.bin> [차체 면 수]
-// 차 이름은 tools/cars/<이름>.mjs. 원본에서는 차체 곡면만 쓰고(한쪽을 매끈하게 다듬어 좌우 대칭으로) 바퀴, 날개, 서스펜션은 새로 만든다.
+// 차 이름은 tools/cars/<이름>.mjs. 그 파일에 shell이 있으면 원본 자리에 -를 적는다. 원본에서는 차체 곡면만 쓰고(한쪽을 매끈하게 다듬어 좌우 대칭으로) 바퀴, 날개, 서스펜션은 새로 만든다.
 // 좌표: 앞이 -x, 위가 y, 왼쪽이 +z. 차 길이는 약 1.9
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { add, blocked, capHoles, clamp, clip, cross, ease, edgePoints, empty, finish, join, readGlb, relax, simplify, smoothRim, tidy, tree, unit, weld } from './car-kit.mjs';
+import { add, blocked, capHoles, clamp, clip, cross, ease, edgePoints, empty, finish, join, outward, readGlb, relax, sew, simplify, smoothRim, tidy, tree, unit, weld } from './car-kit.mjs';
 
 const [, , name, source, target, faces] = process.argv, DRAFT = Boolean(process.env.DRAFT);
-const { front: FRONT, rear: REAR, ground: GROUND, carve, parts: list, wheels, glass = [], warp = [1, 1, 1], side = 1, rounds = 9, open = () => false } = (await import(`./cars/${name}.mjs`)).default;
+const { front: FRONT, rear: REAR, ground: GROUND, carve, shell, parts: list, wheels, glass = [], warp = [1, 1, 1], side = 1, rounds = 9, open = () => false } = (await import(`./cars/${name}.mjs`)).default;
 
-const raw = readGlb(source);
-raw.p = raw.p.map(([x, y, z]) => [x * warp[0], y * warp[1], z * warp[2] * side]);
-if (side < 0) raw.f = raw.f.map(([a, b, c]) => [a, c, b]);
-let body = carve(clip(raw, p => p[2]));
-{ smoothRim(body); const rim = edgePoints(body); relax(body, rounds, (p, i) => p[2] < 1e-5 ? 'flat' : rim.has(i)); }
-{ // 반쪽을 뒤집어 붙이고 가운데 이음매의 점을 하나로 합친다
-    const n = body.p.length, map = body.p.map((p, i) => p[2] < 1e-5 ? i : -1), other = empty();
-    other.p = body.p.map(([x, y, z]) => [x, y, -z]);
-    body = tidy({ p: [...body.p, ...other.p], f: [...body.f, ...body.f.map(([a, b, c]) => [a, c, b].map(k => map[k] >= 0 ? k : k + n))], tag: [...body.tag, ...body.tag] });
+/** 원본의 차체 곡면을 다듬는다 */
+function trace() {
+    const raw = readGlb(source);
+    raw.p = raw.p.map(([x, y, z]) => [x * warp[0], y * warp[1], z * warp[2] * side]);
+    if (side < 0) raw.f = raw.f.map(([a, b, c]) => [a, c, b]);
+    let body = carve(clip(raw, p => p[2]));
+    { smoothRim(body); const rim = edgePoints(body); relax(body, rounds, (p, i) => p[2] < 1e-5 ? 'flat' : rim.has(i)); }
+    { // 반쪽을 뒤집어 붙이고 가운데 이음매의 점을 하나로 합친다
+        const n = body.p.length, map = body.p.map((p, i) => p[2] < 1e-5 ? i : -1), other = empty();
+        other.p = body.p.map(([x, y, z]) => [x, y, -z]);
+        body = tidy({ p: [...body.p, ...other.p], f: [...body.f, ...body.f.map(([a, b, c]) => [a, c, b].map(k => map[k] >= 0 ? k : k + n))], tag: [...body.tag, ...body.tag] });
+    }
+    capHoles(body, open);
+    return body;
 }
-capHoles(body, open);
+let body = shell ? sew(join(shell())) : trace(); // shell이 있으면 원본을 쓰지 않고 곡선으로 새로 그린다
 console.log('차체', body.f.length);
 /** 옆에서 본 (x, y) 자리의 차체 옆면. 막대의 뿌리를 차체 안쪽에 묻는 데 쓴다 */
 function depth(x, y, most) {
@@ -42,7 +47,7 @@ body = simplify(body, Number(faces) || 70000);
 const [fewParts, fewWheel] = (process.env.LITE || '').split(',').map(Number), thin = (m, most) => most ? simplify(weld(m), most) : m;
 
 const moved = (m, w, side) => ({ p: m.p.map(([x, y, z]) => [x + w.x, y + w.y, (z + w.inner) * side]), f: m.f });
-const done = { body: finish(body, 0.9), parts: finish(thin(join(parts), fewParts), 0.75), front: finish(thin(wheels[0], fewWheel), 0.6), rear: finish(thin(wheels[1], fewWheel), 0.6) };
+const done = { body: finish(body, 0.9), parts: finish(thin(outward(join(parts)), fewParts), 0.75), front: finish(thin(wheels[0], fewWheel), 0.6), rear: finish(thin(wheels[1], fewWheel), 0.6) };
 if (glass.length) done.glass = finish(join(glass), 0.6);
 const floor = { p: [[-3, GROUND, -3], [3, GROUND, -3], [0, GROUND, 5]], f: [[0, 1, 2]] };
 const scene = tree([done.body, done.parts, ...[1, -1].flatMap(s => [moved(done.front, FRONT, s), moved(done.rear, REAR, s)]), floor]);

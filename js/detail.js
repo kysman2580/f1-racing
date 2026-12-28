@@ -3,16 +3,41 @@
 
 /**
  * position: 좌표 [x, y, z, …], normal: 법선 [x, y, z, w, …], info: 꼭짓점마다 네 값(둘째 값이 재질), index: 면, cell: 묶을 칸의 크기
- * 돌려주는 것은 줄어든 면 목록. 방향이나 재질이 다른 꼭짓점은 같은 칸이라도 묶지 않아 모서리와 도색이 살아 있다
+ * 돌려주는 것은 줄어든 면 목록. 방향이나 재질이 다른 꼭짓점은 같은 칸이라도 묶지 않아 모서리와 도색이 살아 있다.
+ * 모서리에서는 방향만 다른 점이 한자리에 겹쳐 있다. 그런 묶음끼리는 같은 자리로 모아 틈이 벌어지지 않게 한다
  */
 export function simplify({ position, normal, info, index }, cell) {
-    const count = position.length / 3, low = [Infinity, Infinity, Infinity], seen = new Map(), to = new Uint32Array(count), out = [];
+    const count = position.length / 3, low = [Infinity, Infinity, Infinity], to = new Uint32Array(count), out = [], cells = new Map();
+    let span = 0;
     for (let i = 0; i < position.length; i++) low[i % 3] = Math.min(low[i % 3], position[i]);
+    for (let i = 0; i < position.length; i++) span = Math.max(span, position[i] - low[i % 3]);
+    const fine = 65535 / (span || 1);
     for (let i = 0; i < count; i++) {
-        const [x, y, z] = [0, 1, 2].map(k => Math.floor((position[i * 3 + k] - low[k]) / cell)), nx = normal[i * 4], ny = normal[i * 4 + 1], nz = normal[i * 4 + 2], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
-        const way = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
-        const key = ((((x * 4096 + y) * 4096 + z) * 6 + way) * 256) + info[i * 4 + 1];
-        const first = seen.get(key); if (first === undefined) { seen.set(key, i); to[i] = i; } else to[i] = first;
+        const X = position[i * 3] - low[0], Y = position[i * 3 + 1] - low[1], Z = position[i * 3 + 2] - low[2], nx = normal[i * 4], ny = normal[i * 4 + 1], nz = normal[i * 4 + 2], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+        const way = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5, box = (Math.floor(X / cell) * 4096 + Math.floor(Y / cell)) * 4096 + Math.floor(Z / cell);
+        let groups = cells.get(box); if (!groups) cells.set(box, groups = new Map());
+        const kind = way * 256 + info[i * 4 + 1], list = groups.get(kind); if (list) list.push(i); else groups.set(kind, [i]);
+    }
+    const spot = i => (Math.round((position[i * 3] - low[0]) * fine) * 65536 + Math.round((position[i * 3 + 1] - low[1]) * fine)) * 65536 + Math.round((position[i * 3 + 2] - low[2]) * fine);
+    /** 점 i로 모두 모으면 원래 면에서 얼마나 떨어지는가 */
+    const gap = (i, list) => {
+        let sum = 0; const step = Math.max(1, Math.floor(list.length / 12));
+        for (let k = 0; k < list.length; k += step) { const j = list[k]; let d = 0, far = 0; for (let q = 0; q < 3; q++) { const e = position[i * 3 + q] - position[j * 3 + q]; d += e * normal[j * 4 + q] / 127; far += e * e; } sum += d * d + far * 0.02; }
+        return sum;
+    };
+    for (const groups of cells.values()) {
+        let left = [...groups.values()];
+        while (left.length) {
+            // 가장 많은 묶음이 함께 가진 자리를 고르고, 같으면 덜 어긋나는 쪽
+            const spots = new Map();
+            if (left.length > 1) left.forEach((list, g) => { for (const i of list) { const key = spot(i); let at = spots.get(key); if (!at) spots.set(key, at = new Map()); if (!at.has(g)) at.set(g, i); } });
+            let most = 1; for (const at of spots.values()) most = Math.max(most, at.size);
+            if (most === 1) { for (const list of left) { let best = list[0], least = Infinity; const step = Math.max(1, Math.floor(list.length / 16)); for (let k = 0; k < list.length; k += step) { const e = gap(list[k], list); if (e < least) { least = e; best = list[k]; } } for (const i of list) to[i] = best; } break; }
+            let best = null, least = Infinity;
+            for (const at of spots.values()) if (at.size === most) { let e = 0; for (const [g, i] of at) e += gap(i, left[g]); if (e < least) { least = e; best = at; } }
+            for (const [g, i] of best) for (const j of left[g]) to[j] = i;
+            left = left.filter((_, g) => !best.has(g));
+        }
     }
     for (let k = 0; k < index.length; k += 3) { const a = to[index[k]], b = to[index[k + 1]], c = to[index[k + 2]]; if (a !== b && b !== c && c !== a) out.push(a, b, c); }
     return new Uint32Array(out);

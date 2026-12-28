@@ -59,7 +59,7 @@ const KO = {
     // 차고
     'Back': '뒤로', 'Top speed': '최고 속도', 'Cornering': '코너링', 'Acceleration': '가속',
     'Mode': '모드', 'Race vs AI': 'AI 레이스', 'Time Attack': '타임어택', 'Easy': '쉬움', 'Normal': '보통', 'Hard': '어려움', 'Laps': '랩 수',
-    'Weather': '날씨', 'Clear': '맑음', 'Rain': '비', 'Night rain': '밤비', 'Changeable': '도중 비', 'Wet': '웨트',
+    'Weather': '날씨', 'Clear': '맑음', 'Rain': '비', 'Night rain': '밤비', 'Changeable': '소나기', 'Wet': '웨트',
     'Rain is coming in the next half lap. Think about wet tyres.': '반 바퀴 안에 비가 와요. 빗길 타이어를 생각하세요.', 'Rain is coming in the next half lap. Brake earlier.': '반 바퀴 안에 비가 와요. 브레이크를 일찍 밟으세요.',
     'Here comes the rain. The grip is going.': '비가 내리기 시작했어요. 곧 미끄러워져요.', 'The rain will stop soon. The track dries slowly.': '비가 곧 그쳐요. 노면은 천천히 말라요.', 'The rain has stopped. The track is drying.': '비가 그쳤어요. 노면이 마르고 있어요.',
     'The track is wet. Box for wet tyres!': '노면이 젖었어요. 피트에 들어와 빗길 타이어로 바꿔요!', 'The track is dry enough. Box for dry tyres!': '노면이 충분히 말랐어요. 피트에 들어와 마른 노면 타이어로 바꿔요!',

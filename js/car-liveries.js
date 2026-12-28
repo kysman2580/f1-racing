@@ -41,14 +41,13 @@ export const LIVERIES = {
             float nose = 0.011 + 0.016 * smoothstep(-0.9, -0.2, x) - az;
             if (x < -0.18 && way.y > 0.1) { colour = mix(colour, uLine, past(nose + 0.0075)); colour = mix(colour, uBase * 0.2, past(nose + 0.0035)); colour = mix(colour, uWave, past(nose)); }
             float flank = y + 0.052 - 0.1 * smoothstep(-0.05, 0.4, x) + 0.03 * smoothstep(-0.2, -0.8, x);
-            if (x < 0.3) colour = mix(colour, uWave, past(0.0032 - abs(flank)) * step(0.35, abs(way.z)));`,
+            if (x < -0.05) colour = mix(colour, uWave, past(0.0032 - abs(flank)) * step(0.35, abs(way.z)));`,
         side: '!(az < 0.105 && x < 0.18) && !(az < 0.25 && y < 0.05 && x < 0.1)', top: 'x < -0.2',
         detail: `
             gap = max(seam(x + 0.655) , seam(x + 0.215 - az * 0.3) * step(0.0, y));
             gap = max(gap, seam(y - 0.03 + 0.12 * (x - 0.2)) * step(0.2, x) * step(0.4, abs(way.z)));
             under = mix(-0.15, -0.135, smoothstep(0.0, 0.1, x)); under = mix(under, -0.02, smoothstep(0.5, 0.68, x));
-            inside = max(smoothstep(0.8, 0.66, carOpen) * step(az, 0.08) * step(-0.17, x) * step(x, 0.115) * step(y, 0.082), past(1.0 - length(vec2(vAt.z / 0.024, (y - 0.135) / 0.033))) * step(x, 0.23) * step(0.17, x) * step(way.x, 0.4));
-            inside = max(inside, past(x + 0.035) * step(x, 0.12) * past(az - 0.118) * past(0.247 - az) * past(y + 0.075) * past(0.036 - y));`,
+`,
         trim: 'if (tag > 2.5) { colour = mix(uPlate, uWave, past(0.004 - abs(y - 0.12 + (x - 0.84) * 0.8))); } else if (x < -0.6 && az > 0.3) colour = mix(colour, uWave, past(0.0032 - abs(y + 0.125 + 0.1 * x + 0.06)));',
     },
     tcrWhite: {
@@ -92,8 +91,7 @@ export const LIVERIES = {
             vec2 gill = vec2(x - 0.36 + az * 0.2, az - 0.105);
             if (way.y > 0.4 && abs(gill.x) < 0.07 && abs(gill.y) < 0.03) slits = louvre(gill, 0.022, 0.056);
             under = -0.172; under = mix(under, -0.03, smoothstep(0.58, 0.7, x));
-            inside = max(past(0.069 - az) * past(x + 0.145) * past(0.098 - x) * step(y, 0.052), past(1.0 - length(vec2(vAt.z / 0.02, (y - 0.15) / 0.036))) * step(x, 0.19) * step(0.12, x) * step(way.x, 0.3));
-            inside = max(inside, smoothstep(0.8, 0.62, carOpen) * past(x + 0.05) * step(x, 0.12) * step(0.09, az) * past(0.215 - az) * past(y + 0.15) * past(-0.01 - y));`,
+`,
         trim: 'if (tag > 2.5) colour = mix(uBase, x > 0.0 ? uLine : uWave, past(x > 0.0 ? 0.045 - y : 0.0035 - abs(y + 0.115))); else if (x > 0.6) colour = mix(colour, uWave, step(az, 0.075) * 0.0);',
     },
     green: {
@@ -161,8 +159,8 @@ export const LIVERIES = {
             gap = max(seam(x + 0.44 + az * 0.4) * step(-0.08, y), seam(y - 0.005 - 0.02 * x) * step(-0.08, x) * step(x, 0.6) * step(az, 0.2) * step(0.15, abs(way.z)));
             gap = max(gap, seam(x + 0.665));
             under = -0.182; under = mix(under, -0.03, smoothstep(0.56, 0.68, x));
-            inside = max(past(0.075 - az) * past(x + 0.17) * past(0.115 - x) * step(y, 0.063), past(1.0 - length(vec2(vAt.z / 0.021, (y - 0.215) / 0.028))) * step(x, 0.16) * step(way.x, 0.2));
-            inside = max(inside, deep * step(-0.25, x) * step(x, 0.3) * step(0.12, az) * step(y, -0.004));`,
+            // 조종석 안과 흡입구는 모형에 어두운 재질로 들어 있다 (tools/cars/y80.mjs)
+            `,
         trim: 'if (tag > 2.5 && x > 0.0) { float t = y + (x - 0.84) * 0.5; colour = mix(colour, uLine, past(min(t - 0.0, 0.024 - t))); colour = mix(colour, uWave, past(min(t - 0.03, 0.054 - t))); colour = mix(colour, vec3(0.89, 0.42, 0.02), past(min(t - 0.06, 0.084 - t))); } else if (tag > 2.5 && az > 0.31) colour = mix(colour, uWave, past(-0.12 - y));',
     },
     classic: {
@@ -181,7 +179,7 @@ export const LIVERIES = {
             vec2 gill = vec2(x - 0.52, az - 0.07);
             if (way.y > 0.35 && abs(gill.x) < 0.09 && abs(gill.y) < 0.032) slits = louvre(gill, 0.026, 0.075);
             under = -1.0;
-            inside = max(past(0.104 - az) * past(x - 0.035 - az * az * 4.0) * past(0.32 - x) * step(y, 0.056), past(1.0 - length(vec2(vAt.z / 0.104, (y + 0.049) / 0.053))) * step(x, -0.905) * step(way.x, 0.2));`,
+`,
         trim: '',
     },
 };
