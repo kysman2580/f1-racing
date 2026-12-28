@@ -26,7 +26,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/track-line.js`, `js/ai-racers.js`: 경로 계산과 AI 상대 (난이도 수치는 `ai-racers.js`의 `LEVELS`, 드라이버 성격은 `DRIVERS`)
 - `css/ui.css`, `js/menu-scene.js`: 메뉴와 주행 화면 디자인, 첫 화면 배경과 차량 쇼룸 카메라
 - 예선: 차고에서 레이스를 시작하면 한 바퀴를 혼자 달려 출발 순서를 정한다(`beginEvent` → `finishQualifying` → `startRace`). AI 기록은 `simulateQualifying()`이 실제 주행 규칙으로 계산한다
-- `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
+- `js/tyres.js`, `js/pit-lane.js`, `js/pit-path.js`: 5랩 레이스의 타이어 마모와 피트스톱. 피트에 들어가면 자동으로 달리고 플레이어는 타이어만 고른다. 줄 서기와 합류도 `pit-lane.js`의 `step()`이 정하고, 본선의 차는 `guest()`로 피트 길 위의 자리로 옮겨 함께 본다. AI의 피트 판단은 `ai-racers.js`의 `wantsPit()`
 - `js/pit-signs.js`: 피트 입구 안내의 자리 계산(표지판, 바닥 화살표, 화면에 띄우는 남은 거리). 표지판과 바닥 그림은 `js/trackside.js`가 만든다
 - `js/stewards.js`: 심판. 트랙 이탈 경고와 5초 페널티, 질러가기, 부정 출발, 황색기 추월, 기록 주행의 랩 삭제. 스파의 실제 노면 폭은 `js/spa-edges.js`(모델에서 잰 값). AI 스핀은 `ai-racers.js`의 `startSpin()`
 - `js/director.js`: 중계 카메라(출발 전 그리드 소개, 피트스톱, 결승 장면). 아무 키나 누르면 넘어가고, 움직임 줄이기 설정에서는 나오지 않는다

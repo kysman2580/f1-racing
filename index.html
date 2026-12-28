@@ -2561,7 +2561,8 @@
             const stops = [];
             if (gameStarted && racers && pitRun) stops.push({ run: pitRun, box: boxPose(pitRun), colour: CREW_COLOURS[selectedVehicleId], band: COMPOUNDS[pitChoice].color, old: COMPOUNDS[tyres.compound].color });
             if (gameStarted && racers) racers.cars.forEach((c, i) => { if (c.pit) stops.push({ run: c.pit, box: boxPose(c.pit), colour: CREW_COLOURS[AI_CARS[i]], band: COMPOUNDS[c.next || 'medium'].color, old: COMPOUNDS[c.tyres.compound].color }); });
-            crew?.update(stops.filter(({ run, box }) => run.d > run.box - 260 && run.d < run.box + 60 && Math.hypot(camera.position.x - box.x, camera.position.z - box.z) < 420), seconds);
+            const runs = stops.map(s => s.run);
+            crew?.update(stops.filter(({ run, box }) => PitLane.served(run, runs) && run.d > run.box - 260 && run.d < run.box + 60 && Math.hypot(camera.position.x - box.x, camera.position.z - box.z) < 420), seconds);
             party.update(dt, seconds);
             if (!chequered) return;
             const last = gameStarted && racers && standings.some(r => r.progress > Number(raceOptions.laps) * trackLine.length - 700);
@@ -2888,8 +2889,8 @@
             tow += Math.max(-dt / 1.3, Math.min(dt / 0.7, pull - tow));
 
             if (racers && lightsOutHappened) {
-                racers.step(dt, raceClock, { progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true, pit: !!pitRun, stops: pitStops }, Number(raceOptions.laps) * trackLine.length);
                 racers.pitGuests = pitRun ? [pitRun] : [];
+                racers.step(dt, raceClock, { x: player.position.x, z: player.position.z, progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true, pit: !!pitRun, stops: pitStops }, Number(raceOptions.laps) * trackLine.length);
                 if (!pitRun) hitRivals();
                 if (tyres) updateTyres();
                 for (const c of racers.cars) if (c.lockup > 0.01) tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading);

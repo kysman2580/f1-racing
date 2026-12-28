@@ -5,6 +5,7 @@ import { buildCircuit } from '../js/circuits.js';
 import { Forecast } from '../js/forecast.js';
 import { PitLane } from '../js/pit-lane.js';
 import { bareGrip, Tyres } from '../js/tyres.js';
+import { seeded } from './seeded.js';
 
 test('마른 노면의 타이어는 비를 넣기 전과 똑같다', () => {
     assert.equal(bareGrip(0), 1);
@@ -34,7 +35,9 @@ test('변덕스러운 날씨는 예고하고, 비가 오고, 노면은 비보다
     assert.deepEqual([f.rain, f.road], [0, 0]);
     const clear = new Forecast('clear', 5); clear.step(100, 0.9); assert.equal(clear.road, 0);
 });
-for (const id of ['spa', 'coast']) test(`${id}: 비가 오면 AI가 빗길 타이어로 갈고, 느려지고, 모두 완주한다`, () => {
+for (const id of ['spa', 'coast']) test(`${id}: 비가 오면 AI가 빗길 타이어로 갈고, 느려지고, 모두 완주한다`, t => {
+    const random = Math.random; t.after(() => { Math.random = random; });
+    Math.random = seeded(20); // 운에 따라 실패하지 않게
     const { line, pits } = buildCircuit(id), run = kind => {
         const racers = new AIRacers(line, 'normal', openGrid(5), new PitLane(line, pits)), f = new Forecast(kind, 5, () => 0.6), distance = 5 * line.length, fitted = new Set();
         let t = 0;
@@ -50,8 +53,10 @@ for (const id of ['spa', 'coast']) test(`${id}: 비가 오면 AI가 빗길 타�
     assert.equal(run('clear'), 0);
     const fitted = run('mixed');
     assert.ok(fitted >= 4, `빗길 타이어로 간 차 ${fitted}`);
-    const lap = wet => simulateQualifying(line, 'normal', [line.length / 3, line.length / 1.5], 5, wet).reduce((sum, r) => sum + r.time / 5, 0);
-    assert.ok(lap(1) > lap(0) * 1.02 && lap(1) < lap(0) * 1.1);
+    // 마른 길과 젖은 길을 같은 난수로 여덟 번씩 달린다. 실력과 실수가 같아 노면의 차이만 남는다
+    const lap = wet => { Math.random = seeded(20); return Array.from({ length: 8 }, () => simulateQualifying(line, 'normal', [line.length / 3, line.length / 1.5], 5, wet)).flat().reduce((sum, r) => sum + r.time / 40, 0); };
+    const ratio = lap(1) / lap(0);
+    assert.ok(ratio > 1.02 && ratio < 1.1, `젖은 노면의 랩 ${ratio.toFixed(3)}배`);
 });
 test('예보는 이미 알린 변화까지만 내다본다', () => {
     const f = new Forecast('mixed', 5, () => 0);

@@ -36,7 +36,7 @@ const DRIVERS = {
 export const AI_NAMES = Object.keys(DRIVERS);
 /** 상대가 count대일 때의 출발 순서. AI는 무작위, 플레이어는 맨 뒤 */
 export const openGrid = (count = 5) => [...shuffle(AI_NAMES.slice(0, count)), 'me'];
-const BOXES = [0, 1, 3, 4, 5]; // 2번 정비 칸은 플레이어 자리. 여섯째 차부터는 같은 칸을 나눠 쓴다
+const BOXES = [0, 1, 3, 4, 5]; // 2번 정비 칸은 플레이어 자리. 여섯째 차부터는 같은 칸을 나눠 쓰고, 먼저 온 차 뒤에서 기다린다
 const TIGHT_RADIUS = 210;  // 이보다 급하면 작전을 거는 코너로 본다
 const DIVE_DELAY = 9;      // 늦게 브레이크를 밟는 거리
 const MISTAKE_DELAY = 24;
@@ -57,7 +57,8 @@ export class AIRacers {
         this.level = level;
         this.pitLane = pitLane;
         this.events = [];
-        this.pitGuests = []; // 피트에 있는 플레이어
+        this.pitGuests = []; // 피트에서 자동으로 달리는 플레이어
+        this.nearPits = [];  // 피트 길에 바짝 붙어 있는 본선의 차들
         this.corners = findCorners(line);
         const base = LEVELS[level] || LEVELS.normal;
         const mySlot = grid.indexOf('me');
@@ -105,11 +106,12 @@ export class AIRacers {
         for (const c of this.cars) this.place(c);
     }
 
-    /** player: { progress, lateral, speed, halfWidth } (속도는 단위/초) */
+    /** player: { progress, lateral, speed, halfWidth } (속도는 단위/초). x, z를 주면 피트 길에서도 플레이어를 피한다 */
     step(dt, raceTime, player, finishDistance) {
         const others = [...this.cars, player];
         this.events = [];
         if (player.me) balancePace(this.cars, player, this.level, dt);
+        this.nearPits = this.cars.some(c => c.pit) ? this.watchPits(player) : [];
         for (const car of this.cars) {
             if (car.nudged > 0) car.nudged -= dt;
             if (car.counter > 0) car.counter -= dt;
@@ -290,8 +292,6 @@ export class AIRacers {
         const roadAt = this.sky ? n => this.sky.ahead(n) : () => this.wet;
         const turning = !!this.sky?.changing || car.tyres.misfit > 0, next = turning ? Tyres.forChange(lapsLeft, roadAt) : Tyres.suggest(lapsLeft, this.wet);
         if (turning ? car.tyres.loss(lapsLeft, roadAt) - new Tyres(next).loss(lapsLeft, roadAt) < STOP_COST + car.nerve : car.tyres.wear < (lapsLeft < 1.5 ? 1.15 : car.patience)) return false;
-        // 같은 칸을 쓰는 차가 안에 있으면 한 바퀴 더 돈다
-        if (this.cars.some(o => o !== car && o.pit && o.box === car.box)) return false;
         car.next = next;
         return true;
     }
@@ -306,15 +306,20 @@ export class AIRacers {
         this.events.push({ type: 'pit', racer: car });
     }
 
+    /** 피트에서 드나드는 차들이 살펴야 할 본선의 차와, 손으로 피트 길을 달리는 플레이어 */
+    watchPits(player) {
+        const lane = this.pitLane, exit = this.line.wrap(lane.plan.exit), all = this.cars.filter(c => !c.pit).map(c => [c.pose, c]);
+        if (!player.pit && player.x !== undefined) all.push([player, player]);
+        return all.map(([at, c]) => lane.guest(at, c.speed, this.line.wrap(exit - c.progress), c === player)).filter(Boolean);
+    }
+
     drivePits(car, dt) {
         const { pit } = car, lane = this.pitLane;
-        if (lane.step(dt, pit, [...this.cars.map(c => c.pit).filter(Boolean), ...this.pitGuests], { top: car.top * 0.75, accel: car.accel })) car.tyres.fit(car.next);
+        if (lane.step(dt, pit, [...this.cars.map(c => c.pit).filter(Boolean), ...this.pitGuests, ...this.nearPits], { top: car.top * 0.75, accel: car.accel })) car.tyres.fit(car.next);
         car.speed = pit.speed;
         car.progress = pit.progress + lane.progress(pit.d);
-        // 본선의 차들이 보기에는 오른쪽 멀리 있다가 합류할 때 다가온다.
-        const left = lane.length - pit.d;
-        car.lateral = left < 150 ? 4 + 26 * left / 150 : Math.min(30, 3 + pit.d * 0.15);
-        if (left <= 0.5) { car.pit = null; car.lane = car.lateral = 4; car.side = 0; }
+        car.lateral = Math.min(30, lane.away(pit.d) + pit.lateral);
+        if (lane.length - pit.d <= 0.5) { car.pit = null; car.lane = car.lateral = 4 + pit.lateral; car.side = 0; }
     }
 
     /** 지금부터 약 40 앞까지 가장 좁은 곳의 [왼쪽, 오른쪽] 여유 */
@@ -375,11 +380,11 @@ export class AIRacers {
         for (let i = 1; i < this.cars.length; i++) {
             for (let j = 0; j < i; j++) {
                 const a = this.cars[i], b = this.cars[j];
-                if (a.pit || b.pit) continue;
+                if (a.pit && b.pit) continue;
                 const gap = this.gap(a.progress, b.progress), side = a.lateral - b.lateral;
                 const deepLong = HALF_LENGTH * 2 - Math.abs(gap), deepSide = a.halfWidth + b.halfWidth + 0.1 - Math.abs(side);
                 if (deepLong <= 0 || deepSide <= 0) continue;
-                if (deepSide < deepLong) {
+                if (deepSide < deepLong || a.pit || b.pit) { // 피트에 드나드는 차는 제 길을 가고, 본선의 차가 비켜난다
                     const push = Math.min(deepSide, 12 * dt) / 2 * (side < 0 ? -1 : 1);
                     const rest = this.shift(a, push);
                     this.shift(b, -push - rest);
@@ -468,6 +473,7 @@ export class AIRacers {
                     if (rest > 0.01) car.progress -= (along < 0 ? -1 : 1) * Math.min(rest, 0.6);
                 }
             }
+            if (car.pit?.stage === 'in' || car.pit?.stage === 'out') car.pit.speed = Math.min(car.pit.speed, car.speed); // 피트에서는 pit의 속도로 달린다
             this.place(car);
         }
         return result;
