@@ -32,8 +32,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/party.js`: 체커기·불꽃놀이·색종이·관중석 깃발. 물리에는 영향이 없다
 - `js/i18n.js`: 화면 언어(영어 기본, 한국어). 영어 원문이 열쇠라서 새 문구는 `t('English')`로 쓰고 `KO`에 번역을 더한다. 태그가 섞인 문장은 `data-t`와 `KO_HTML`. `?lang=ko`로 바로 한국어로 열 수 있다
 - `js/race-car.js`: 차 모델 불러오기, 재질, 바퀴 회전과 조향. 도색은 `js/car-liveries.js`가 차 위의 좌표로 칠한다
-- `tools/build-car.mjs`: Meshy 원본(CC BY 4.0, 저장소에는 없음)을 다듬고 정밀 부품을 붙여 `assets/Cars/opt/*.bin`(PC 64000면), `m/`(휴대폰 24000면), `ai/`(상대 차, 9000면에 `LITE=8000,1700`)를 만든다. 차마다 깎을 자리와 부품은 `tools/cars/*.mjs`, 도구는 `tools/car-kit.mjs`, 부품은 `tools/car-parts.mjs`
-- `tools/car-hull.mjs`: 원본 없이 단면 곡선으로 차체를 그리는 도구(덩어리 `hull`, 조종석 구멍 `well`, 흡입구 `mouth`, 바닥 `floorPlate`). y10·y00·y80·y60은 이것으로 그려서 원본 자리에 `-`를 적고 PC용은 40000면이면 된다. 부품의 안팎은 `car-kit.mjs`의 `outward`가 바로잡는다
+- `tools/build-car.mjs`: 단면 곡선으로 그린 차체에 정밀 부품을 붙여 `assets/Cars/opt/*.bin`(PC 40000면), `m/`(휴대폰 24000면), `ai/`(상대 차, 9000면에 `LITE=8000,1700`)를 만든다. 차마다의 단면과 부품은 `tools/cars/*.mjs`, 도구는 `tools/car-kit.mjs`, 차체는 `tools/car-hull.mjs`(덩어리 `hull`, 조종석 구멍 `well`, 흡입구 `mouth`, 바닥 `floorPlate`, 바퀴 덮개 `fender`), 부품은 `tools/car-parts.mjs`. 부품의 안팎은 `outward`가 바로잡는다
 - 새 차를 더할 때: `tools/cars/`, `CAR_MODELS`·`VEHICLE_STATS`·이름·카드(`index.html`), `car-liveries.js`, `livery.js`, `driver.js`, `cockpit.js`의 `KIT`, `car-traits.js`, 썸네일, 그리고 racing-api `records.js`의 `TOP_KMH`
 - `js/cockpit.js`, `js/speed-feel.js`: 조종석(핸들·헤일로, 화면 위에 겹쳐 그림)과 고개 쏠림·떨림·공기 줄기. 시점 위치는 `index.html`의 `MOUNTS`. 움직임 줄이기 설정에서는 떨림을 끈다
 - `js/rear-view.js`: 조종석 거울(작은 화면에 몇 프레임마다 한 번 그림)과 `B`를 누르는 동안의 뒤돌아보기

@@ -1,5 +1,4 @@
 // 차를 만드는 도구 모음: 메시 다루기, 깎기, 다듬기, 면 줄이기, 음영. tools/build-car.mjs와 tools/cars/*.mjs가 쓴다.
-import fs from 'node:fs';
 
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -64,15 +63,6 @@ export function box(centre, size, tag, round = 0.3) { // 모서리를 살짝 죽
     return loft([ring(-1, 0.86), ring(-0.9, 1), ring(0.9, 1), ring(1, 0.86)], tag, { flip: true });
 }
 
-// ───────── 원본에서 차체 떼어 내기 ─────────
-export function readGlb(file) {
-    const b = fs.readFileSync(file), length = b.readUInt32LE(12), json = JSON.parse(b.toString('utf8', 20, 20 + length)), bin = b.subarray(28 + length);
-    const read = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType], n = a.count * { SCALAR: 1, VEC3: 3 }[a.type]; const at = (v.byteOffset || 0) + (a.byteOffset || 0); return new T(bin.buffer.slice(bin.byteOffset + at, bin.byteOffset + at + n * T.BYTES_PER_ELEMENT)); };
-    const prim = json.meshes[0].primitives[0], p = read(prim.attributes.POSITION), i = read(prim.indices), m = empty();
-    for (let k = 0; k < p.length; k += 3) m.p.push([p[k], p[k + 1], p[k + 2]]);
-    for (let k = 0; k < i.length; k += 3) { m.f.push([i[k], i[k + 1], i[k + 2]]); m.tag.push(0); }
-    return m;
-}
 /** field > 0인 쪽만 남기고, 경계에 걸친 면은 정확히 잘라 낸다. */
 export function clip(m, field) {
     const v = m.p.map(field), out = { p: [...m.p], f: [], tag: [] }, cut = new Map();
@@ -100,67 +90,8 @@ export function tidy(m) {
     m.f.forEach((f, i) => { if (f[0] === f[1] || f[1] === f[2] || f[0] === f[2]) return; out.f.push(f.map(k => { if (!map.has(k)) map.set(k, out.p.push(m.p[k]) - 1); return map.get(k); })); out.tag.push(m.tag[i]); });
     return out;
 }
-export function dropCrumbs(m, least) {
-    const up = m.p.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-    for (const [a, b, c] of m.f) { up[root(a)] = root(b); up[root(b)] = root(c); }
-    const size = new Map(); for (const f of m.f) { const r = root(f[0]); size.set(r, (size.get(r) || 0) + 1); }
-    const keep = m.f.map(f => size.get(root(f[0])) >= least);
-    return tidy({ p: m.p, f: m.f.filter((_, i) => keep[i]), tag: m.tag.filter((_, i) => keep[i]) });
-}
-/** 부피를 지키며 잔물결만 편다 (Taubin). held(점 번호)는 움직이지 않는다. */
-export function relax(m, rounds, held) {
-    const near = m.p.map(() => new Set());
-    for (const [a, b, c] of m.f) { near[a].add(b).add(c); near[b].add(a).add(c); near[c].add(a).add(b); }
-    const list = near.map(s => [...s]), still = m.p.map((p, i) => held(p, i));
-    for (let r = 0; r < rounds * 2; r++) {
-        const k = r % 2 ? -0.53 : 0.5;
-        m.p = m.p.map((p, i) => { if (still[i] === true) return p; const s = [0, 0, 0]; for (const j of list[i]) for (let q = 0; q < 3; q++) s[q] += m.p[j][q]; const n = list[i].length; const v = p.map((x, q) => x + (s[q] / n - x) * k); if (still[i] === 'flat') v[2] = 0; return v; });
-    }
-    return m;
-}
-export function edgePoints(m) {
-    const count = new Map(); for (const f of m.f) for (let k = 0; k < 3; k++) { const a = f[k], b = f[(k + 1) % 3], key = a < b ? a * 1e6 + b : b * 1e6 + a; count.set(key, (count.get(key) || 0) + 1); }
-    const s = new Set(); for (const [key, n] of count) if (n === 1) { s.add(Math.floor(key / 1e6)); s.add(key % 1e6); } return s;
-}
 
-/** 구멍 둘레에서 가운데로 고리를 좁혀 가며 막을 치고, 비눗막처럼 팽팽하게 편다 */
-function fillHole(m, loop, mid) {
-    const n = loop.length, far = loop.reduce((s, i) => s + Math.hypot(...sub(m.p[i], mid)), 0) / n, K = n < 8 ? 1 : Math.max(1, Math.min(10, Math.round(far / 0.005)));
-    const rings = [loop]; for (let k = 1; k < K; k++) rings.push(loop.map(i => m.p.push(m.p[i].map((v, q) => mix(v, mid[q], k / K))) - 1));
-    const c = m.p.push(mid) - 1, face = (...f) => { m.f.push(f); m.tag.push(0); };
-    for (let r = 0; r < 120; r++) {
-        for (let k = 1; k < K; k++) for (let i = 0; i < n; i++) { const near = [rings[k - 1][i], k + 1 < K ? rings[k + 1][i] : c, rings[k][(i + 1) % n], rings[k][(i + n - 1) % n]].map(j => m.p[j]); m.p[rings[k][i]] = [0, 1, 2].map(q => (near[0][q] + near[1][q] + near[2][q] + near[3][q]) / 4); }
-        if (K > 1) m.p[c] = rings[K - 1].reduce((s, i) => add(s, m.p[i], 1 / n), [0, 0, 0]);
-    }
-    for (let k = 0; k < K; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (k + 1 < K) { face(rings[k][i], rings[k][j], rings[k + 1][i]); face(rings[k][j], rings[k + 1][j], rings[k + 1][i]); } else face(rings[k][i], rings[k][j], c); }
-}
-/** 잘린 가장자리의 톱니를 가장자리를 따라 편다 */
-export function smoothRim(m, rounds = 8) {
-    const count = new Map(); for (const f of m.f) for (let k = 0; k < 3; k++) { const a = Math.min(f[k], f[(k + 1) % 3]), b = Math.max(f[k], f[(k + 1) % 3]), key = a * 1e6 + b; count.set(key, (count.get(key) || 0) + 1); }
-    const near = new Map(); for (const [key, n] of count) if (n === 1) { const a = Math.floor(key / 1e6), b = key % 1e6; for (const [p, q] of [[a, b], [b, a]]) near.set(p, [...(near.get(p) || []), q]); }
-    for (let r = 0; r < rounds * 2; r++) { const k = r % 2 ? -0.53 : 0.5, next = []; for (const [i, list] of near) if (list.length === 2 && m.p[i][2] > 1e-5) next.push([i, m.p[i].map((v, q) => v + ((m.p[list[0]][q] + m.p[list[1]][q]) / 2 - v) * k)]); for (const [i, p] of next) m.p[i] = p; }
-}
-/** 네모나게 끊긴 코끝을 둥글린다. tip에서 가장 많이, from에서 0 */
-export function roundNose(m, tip, from, y, least = 0.35) {
-    for (const p of m.p) if (p[0] < from) { const t = clamp((from - p[0]) / (from - tip)), s = Math.max(least, Math.sqrt(1 - (t * 0.97) ** 2.6)); p[1] = y + (p[1] - y) * s; p[2] *= s; }
-}
-/** 잘라 낸 자리에 남은 구멍을 가운데 점으로 모아 메운다. */
-export function capHoles(m, open = () => false) { // open(가운데 점)이 참인 구멍은 그대로 둔다
-    const next = new Map(), seen = new Set();
-    for (const f of m.f) for (let k = 0; k < 3; k++) seen.add(f[k] * 1e6 + f[(k + 1) % 3]);
-    for (const f of m.f) for (let k = 0; k < 3; k++) { const a = f[k], b = f[(k + 1) % 3]; if (!seen.has(b * 1e6 + a)) next.set(b, a); }
-    while (next.size) {
-        const [start] = next.keys(), loop = [];
-        for (let at = start; next.has(at);) { loop.push(at); const to = next.get(at); next.delete(at); at = to; }
-        if (loop.length < 3) continue;
-        const mid = loop.reduce((s, i) => add(s, m.p[i], 1 / loop.length), [0, 0, 0]);
-        if (open(mid, loop.length)) continue;
-        fillHole(m, loop, mid);
-    }
-    return m;
-}
 
-export const outside = (lo, hi) => p => Math.max(...[0, 1, 2].map(k => Math.max(lo[k] - p[k], p[k] - hi[k])));
 // ───────── 면 줄이기 (이차 오차) ─────────
 /** 평평한 곳의 면부터 합쳐 most개까지 줄인다. */
 export function simplify(m, most) {
@@ -239,49 +170,6 @@ export function blocked(root, o, d, far) {
 }
 
 // ───────── 돌출부 깎기 ─────────
-/**
- * 차체에서 축 방향으로 삐져나온 가는 것(서스펜션 막대, 안테나, 거울 받침)을 찾아 깎고 자리를 둘레 곡면으로 메운다.
- * axis: 1이면 위에서, 2면 옆에서 본다. from~to: 살필 상자. wide: [가로, 세로] 이보다 가는 것만 깎는다 (0이면 그 방향은 안 본다)
- */
-export function shave(m, axis, from, to, wide, { rise = 0.008, grow = 0.012, copy = 0 } = {}) {
-    const [u, v] = axis === 2 ? [0, 1] : [0, 2], step = 0.003, margin = Math.max(...wide) + 0.02;
-    const lo = [from[u] - margin, from[v] - margin], nu = Math.ceil((to[u] + margin - lo[0]) / step) + 1, nv = Math.ceil((to[v] + margin - lo[1]) / step) + 1;
-    const high = new Float32Array(nu * nv).fill(-1);
-    for (const f of m.f) {
-        const [a, b, c] = f.map(i => m.p[i]), A = [a, b, c].map(p => [(p[u] - lo[0]) / step, (p[v] - lo[1]) / step, p[axis]]);
-        if (Math.max(...A.map(q => q[2])) > to[axis]) continue;
-        const area = (A[1][0] - A[0][0]) * (A[2][1] - A[0][1]) - (A[2][0] - A[0][0]) * (A[1][1] - A[0][1]); if (Math.abs(area) < 1e-9) continue;
-        const i0 = Math.max(0, Math.ceil(Math.min(...A.map(q => q[0])))), i1 = Math.min(nu - 1, Math.floor(Math.max(...A.map(q => q[0])))), j0 = Math.max(0, Math.ceil(Math.min(...A.map(q => q[1])))), j1 = Math.min(nv - 1, Math.floor(Math.max(...A.map(q => q[1]))));
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-            const s = ((A[2][1] - A[0][1]) * (i - A[0][0]) - (A[2][0] - A[0][0]) * (j - A[0][1])) / area, t = ((A[1][0] - A[0][0]) * (j - A[0][1]) - (A[1][1] - A[0][1]) * (i - A[0][0])) / area;
-            if (s < -1e-6 || t < -1e-6 || s + t > 1 + 1e-6) continue;
-            const h = A[0][2] + (A[1][2] - A[0][2]) * s + (A[2][2] - A[0][2]) * t; if (h > high[j * nu + i]) high[j * nu + i] = h;
-        }
-    }
-    const slide = (src, half, along, pick) => { const out = src.slice(); if (half < 1) return out; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { let best = src[j * nu + i]; for (let k = -half; k <= half; k++) { const x = along ? i : i + k, y = along ? j + k : j; if (x < 0 || y < 0 || x >= nu || y >= nv) continue; best = pick(best, src[y * nu + x]); } out[j * nu + i] = best; } return out; };
-    const [hu, hv] = wide.map(w => Math.round(w / 2 / step));
-    let base = null; // 방향마다 따로 열어 보고 더 많이 깎이는 쪽을 쓴다
-    for (const [h, along] of [[hu, false], [hv, true]]) { if (!h) continue; const o = slide(slide(high, h, along, Math.min), h, along, Math.max); base = base ? base.map((q, i) => Math.min(q, o[i])) : o; }
-    let mask = high.map((h, i) => h - base[i] > rise ? 1 : 0);
-    mask = slide(slide(mask, Math.round(grow / step), false, Math.max), Math.round(grow / step), true, Math.max);
-    const fill = high.slice(); for (let i = 0; i < fill.length; i++) if (mask[i]) fill[i] = Math.max(0, base[i]);
-    // copy: 둘레를 잇는 대신 앞(-1)이나 뒤(1)의 높이를 그대로 끌어온다
-    if (copy) for (let j = 0; j < nv; j++) { let last = -1; for (let k = 0; k < nu; k++) { const i = j * nu + (copy > 0 ? nu - 1 - k : k); if (!mask[i]) last = high[i]; else fill[i] = last; } }
-    else for (let r = 0; r < 500; r++) for (let j = 1; j < nv - 1; j++) for (let i = 1; i < nu - 1; i++) { const k = j * nu + i; if (!mask[k]) continue; let s = 0, n = 0; for (const q of [k - 1, k + 1, k - nu, k + nu]) if (mask[q] || high[q] > -1) { s += fill[q]; n++; } if (n) fill[k] = s / n; }
-    const read = (g, p) => { const x = clamp((p[u] - lo[0]) / step, 0, nu - 1.001), y = clamp((p[v] - lo[1]) / step, 0, nv - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, k = j * nu + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nu] * (1 - a) + g[k + nu + 1] * a) * b; };
-    const away = outside(from, to), GAP = 0.0022;
-    const out = clip(m, p => { const o = away(p); if (o > 0) return o; const k = read(mask, p); return Math.max(o, k > 0.5 ? read(fill, p) + GAP - p[axis] : 0.01 * (0.5 - k) + 1e-6); });
-    for (const p of out.p) if (away(p) <= 0 && read(mask, p) > 0.5) p[axis] = Math.min(p[axis], read(fill, p) + 0.0004);
-    return out;
-}
-/** 상자 안에서 limit(점)보다 바깥으로 나온 것을 잘라 내고 뿌리를 눌러 편다 */
-export function trim(m, axis, from, to, limit) {
-    const away = outside(from, to), out = clip(m, p => Math.max(away(p), limit(p) + 0.003 - p[axis]));
-    for (const p of out.p) if (away(p) <= 0) p[axis] = Math.min(p[axis], limit(p) + 0.0006);
-    return out;
-}
-/** 상자들을 통째로 지운다 */
-export const cut = (m, ...boxes) => boxes.reduce((s, b) => clip(s, typeof b === 'function' ? b : outside(...b)), m);
 /** 자리와 재질이 같은 점을 하나로 합친다 */
 export function weld(m) {
     const seen = new Map(), out = { p: [], f: [], tag: [] };
@@ -295,11 +183,11 @@ export function sew(m) {
     return out;
 }
 /** 덩어리마다 부피를 재어 안팎이 뒤집힌 것을 바로잡는다. 뒤집힌 부품은 속이 보이고 그늘도 거꾸로 져서 새까맣다 */
-export function outward(m) {
+export function outward(m, tell = true) {
     const up = m.p.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, sum = new Map();
     for (const [a, b, c] of m.f) { up[root(a)] = root(b); up[root(b)] = root(c); }
     for (const [a, b, c] of m.f) { const r = root(a), o = m.p[r], [p, q, s] = [a, b, c].map(k => sub(m.p[k], o)); sum.set(r, (sum.get(r) || 0) + dot(p, cross(q, s))); }
     let turned = 0; const f = m.f.map(t => sum.get(root(t[0])) < 0 ? (turned++, [t[0], t[2], t[1]]) : t);
-    console.log('뒤집힌 면', turned, '/', m.f.length);
+    if (tell) console.log('뒤집힌 면', turned, '/', m.f.length);
     return { p: m.p, f, tag: m.tag };
 }

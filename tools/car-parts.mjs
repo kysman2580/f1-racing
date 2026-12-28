@@ -61,6 +61,15 @@ export function diffuser({ from, to, low, high, wide, fins = 4 }) {
     for (let k = 0; k < fins; k++) { const z = wide * (1 - k / (fins - 0.3)), edge = [0, 0.25, 0.5, 0.75, 1].map(t => [mix(from, to, t), at(t) + 0.002]); list.push(both(plate([...edge, [to - 0.004, low + (k ? 0.006 : 0)], [mix(from, to, 0.5), low], [from, low]], () => z, 0.003, k ? TAG.carbon : TAG.accent))); }
     return list;
 }
+/** 머리를 지키는 고리와 가운데 기둥. dx, dy: 조종석에 맞춰 옮기는 거리 */
+export function halo({ dx = 0, dy = 0, tag = TAG.carbon } = {}) {
+    const at = ([x, y, z]) => [x + dx, y + dy, z], ring = [[0.172, 0.022, 0.084], [0.13, 0.057, 0.0935], [0.08, 0.0725, 0.102], [0.0, 0.092, 0.109], [-0.07, 0.106, 0.096], [-0.122, 0.114, 0.056], [-0.142, 0.1165, 0]].map(at);
+    const whole = [...ring, ...ring.slice(0, -1).reverse().map(([x, y, z]) => [x, y, -z])];
+    return [
+        tube(whole, t => { const e = Math.abs(t - 0.5) * 2; return [0.0105 + 0.003 * ease(0.8, 1, e), 0.0088 + 0.004 * ease(0.8, 1, e)]; }, tag, 72, 18),
+        tube([[-0.138, 0.114, 0], [-0.165, 0.098, 0], [-0.2, 0.07, 0], [-0.245, 0.034, 0]].map(at), t => [0.0055 + 0.002 * t, 0.0105 + 0.004 * t], tag, 16, 16),
+    ];
+}
 /** 둥근 핸들 */
 export function steeringRing([x, y], r, lean = 0.3, tag = TAG.dark) {
     const pts = Array.from({ length: 13 }, (_, k) => { const a = k / 12 * Math.PI * 2; return [x + Math.sin(a) * r * lean, y + Math.sin(a) * r, Math.cos(a) * r]; });

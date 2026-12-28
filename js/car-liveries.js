@@ -23,8 +23,7 @@ export const LIVERIES = {
             under = mix(-1.0, -0.108, step(-0.4, x) * step(y, -0.1)); under = mix(under, -0.142, smoothstep(-0.24, 0.02, x)); under = mix(under, -0.1, smoothstep(0.28, 0.5, x)); under = mix(under, 0.03, smoothstep(0.52, 0.66, x));
             bare = max(past(x - 0.605) * past(az - 0.03), past(-0.72 - way.y) * step(y, -0.105));
             edge = 1.0 - past(x - 0.6);
-            inside = past(0.065 - az) * past(x + 0.166) * past(0.052 - x) * step(y, 0.075);
-            inside = max(inside, past(1.0 - length(vec2(vAt.z / 0.0235, (y - 0.131) / 0.033))) * step(x, 0.15) * step(0.07, x) * step(way.x, 0.35));`,
+`,
         trim: `
             if (tag < 2.5) { if (x < -0.6) colour = mix(colour, uWave, past(0.0028 - abs(y + 0.052 + 0.35 * (x + 0.74))) * step(0.32, az)); }
             else { float cut = y - 0.028 + (x - 0.87) * 0.55; colour = mix(carbonColour, uAccent, past(cut)); colour = mix(colour, uWave, past(cut + 0.007) * (1.0 - past(cut))); }`,
@@ -69,8 +68,7 @@ export const LIVERIES = {
             vec2 gill = vec2(x - 0.12 + az * 0.4, az - 0.16);
             if (way.y > 0.6 && y > -0.03 && abs(gill.x) < 0.07 && abs(gill.y) < 0.03) slits = louvre(gill, 0.024, 0.056);
             under = mix(-0.128, -0.148, smoothstep(-0.2, 0.0, x)); under = mix(under, 0.03, smoothstep(0.55, 0.68, x));
-            inside = max(past(0.068 - az) * past(x + 0.13) * past(0.062 - x) * step(y, 0.07), past(1.0 - length(vec2(vAt.z / 0.027, (y - 0.135) / 0.032))) * step(x, 0.17) * step(0.11, x) * step(way.x, 0.3));
-            inside = max(inside, deep * step(abs(x + 0.1), 0.1) * step(0.075, az) * step(y, 0.008));`,
+`,
         trim: 'if (tag > 2.5 && x > 0.0) { float cut = y - 0.075 + (x - 0.86) * 0.7; colour = mix(uPlate, uWave, past(cut)); colour = mix(colour, uBase, past(0.0032 - abs(cut + 0.007))); } else if (tag > 2.5) colour = mix(uBase, uWave, past(az - 0.2));',
     },
     white: {
@@ -103,7 +101,7 @@ export const LIVERIES = {
             colour = mix(uBase, uWave, past((abs(fract(n) - 0.5) - 0.5 + run * 0.62) * 0.047) * step(0.02, run));
             colour = mix(colour, uWave, past(s - 0.43));
             float low = -0.055 + 0.05 * smoothstep(-0.6, 0.1, x) - y;
-            colour = mix(colour, uLine, past(low + 0.007) * step(x, -0.0) * step(-0.86, x)); colour = mix(colour, uWave, past(low) * step(x, 0.0));
+            colour = mix(colour, uLine, past(low + 0.007) * step(x, -0.0) * step(-0.86, x) * step(az, 0.1215)); colour = mix(colour, uWave, past(low) * step(x, 0.0) * step(az, 0.1215));
             float nose = 0.02 + 0.035 * smoothstep(-0.7, -0.33, x) - az;
             if (x < -0.33 && way.y > 0.35) { colour = mix(colour, uLine, past(nose + 0.0045) * step(-0.82, x)); colour = mix(colour, uWave, past(nose)); }`,
         side: '!(az < 0.06 && x < 0.1)', top: 'x < -0.3',
@@ -112,10 +110,7 @@ export const LIVERIES = {
             vec2 gill = vec2(x - 0.2 + az * 0.3, az - 0.17);
             if (way.y > 0.6 && y > -0.05 && abs(gill.x) < 0.08 && abs(gill.y) < 0.035) slits = louvre(gill, 0.028, 0.062);
             under = mix(-0.14, -0.128, smoothstep(-0.3, 0.0, x)); under = mix(under, 0.0, smoothstep(0.56, 0.68, x));
-            float half_ = 0.104 * sqrt(max(0.0, 1.0 - pow(max(0.0, -0.06 - x) / 0.275, 2.0)));
-            inside = past(half_ - az) * step(-0.335, x) * step(x, 0.128) * step(0.0, y) * step(y, 0.13);
-            inside = max(inside, deep * step(abs(x + 0.1), 0.12) * step(0.1, az) * step(y, 0.0));
-            inside = max(inside, past(1.0 - length(vec2(vAt.z / 0.022, (y - 0.16) / 0.03))) * step(x, 0.17) * step(0.11, x) * step(way.x, 0.0));`,
+`,
         trim: 'if (tag < 2.5 && az > 0.2) colour = mix(colour, uWave, past(0.004 - abs(fract((x + y * 0.55) / 0.047) - 0.5) * 0.047 + 0.004) * step(0.33, az) * step(x, 0.0));',
     },
     electric: {
@@ -136,9 +131,7 @@ export const LIVERIES = {
             gap = max(seam(x + 0.345) * step(az, 0.16), seam(x - 0.185 - (0.1 - y) * 0.4) * step(0.0, y) * step(az, 0.2));
             gap = max(gap, seam(y - 0.0) * step(0.2, x) * step(x, 0.52) * step(0.3, abs(way.z)) * step(az, 0.3));
             under = -0.163;
-            inside = smoothstep(0.8, 0.6, carOpen) * step(az, 0.105) * step(-0.12, x) * step(x, 0.27) * step(0.0, y) * step(y, 0.09);
-            inside = max(inside, max(past(0.086 - az) * step(abs(x - 0.13), 0.12) * step(y, 0.055), past(0.053 - az) * step(abs(x + 0.062), 0.044) * step(y, 0.08)));
-            inside = max(inside, deep * step(abs(x + 0.08), 0.14) * step(0.13, az) * step(az, 0.32));`,
+`,
         trim: '',
     },
     turbo: {

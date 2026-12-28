@@ -1,30 +1,15 @@
-// AI로 만든 차 모델을 다듬어 게임용 차로 만든다.
-//   node --stack-size=4000 tools/build-car.mjs <차 이름> <원본.glb> <출력.bin> [차체 면 수]
-// 차 이름은 tools/cars/<이름>.mjs. 그 파일에 shell이 있으면 원본 자리에 -를 적는다. 원본에서는 차체 곡면만 쓰고(한쪽을 매끈하게 다듬어 좌우 대칭으로) 바퀴, 날개, 서스펜션은 새로 만든다.
+// 곡선으로 그린 차체에 정밀 부품을 붙여 게임용 차를 만든다.
+//   node --stack-size=4000 tools/build-car.mjs <차 이름> <출력.bin> [차체 면 수]
+// 차 이름은 tools/cars/<이름>.mjs. 차체는 tools/car-hull.mjs, 바퀴와 날개, 서스펜션은 tools/car-parts.mjs로 그린다.
 // 좌표: 앞이 -x, 위가 y, 왼쪽이 +z. 차 길이는 약 1.9
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { add, blocked, capHoles, clamp, clip, cross, ease, edgePoints, empty, finish, join, outward, readGlb, relax, sew, simplify, smoothRim, tidy, tree, unit, weld } from './car-kit.mjs';
+import { add, blocked, clamp, cross, ease, finish, join, outward, sew, simplify, tree, unit, weld } from './car-kit.mjs';
 
-const [, , name, source, target, faces] = process.argv, DRAFT = Boolean(process.env.DRAFT);
-const { front: FRONT, rear: REAR, ground: GROUND, carve, shell, parts: list, wheels, glass = [], warp = [1, 1, 1], side = 1, rounds = 9, open = () => false } = (await import(`./cars/${name}.mjs`)).default;
+const [, , name, target, faces] = process.argv, DRAFT = Boolean(process.env.DRAFT);
+const { front: FRONT, rear: REAR, ground: GROUND, shell, parts: list, wheels, glass = [] } = (await import(`./cars/${name}.mjs`)).default;
 
-/** 원본의 차체 곡면을 다듬는다 */
-function trace() {
-    const raw = readGlb(source);
-    raw.p = raw.p.map(([x, y, z]) => [x * warp[0], y * warp[1], z * warp[2] * side]);
-    if (side < 0) raw.f = raw.f.map(([a, b, c]) => [a, c, b]);
-    let body = carve(clip(raw, p => p[2]));
-    { smoothRim(body); const rim = edgePoints(body); relax(body, rounds, (p, i) => p[2] < 1e-5 ? 'flat' : rim.has(i)); }
-    { // 반쪽을 뒤집어 붙이고 가운데 이음매의 점을 하나로 합친다
-        const n = body.p.length, map = body.p.map((p, i) => p[2] < 1e-5 ? i : -1), other = empty();
-        other.p = body.p.map(([x, y, z]) => [x, y, -z]);
-        body = tidy({ p: [...body.p, ...other.p], f: [...body.f, ...body.f.map(([a, b, c]) => [a, c, b].map(k => map[k] >= 0 ? k : k + n))], tag: [...body.tag, ...body.tag] });
-    }
-    capHoles(body, open);
-    return body;
-}
-let body = shell ? sew(join(shell())) : trace(); // shell이 있으면 원본을 쓰지 않고 곡선으로 새로 그린다
+let body = sew(join(shell()));
 console.log('차체', body.f.length);
 /** 옆에서 본 (x, y) 자리의 차체 옆면. 막대의 뿌리를 차체 안쪽에 묻는 데 쓴다 */
 function depth(x, y, most) {
@@ -42,7 +27,7 @@ function skin(x, y, most = 0.2) { // 위아래로 살이 충분한 높이까지 
     return [x, y, 0.015];
 }
 const parts = typeof list === 'function' ? list(skin) : list;
-body = simplify(body, Number(faces) || 70000);
+body = simplify(body, Number(faces) || 40000);
 // 상대 차처럼 멀리서 보는 차는 부품과 바퀴도 줄인다: LITE=부품 면 수,바퀴 면 수
 const [fewParts, fewWheel] = (process.env.LITE || '').split(',').map(Number), thin = (m, most) => most ? simplify(weld(m), most) : m;
 

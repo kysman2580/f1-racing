@@ -1,33 +1,26 @@
 // 빨강 차: 요즘 F1 규격의 앞뒤 날개와 헤일로
-import { TAG, add, both, box, clamp, clip, curve, dropCrumbs, ease, foil, join, loft, mix, outside, plate, sub, table, tube, unit } from '../car-kit.mjs';
+import { floorPlate, hull, mouth, open, well } from '../car-hull.mjs';
+import { TAG, add, both, box, clamp, curve, ease, foil, join, loft, mix, plate, sub, table, tube, unit } from '../car-kit.mjs';
+import { diffuser, halo, tail } from '../car-parts.mjs';
 
 const FRONT = { x: -0.518, y: -0.083, r: 0.1195, inner: 0.206, outer: 0.353 }, REAR = { x: 0.712, y: -0.083, r: 0.1195, inner: 0.19, outer: 0.37 };
 const lathe = (profile, tag, sides) => loft(profile.map(([r, z]) => Array.from({ length: sides }, (_, k) => { const a = k / sides * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; })), tag, { caps: false });
-const noseHalf = table([[-0.95, 0.044], [-0.7, 0.05], [-0.6, 0.053], [-0.5, 0.058], [-0.38, 0.071]]);
-const REMOVE = [
-    p => Math.max(outside([-0.68, -1, 0], [-0.372, 1, 1])(p), noseHalf(p[0]) - p[2]),       // 앞바퀴와 앞 서스펜션
-    p => Math.max(outside([-1, -1, 0], [-0.672, 1, 1])(p), noseHalf(p[0]) - p[2]),          // 앞날개
-    outside([-1, -1, -1], [-0.69, -0.142, 1]),
-    outside([0.585, -1, 0.186], [0.85, 1, 1]),                                              // 뒷바퀴
-    outside([0.645, 0.012, -1], [1, 1, 1]), outside([0.77, -0.042, -1], [1, 1, 1]), outside([0.78, -0.075, 0.1], [1, 1, 1]), // 뒷날개
-    outside([-0.236, 0.048, -1], [0.052, 1, 1]), outside([0.03, 0.074, 0.05], [0.13, 1, 1]), // 헤일로
-    outside([-0.235, 0.028, 0.092], [-0.115, 1, 1]),                                         // 거울
-    p => Math.max(0.012 - p[1], 0.6 - p[0] - 0.9 * p[1]) , // 엔진 덮개 끝을 비스듬히 자른다
-    outside([0.06, 0.171, -1], [0.17, 1, 1]),                                                // 카메라
-];
-
-function carve(body) {
-    for (const remove of REMOVE) body = clip(body, remove);
-    body = dropCrumbs(body, 400);
-    const ridge = table([[-0.7, -0.028], [-0.55, 0.004], [-0.4, 0.024], [-0.24, 0.043]]); // 코 위에 돋은 안테나와 혹을 눌러 없앤다
-    for (const p of body.p) if (p[0] < -0.24 && p[1] > ridge(p[0])) p[1] = mix(ridge(p[0]), p[1], 0.05);
-    for (const p of body.p) {
-        // 코 옆에 남은 막대 뿌리와, 헤일로 다리가 붙어 있던 혹을 눌러 편다
-        if (p[0] > -0.67 && p[0] < -0.374) p[2] = Math.min(p[2], noseHalf(p[0]) - 0.0065 + 0.05 * Math.max(0, p[2] - noseHalf(p[0]) + 0.0065));
-        const top = 0.05 + 0.1 * Math.max(0, p[0] - 0.02), k = ease(-0.03, 0.02, p[0]) * ease(0.21, 0.14, p[0]) * ease(0.05, 0.062, p[2]);
-        if (p[1] > top) p[1] = mix(p[1], top + 0.12 * (p[1] - top), k);
-    }
-    return body;
+/** 차체: 코에서 엔진 덮개까지, 공기 흡입구, 옆구리, 바닥판. 단면은 [x, 위, 아래, 반폭, 넓은 곳, 위각, 아래각] */
+function shell() {
+    const tub = hull([
+        [-0.92, -0.124, -0.148, 0.038, -0.137, 2.6, 2.6], [-0.84, -0.107, -0.146, 0.046, -0.126, 3, 3], [-0.74, -0.068, -0.127, 0.048, -0.097, 3.6, 3.6], [-0.62, -0.024, -0.105, 0.05, -0.062, 4.2, 4.2], [-0.5, 0.01, -0.097, 0.055, -0.04, 4.6, 4.6], [-0.38, 0.027, -0.099, 0.065, -0.03, 5, 5], [-0.28, 0.038, -0.125, 0.079, -0.025, 5, 5],
+        [-0.2, 0.046, -0.168, 0.092, -0.02, 5, 5], [-0.1, 0.05, -0.183, 0.1, -0.02, 5, 5], [0.0, 0.06, -0.183, 0.102, -0.02, 4.4, 5], [0.07, 0.082, -0.183, 0.1, -0.02, 3.5, 5], [0.14, 0.106, -0.183, 0.094, -0.02, 2.5, 5], [0.24, 0.104, -0.183, 0.084, -0.03, 2.2, 5], [0.38, 0.078, -0.182, 0.068, -0.04, 2.2, 4.5], [0.52, 0.044, -0.175, 0.05, -0.05, 2.2, 3.5], [0.65, 0.0, -0.15, 0.035, -0.06, 2.2, 2.8], [0.74, -0.025, -0.12, 0.026, -0.065, 2.2, 2.6],
+    ], { stations: 190, round: [0.02, 0.012] });
+    const seat = p => p[1] < -0.02 ? 1 : (Math.abs((p[0] - -0.057) / 0.11) ** 3 + Math.abs(p[2] / 0.066) ** 3) ** (1 / 3) * 0.066 - 0.066;
+    const cover = hull([[0.096, 0.166, 0.096, 0.0265, 0.131, 2.2, 2.2], [0.13, 0.177, 0.07, 0.035, 0.126, 2.1, 2.3], [0.2, 0.173, 0.045, 0.04, 0.11, 2, 2.5], [0.3, 0.149, 0.01, 0.039, 0.08, 2, 2.5], [0.4, 0.114, -0.02, 0.034, 0.05, 2, 2.5], [0.52, 0.073, -0.04, 0.027, 0.02, 2, 2.5], [0.62, 0.037, -0.06, 0.02, -0.01, 2, 2.5], [0.7, 0.006, -0.07, 0.015, -0.03, 2, 2.4]], { stations: 90, round: [0, 0.01], smooth: 6 });
+    const pod = hull([
+        [-0.165, 0.016, -0.07, 0.228, -0.024, 3.6, 3.2, 0.105], [-0.06, 0.024, -0.112, 0.242, -0.026, 3.5, 3, 0.09], [0.06, 0.021, -0.149, 0.258, -0.04, 3.2, 2.9, 0.07], [0.18, 0.005, -0.168, 0.253, -0.055, 3, 2.8, 0.05], [0.3, -0.017, -0.175, 0.23, -0.07, 2.8, 2.7, 0.035], [0.42, -0.044, -0.176, 0.188, -0.085, 2.7, 2.6, 0.02], [0.54, -0.07, -0.174, 0.137, -0.1, 2.6, 2.5, 0], [0.66, -0.088, -0.165, 0.1, -0.115, 2.5, 2.5, 0],
+    ], { stations: 120, round: [0, 0.012], smooth: 8 });
+    const intake = { x: 0.096, y: 0.131, top: 0.166, bottom: 0.096, wide: 0.0265, et: 2.2, eb: 2.2 }, inlet = { x: -0.165, y: -0.024, z: 0.1665, top: 0.016, bottom: -0.07, wide: 0.0615, inner: 0.0615, et: 3.6, eb: 3.2 };
+    return [
+        well(tub, seat, -0.11), open(cover), ...mouth(intake, 0.05, 0.005), both(open(pod)), ...mouth(inlet, 0.1, 0.011).map(both),
+        floorPlate([[-0.34, 0.04], [-0.29, 0.1], [-0.22, 0.17], [-0.16, 0.226], [-0.09, 0.25], [0.5, 0.26], [0.57, 0.235], [0.62, 0.19], [0.78, 0.18]], -0.1885, -0.178),
+    ];
 }
 
 const parts = [];
@@ -58,9 +51,6 @@ const parts = [];
         const outline = [...line, ...line.map(([x, y]) => [x - 0.002, y + 0.0085]).reverse()];
         parts.push(both(plate(outline, () => z, 0.0022, TAG.carbon)));
     }
-    // 코끝을 덮는 둥근 마개
-    const cap = []; for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI / 2, s = Math.cos(a), x = -0.918 - 0.02 * Math.sin(a); cap.push(Array.from({ length: 24 }, (_, j) => { const w = j / 24 * Math.PI * 2, c = Math.cos(w), d = Math.sin(w), e = 0.55; return [x, -0.134 + Math.sign(d) * Math.abs(d) ** e * 0.0165 * Math.max(0.05, s), Math.sign(c) * Math.abs(c) ** e * 0.041 * Math.max(0.05, s)]; })); }
-    parts.push(loft(cap, TAG.paint, { flip: false }));
 }
 { // 뒷날개: 끝이 둥글게 말려 옆판으로 이어진다
     const path = [[0, 0.1], [0.05, 0.1], [0.1, 0.1], [0.142, 0.099], [0.172, 0.093], [0.192, 0.077], [0.2, 0.052]];
@@ -87,12 +77,7 @@ const parts = [];
     parts.push(box([0.938, -0.03, 0], [0.018, 0.036, 0.026], TAG.dark));
     for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) parts.push(box([0.9475, -0.043 + a * 0.0065, (b - 1) * 0.0072], [0.002, 0.0046, 0.0054], TAG.lamp, 0.5));
 }
-{ // 헤일로와 가운데 기둥
-    const ring = [[0.172, 0.022, 0.084], [0.13, 0.057, 0.0935], [0.08, 0.0725, 0.102], [0.0, 0.092, 0.109], [-0.07, 0.106, 0.096], [-0.122, 0.114, 0.056], [-0.142, 0.1165, 0]];
-    const whole = [...ring, ...ring.slice(0, -1).reverse().map(([x, y, z]) => [x, y, -z])];
-    parts.push(tube(whole, t => { const e = Math.abs(t - 0.5) * 2; return [0.0105 + 0.003 * ease(0.8, 1, e), 0.0088 + 0.004 * ease(0.8, 1, e)]; }, TAG.carbon, 72, 18));
-    parts.push(tube([[-0.138, 0.114, 0], [-0.165, 0.098, 0], [-0.2, 0.07, 0], [-0.245, 0.034, 0]], t => [0.0055 + 0.002 * t, 0.0105 + 0.004 * t], TAG.carbon, 16, 16));
-}
+parts.push(halo());
 { // 거울, 카메라, 안테나, 코 옆 카메라
     const shell = []; for (let k = 0; k <= 10; k++) { const t = k / 10, s = Math.sqrt(Math.max(0.02, 1 - (1 - t) ** 2.4)); shell.push(Array.from({ length: 24 }, (_, j) => { const w = j / 24 * Math.PI * 2, c = Math.cos(w), d = Math.sin(w), e = 0.6; return [-0.186 + t * 0.03, 0.062 + Math.sign(d) * Math.abs(d) ** e * 0.0125 * s, 0.188 + Math.sign(c) * Math.abs(c) ** e * 0.033 * s]; })); }
     parts.push(both(loft(shell, TAG.accent, { flip: false })), both(box([-0.1552, 0.062, 0.188], [0.002, 0.0205, 0.057], TAG.metal)));
@@ -134,4 +119,4 @@ function wheel({ r, inner, outer }) {
     return join(list);
 }
 
-export default { front: FRONT, rear: REAR, ground: -0.2025, carve, parts, wheels: [FRONT, REAR].map(wheel) };
+export default { front: FRONT, rear: REAR, ground: -0.2025, shell, parts: [parts, tail({ from: 0.7, to: 0.93, y: -0.045, wide: 0.018, high: 0.024, lamp: false }), diffuser({ from: 0.62, to: 0.88, low: -0.183, high: -0.1, wide: 0.18 })], wheels: [FRONT, REAR].map(wheel) };

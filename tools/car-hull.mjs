@@ -1,5 +1,5 @@
 // 차체를 원본 없이 단면 곡선으로 새로 그리는 도구. 자리마다의 높이와 폭만 적으면 그 사이를 매끈하게 잇는다.
-import { TAG, clip, loft } from './car-kit.mjs';
+import { TAG, clip, loft, outward } from './car-kit.mjs';
 
 /** 표 [[x, y], …]를 출렁이지 않고 잇는다 (단조 3차 곡선) */
 export function smoothTable(rows) {
@@ -69,4 +69,16 @@ export function floorPlate(rows, low, high, tag = TAG.carbon) {
     const w = smoothTable(rows), rings = [], from = rows[0][0], to = rows.at(-1)[0], r = (high - low) / 2;
     for (let k = 0; k <= 70; k++) { const x = from + (to - from) * k / 70, z = w(x); rings.push([[x, high, 0], [x, high, -z * 0.5], [x, high, -z + r], [x, high - r * 0.6, -z], [x, low + r * 0.4, -z], [x, low, -z + r], [x, low, 0], [x, low, z - r], [x, low + r * 0.4, z], [x, high - r * 0.6, z], [x, high, z - r], [x, high, z * 0.5]].reverse()); }
     return loft(rings, tag, { flip: true });
+}
+/** 바퀴 위를 감싸는 덮개. from·to: 앞에서 뒤로 훑는 각도(뒤가 0, 위가 π/2), flare: 앞뒤 끝이 바퀴에서 벌어지는 만큼 */
+export function fender(w, { from, to, inner, outer, flare = [0, 0], tag = TAG.paint, steps = 64, sides = 40 }) {
+    const rings = [], mid = (inner + outer) / 2, half = (outer - inner) / 2;
+    for (let k = 0; k <= steps; k++) {
+        const t = k / steps, a = from + (to - from) * t, end = Math.min(1, Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.35 + 0.02), r = w.r + 0.024 + flare[0] * (1 - t) ** 3 + flare[1] * t ** 3, thick = 0.0125 * end + 0.0015, wide = half * (0.55 + 0.45 * end);
+        rings.push(Array.from({ length: sides }, (_, j) => {
+            const b = j / sides * Math.PI * 2, c = Math.cos(b), s = Math.sin(b), z = Math.sign(c) * Math.abs(c) ** 0.45 * wide, lift = Math.sign(s) * Math.abs(s) ** 0.7 * thick - 0.012 * (z / half) ** 4; // 양옆이 살짝 말려 내려온다
+            return [w.x + Math.cos(a) * (r + lift), w.y + Math.sin(a) * (r + lift), mid + z];
+        }));
+    }
+    return outward(loft(rings, tag), false);
 }

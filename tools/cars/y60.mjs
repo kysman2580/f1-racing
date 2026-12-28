@@ -38,4 +38,4 @@ const parts = [
     box([0.318, 0.045, 0], [0.024, 0.1, 0.12], TAG.dark, 0.5),
     ...[-3, -2, -1, 0, 1, 2, 3].map(k => box([-0.9, -0.048 + k * 0.0125, 0], [0.004, 0.0028, 2 * 0.1 * Math.sqrt(Math.max(0.1, 1 - (k / 4.3) ** 2))], M, 0.6)),
 ];
-export default { warp: [1, 1, 0.87], front, rear, ground, shell, parts, glass: [pane(whole(low), whole(top))], wheels: [wheel(front, { style: 'mag', bead: 0.56 }), wheel(rear, { style: 'mag', bead: 0.54 })] };
+export default { front, rear, ground, shell, parts, glass: [pane(whole(low), whole(top))], wheels: [wheel(front, { style: 'mag', bead: 0.56 }), wheel(rear, { style: 'mag', bead: 0.54 })] };

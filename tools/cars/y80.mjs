@@ -42,4 +42,4 @@ const parts = side => [
     suspension(rear, side, { up: [[0.6, -0.02, 0.1], [0.72, -0.02, 0.07]], low: [[0.58, -0.16, 0.12], [0.72, -0.15, 0.07]], push: [0.64, 0.01, 0.09], wide: 0.0075, thin: 0.0042, tag: TAG.metal }),
     duct(front, 0.46), duct(rear, 0.46),
 ];
-export default { warp: [1, 1, 0.8], front, rear, ground, shell, parts, glass: [pane(whole(low), whole(top))], wheels: [front, rear].map(w => wheel(w, { style: 'dish', bead: 0.52, count: 8 })) };
+export default { front, rear, ground, shell, parts, glass: [pane(whole(low), whole(top))], wheels: [front, rear].map(w => wheel(w, { style: 'dish', bead: 0.52, count: 8 })) };
