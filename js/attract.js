@@ -46,6 +46,7 @@ export class Broadcast {
     post(car, { high, out, leads, trail }) {
         for (const lead of leads) for (const side of this.turn % 2 ? [1, -1] : [-1, 1]) {
             const s = car.progress + lead, [left, right] = this.edges(this.line.wrap(s)), at = this.line.sample(s, side * ((side < 0 ? left : right) + out), {});
+            const near = this.line.locate(at.x, at.z), [l, r] = this.edges(near.s); if (near.lateral >= -l && near.lateral <= r) continue; // 헤어핀에서는 길가가 건너편 도로 위일 수 있다
             const floor = this.ground(at.x, at.z); if (floor !== null && Math.abs(floor - at.y) > 1.6) continue;
             const from = { x: at.x, y: Math.max(at.y, floor ?? at.y) + high, z: at.z };
             let seen = true; for (let d = 0; seen && d <= lead + trail; d += 25) { const p = this.line.sample(car.progress + d, 0, {}); seen = this.clear(from, { x: p.x, y: p.y + 1, z: p.z }); }

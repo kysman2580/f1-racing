@@ -187,7 +187,7 @@ body.touch #pitHint { top: 84px; font-size: 15px; } /* 위쪽에는 속도계와
 #pitPanel button { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 4px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 #pitPanel button[aria-pressed="true"] { background: #fff; color: #0b0d11; }
 #pitPanel i { font-style: normal; width: 26px; height: 26px; line-height: 20px; border-radius: 50%; border: 3px solid; background: #15171c; }
-#pitPanel [data-tyre="soft"] i { color: #ff4238; } #pitPanel [data-tyre="medium"] i { color: #ffd23f; } #pitPanel [data-tyre="hard"] i { color: #f2f4f7; }
+#pitPanel [data-tyre="soft"] i { color: #ff4238; } #pitPanel [data-tyre="medium"] i { color: #ffd23f; } #pitPanel [data-tyre="hard"] i { color: #f2f4f7; } #pitPanel [data-tyre="wet"] i { color: #4aa3ff; }
 #tower li.up span:first-child { color: #5fe39a; }
 #tower li.down span:first-child { color: #ff7a6b; }
 #tower li.me.up span:first-child { color: #0a8f4a; }

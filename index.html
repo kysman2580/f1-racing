@@ -800,7 +800,7 @@
                 <div class="help-section">
                     <h3>Race</h3>
                     <p data-t="overtake"><b>Overtake mode</b>: finish a sector within one second of the car ahead and your ERS is stronger for four seconds.</p>
-                    <p data-t="pits"><b>Pit stops</b>: tyres wear out in 5-lap races. Turn right into the pit lane after the last corner and pick a fresh set. The car drives itself.</p>
+                    <p data-t="pits"><b>Pit stops</b>: tyres wear out in 5-lap races. Turn right into the pit lane after the last corner and pick a fresh set. The car drives itself. In the rain, blue wet tyres are faster.</p>
                     <p>When the lights go out, go! Moving early costs five seconds in a race, and restarts qualifying and Time Attack.</p>
                     <p data-t="rules"><b>Track limits</b>: keep at least one wheel inside the white lines. A race gives you a few warnings, then five seconds each time. In qualifying and Time Attack the lap is deleted.</p>
                     <p data-t="flags"><b>Yellow flag</b>: a car has stopped ahead. Do not overtake until you are past it, or give the place back.</p>
@@ -917,7 +917,7 @@
                 <div role="group" aria-labelledby="option4" data-option="laps"><span class="label" id="option4">Laps</span>
                     <button type="button" data-value="1">1</button><button type="button" data-value="3">3</button><button type="button" data-value="5" data-t="laps5">5 <small>+ pit stop</small></button></div>
                 <div role="group" aria-labelledby="option5" data-option="weather"><span class="label" id="option5">Weather</span>
-                    <button type="button" data-value="clear">Clear</button><button type="button" data-value="rain">Rain</button><button type="button" data-value="night">Night rain</button></div>
+                    <button type="button" data-value="clear">Clear</button><button type="button" data-value="rain">Rain</button><button type="button" data-value="night">Night rain</button><button type="button" data-value="mixed">Changeable</button></div>
                 <div role="group" aria-labelledby="option6" data-option="quali"><span class="label" id="option6">Qualifying</span>
                     <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
                 <div role="group" aria-labelledby="option7" data-option="tyre"><span class="label" id="option7">Start on</span>
@@ -1019,7 +1019,7 @@
     <div id="pitPanel" hidden>
         <b id="pitStatus"></b>
         <div>
-            <button type="button" data-tyre="soft"><i>S</i>Soft</button><button type="button" data-tyre="medium"><i>M</i>Medium</button><button type="button" data-tyre="hard" data-t="pitHard"><i>H</i>Hard</button>
+            <button type="button" data-tyre="soft"><i>S</i>Soft</button><button type="button" data-tyre="medium"><i>M</i>Medium</button><button type="button" data-tyre="hard" data-t="pitHard"><i>H</i>Hard</button><button type="button" data-tyre="wet"><i>W</i>Wet</button>
         </div>
     </div>
     <div id="raceFeed">
@@ -1180,7 +1180,8 @@
     import { RearView } from './js/rear-view.js';
     import { SpeedFeel } from './js/speed-feel.js';
     import { PitLane } from './js/pit-lane.js';
-    import { COMPOUNDS, Tyres } from './js/tyres.js';
+    import { Forecast } from './js/forecast.js';
+    import { bareGrip, COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
@@ -2263,7 +2264,7 @@
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
         const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', weather: 'clear', tyre: 'medium', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], weather: ['clear', 'rain', 'night'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], weather: ['clear', 'rain', 'night', 'mixed'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -2308,6 +2309,7 @@
         let tow = 0; // 슬립스트림 세기 0~1
         let pitLane = new PitLane(trackLine, circuit.pits);
         const longRace = () => raceOptions.mode === 'race' && raceOptions.laps === '5';
+        let forecast = new Forecast();
         let tyres = null;           // Tyres (5랩 레이스가 아니면 null)
         let pitRun = null;          // 피트 레인을 자동으로 달리는 동안의 상태
         let pitChoice = 'medium';
@@ -2393,7 +2395,7 @@
             const owed = stewards.serve(); // 페널티는 타이어를 갈기 전에 서서 치른다
             pitRun.timer += owed;
             if (owed) showToast(t('Serving a {n}s penalty', { n: owed }), 'bad', 2600);
-            choosePitTyre(Tyres.suggest(lapsLeft()));
+            choosePitTyre(Tyres.suggest(lapsLeft(), forecast.road));
             document.getElementById('pitPanel').hidden = false;
             document.body.classList.add('pitting');
         }
@@ -2419,7 +2421,7 @@
             settlePlayer(prevX, prevZ, before);
             player.position.y += PitCrew.lift(pitRun);
             document.getElementById('pitStatus').textContent = pitRun.stage === 'out' ? t('{tyre} tyres fitted. Go!', { tyre: tyreName(tyres.compound) })
-                : pitRun.stage === 'stop' ? t('Changing tyres  {left}', { left: Math.max(0, pitRun.timer).toFixed(1) }) : t('Pit limiter on. Pick your tyres') + (IS_TOUCH ? '' : ' (1 / 2 / 3)');
+                : pitRun.stage === 'stop' ? t('Changing tyres  {left}', { left: Math.max(0, pitRun.timer).toFixed(1) }) : t('Pit limiter on. Pick your tyres') + (IS_TOUCH ? '' : ' (1 / 2 / 3 / 4)');
             if (pitRun.stage === 'out' && pitRun.d > pitLane.limitTo) document.getElementById('pitPanel').hidden = true;
             if (pitRun.d >= pitLane.release) {
                 pitRun = null;
@@ -2430,25 +2432,46 @@
             }
         }
 
+        const needsTyres = () => tyres.wear > 0.65 || tyres.misfit > 0.05;
         let entryOf = null, hintShown = null;
         /** 5랩 레이스에서 피트 입구가 가까워지면 남은 거리를 띄운다. 마지막 랩에는 들어갈 일이 없다 */
         function showPitHint() {
             const lane = pitLane; if (entryOf?.lane !== lane) entryOf = { lane, ...pitEntry(trackLine, lane) };
             const wanted = tyres && lightsOutHappened && !pitRun && !raceFinished && !director.scene && raceClock > pitExitUntil && lapsLeft() > 1, left = wanted ? pitDistance(trackLine, entryOf, playerLoc.s) : null;
-            const key = left === null ? null : left + (tyres.wear > 0.65 ? ' worn' : ''); if (key === hintShown) return;
+            const key = left === null ? null : left + (needsTyres() ? ' worn' : ''); if (key === hintShown) return;
             hintShown = key; const el = document.getElementById('pitHint'); el.hidden = left === null; if (left === null) return;
-            el.classList.toggle('worn', tyres.wear > 0.65); el.children[1].textContent = left ? t('Entry in {n} m, on the right', { n: left }) : t('Keep right to enter');
+            el.classList.toggle('worn', needsTyres()); el.children[1].textContent = left ? t('Entry in {n} m, on the right', { n: left }) : t('Keep right to enter');
         }
 
-        /** 타이어 마모와 그에 맞춘 주행 라인 색, 무전 */
+        const trackGrip = () => tyres ? tyres.grip : bareGrip(forecast.road);
+        /** 주행 라인의 색을 지금 접지력에 맞춘다 */
+        function matchGuide() {
+            const grip = trackGrip();
+            if (Math.abs(grip - guideGrip) <= 0.015) return;
+            guideGrip = grip;
+            const stats = drivenStats();
+            guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) * grip });
+        }
+
+        /** 도중에 바뀌는 날씨: 하늘과 노면, 상대 차, 무전에 알린다 */
+        function passWeather(dt) {
+            const share = racers ? playerProgress / (trackLine.length * Number(raceOptions.laps)) : 0;
+            for (const e of forecast.step(dt, share)) if (!raceFinished) radio.say('sky-' + e, t({
+                'rain-soon': tyres ? 'Rain is coming in the next half lap. Think about wet tyres.' : 'Rain is coming in the next half lap. Brake earlier.',
+                rain: 'Here comes the rain. The grip is going.', 'dry-soon': 'The rain will stop soon. The track dries slowly.', dry: 'The rain has stopped. The track is drying.',
+            }[e]), { urgent: true });
+            const { rain, road } = forecast, settled = v => v === 0 || v === 1;
+            // 하늘빛은 조금씩만 바꿔도 되므로 눈에 띌 만큼 달라졌을 때만 고친다
+            if (Math.abs(rain - weather.wet) > 0.008 || Math.abs(road - weather.road) > 0.008 || (settled(rain) && rain !== weather.wet) || (settled(road) && road !== weather.road)) setWeather(rain, weather.night, road);
+            if (racers) racers.wet = road;
+            if (tyres) tyres.wet = road;
+        }
+
+        /** 타이어 마모와 무전 */
         function updateTyres() {
             tyres.roll(Math.max(0, playerPhysics.speed) / trackLine.length * (1 + driftAmount * 1.5));
-            if (Math.abs(tyres.grip - guideGrip) > 0.015) {
-                guideGrip = tyres.grip;
-                const stats = drivenStats();
-                guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) * guideGrip });
-            }
             if (pitRun || raceFinished) return;
+            if (lapsLeft() > 1 && tyres.misfit > 0.05) return radio.say('misfit', t(tyres.compound === 'wet' ? 'The track is dry enough. Box for dry tyres!' : 'The track is wet. Box for wet tyres!'), { urgent: true, every: 110 });
             if (lapsLeft() > 1 && tyres.wear > 0.65) radio.say('box', t('Box this lap for fresh tyres. The pit lane is on the right after the last corner.'), { every: 70 });
             else if (tyres.wear > 1) radio.say('worn', t('The tyres are gone. Be careful in the corners.'), { every: 60 });
         }
@@ -2549,7 +2572,7 @@
             const place = racers.cars.filter(c => c.progress > 0).length + 1;
             document.getElementById('introSkip').textContent = t(IS_TOUCH ? 'Tap to skip' : 'Press any key to skip');
             document.getElementById('introCircuit').textContent = circuit.name;
-            document.getElementById('introNote').textContent = [t('{n} laps', { n: raceOptions.laps }), t({ clear: circuit.clearNight ? 'Clear night' : 'Clear', rain: 'Rain', night: 'Rainy night' }[raceOptions.weather]), t('You start P{place}', { place })].join('  ·  ');
+            document.getElementById('introNote').textContent = [t('{n} laps', { n: raceOptions.laps }), t({ clear: circuit.clearNight ? 'Clear night' : 'Clear', rain: 'Rain', night: 'Rainy night', mixed: 'Changeable' }[raceOptions.weather]), t('You start P{place}', { place })].join('  ·  ');
             document.body.classList.add('intro');
             director.play({ kind: 'intro', line: trackLine, front: Math.max(0, ...racers.cars.map(c => c.progress)), done: endIntro });
         }
@@ -2687,7 +2710,7 @@
             grid = undefined;
             quali = null;
             if (raceOptions.mode === 'race' && raceOptions.quali === 'on') {
-                const rivals = simulateQualifying(trackLine, raceOptions.level, splitPositions, RIVALS).sort((a, b) => a.time - b.time);
+                const rivals = simulateQualifying(trackLine, raceOptions.level, splitPositions, RIVALS, chosenWeather()[0]).sort((a, b) => a.time - b.time);
                 quali = { rivals, sectors: [0, 1, 2].map(i => Math.min(...rivals.map(r => r.sectors[i]))) };
             }
             runF1LightsSequence({ intro: true });
@@ -2749,7 +2772,7 @@
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
             tyreEffects.clear();
-            ghost.load(ghostPrefix() + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' : ''), trackLine);
+            ghost.load(ghostPrefix() + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' + (chosenWeather()[0] ? '_wet' : '') : ''), trackLine);
             const stats = drivenStats();
             guide.enabled = raceOptions.guide === 'on';
             guide.setVehicle({ topSpeed: stats.topSpeedKmh * 0.6, turn: corneringTurn(stats) });
@@ -2763,14 +2786,17 @@
             contactShift.x = contactShift.z = 0;
             feel.reset();
             playerPhysics.steerInput = steerSpeed = 0;
+            // 예선은 출발할 때의 날씨 그대로다. 타임어택은 늘 맑다
+            forecast = new Forecast(raceOptions.mode !== 'race' || quali && raceOptions.weather === 'mixed' ? 'clear' : raceOptions.weather, Number(raceOptions.laps));
             setWeather(...chosenWeather());
             cockpit.setVehicle(selectedVehicleId);
             if (!IS_TOUCH || CAMERA_MODES[cameraMode] === 'Cockpit') needSeat(); // 휴대폰은 1인칭을 켤 때만 받는다
             passing.clear();
             pitStops = overtakes = 0;
             wereAhead = [];
-            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid || openGrid(RIVALS), longRace() ? pitLane : null) : null;
-            tyres = racers && longRace() ? new Tyres(raceOptions.tyre) : null;
+            racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid || openGrid(RIVALS), longRace() ? pitLane : null, forecast.road) : null;
+            tyres = racers && longRace() ? new Tyres(forecast.road ? 'wet' : raceOptions.tyre) : null;
+            if (tyres) tyres.wet = forecast.road;
             pitRun = null;
             pitExitUntil = 0;
             guideGrip = 1;
@@ -2847,6 +2873,8 @@
             const behindLine = !hasLeftFinishLine || (nextSplit === 1 && playerLoc.s > trackLine.length * 0.9);
             playerProgress = (lapCount - 1) * trackLine.length + playerLoc.s - (behindLine && playerLoc.s > trackLine.length / 2 ? trackLine.length : 0);
 
+            if (lightsOutHappened) passWeather(dt);
+            matchGuide();
             guide.update(playerLoc.s, playerPhysics.speed * 60);
             // 앞차 뒤의 공기 구멍: 가까울수록, 똑바로 뒤에 있을수록, 빠를수록 세다
             let pull = 0;
@@ -2941,7 +2969,7 @@
             engineAudio.update({ tow, gear: playerPhysics.gear, boost: ers.active, launch: !!lights && lights.step >= 3 && !lightsOutHappened, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             feelContact(speed, ground);
             // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
-            const dry = weather.wet < 0.5, dip = ground - 2 * floor.last + floor.before, slope = Math.max(-0.3, Math.min(0.3, (ground - floor.last) / Math.max(speed, 0.5)));
+            const dry = weather.road < 0.3, dip = ground - 2 * floor.last + floor.before, slope = Math.max(-0.3, Math.min(0.3, (ground - floor.last) / Math.max(speed, 0.5)));
             floor.before = floor.last;
             floor.last = ground;
             if (floor.left > 0) floor.left--;
@@ -3073,7 +3101,7 @@
             nextSplit = 1;
             // 다시 시작해도 같은 차라면 아직 등록하지 않은 베스트를 유지한다.
             // 레이스와 타임어택은 차 성능이 다르고 서킷마다 길이가 달라 섞지 않는다.
-            const key = [circuit.id, selectedVehicleId, raceOptions.mode].join(' ');
+            const key = [circuit.id, selectedVehicleId, raceOptions.mode, chosenWeather()[0]].join(' ');
             if (bestsKey !== key) {
                 bestsKey = key;
                 bestLapTime = null;
@@ -3497,7 +3525,7 @@
                 const name = set.dataset.option;
                 const sync = () => {
                     document.querySelectorAll('.race-options [data-option]').forEach(f => {
-                        f.classList.toggle('off', raceOptions.mode !== 'race' && ['level', 'laps', 'quali', 'weather'].includes(f.dataset.option) || f.dataset.option === 'tyre' && !longRace());
+                        f.classList.toggle('off', raceOptions.mode !== 'race' && ['level', 'laps', 'quali', 'weather'].includes(f.dataset.option) || f.dataset.option === 'tyre' && (!longRace() || ['rain', 'night'].includes(raceOptions.weather)));
                         f.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(raceOptions[f.dataset.option] === b.dataset.value)));
                     });
                 };
@@ -3664,7 +3692,7 @@
             else if (e.code === 'KeyC') cycleCamera();
             else if (e.code === 'KeyL') { guide.enabled = !guide.enabled; showToast(t(guide.enabled ? 'Racing line on' : 'Racing line off')); }
             else if (e.code === 'KeyT') returnToTrack();
-            else if (pitRun && /^(Digit|Numpad)[123]$/.test(e.code)) choosePitTyre(['soft', 'medium', 'hard'][e.code.slice(-1) - 1]);
+            else if (pitRun && /^(Digit|Numpad)[1234]$/.test(e.code)) choosePitTyre(['soft', 'medium', 'hard', 'wet'][e.code.slice(-1) - 1]);
             else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) chooseView(VIEWS[e.code.slice(-1) - 1]);
         });
         const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack(), onView: () => cycleCamera() });
@@ -3728,7 +3756,7 @@
         const rainLights = [];      // 상대 차 뒤의 깜빡이는 빨간 등
         const _travel = new THREE.Vector3();
         /** 고른 날씨 [비, 밤]. 타임어택은 기록을 비교할 수 있게 늘 맑다. */
-        const chosenWeather = () => raceOptions.mode !== 'race' || raceOptions.weather === 'clear' ? [0, circuit.clearNight] : [1, raceOptions.weather === 'night' ? 1 : 0];
+        const chosenWeather = () => raceOptions.mode !== 'race' || ['clear', 'mixed'].includes(raceOptions.weather) ? [0, circuit.clearNight] : [1, raceOptions.weather === 'night' ? 1 : 0];
         /** 차고에서는 고른 날씨가 잠깐 사이에 바뀌어 보인다. 첫 화면은 늘 맑다. */
         function showMenuWeather(dt, start) {
             const [wet, night] = start ? [0, circuit.clearNight] : chosenWeather(), toward = (now, to) => now + Math.max(-dt * 2.2, Math.min(dt * 2.2, to - now));
@@ -3736,9 +3764,9 @@
             weather.render(dt, camera, _travel.set(0, 0, 0), [], cinema.view.y);
             weather.lightUp(playerLoc.s, player.position, []);
         }
-        function setWeather(wet, night = 0) {
-            if (weather.wet === wet && weather.night === night) return;
-            weather.set(wet, night);
+        function setWeather(wet, night = 0, road = wet) {
+            if (weather.wet === wet && weather.night === night && weather.road === road) return;
+            weather.set(wet, night, road);
             const envMap = wet > 0.5 || night > 0.5 ? weather.environment(night > 0.5 ? 1 : 0) : skyEnvMap;
             if (envMap && envMap !== carEnvMap) {
                 carEnvMap = envMap;
@@ -3951,7 +3979,7 @@
             contactShift.x = contactShift.z = 0;
             if (pitRun) return drivePits(prevX, prevZ);
             if (tyres && !raceFinished && lightsOutHappened) enterPits();
-            const tyreGrip = tyres ? tyres.grip : 1;
+            const tyreGrip = trackGrip();
 
             const now = simMs;
             const pad = withTouch(readGamepad());
@@ -4079,6 +4107,7 @@
             let grip = Math.min(0.7, F1_GRIP_BASE + F1_DOWNFORCE * absSpeed);
             if (onGrass) grip *= F1_GRASS_GRIP_RATIO;
             grip *= 1 - 0.78 * driftAmount;
+            grip *= 1 - forecast.road * (tyres && tyres.compound !== 'wet' ? 0.45 : 0.22); // 젖으면 앞머리를 돌려도 차가 늦게 따라온다
             playerPhysics.velocity.lerp(_playerTargetVel, grip);
 
             _playerNewPos.copy(player.position).add(playerPhysics.velocity);
@@ -4656,7 +4685,7 @@
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
             window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get prepared() { return seated && !!weather.envMap && !!weather.nightMap && !stocking && !rehearsal.jobs.length; }, get control() { return control; }, get stewards() { return stewards; }, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, get crew() { return crew; }, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get prepared() { return seated && !!weather.envMap && !!weather.nightMap && !stocking && !rehearsal.jobs.length; }, get control() { return control; }, get stewards() { return stewards; }, get forecast() { return forecast; }, weather, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, get crew() { return crew; }, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

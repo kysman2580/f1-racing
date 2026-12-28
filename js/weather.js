@@ -275,16 +275,18 @@ export class Weather {
         this.lensScene.add(points);
     }
 
-    /** wet: 0(맑음) ~ 1(비) */
-    set(wet, night = 0) {
+    /** wet: 0(맑음) ~ 1(비), road: 노면의 물기. 비가 그쳐도 노면은 젖어 있을 수 있다 */
+    set(wet, night = 0, road = wet) {
         this.wet = wet;
+        this.road = road;
         this.night = night;
-        WET.value = wet;
+        WET.value = road;
         NIGHT.value = night;
         this.lampGroup.visible = night > 0.01;
         this.dome.material.uniforms.uNight.value = night;
-        this.group.visible = wet > 0.01 || night > 0.01;
-        this.rain.visible = this.spray.visible = wet > 0.01;
+        this.group.visible = wet > 0.01 || night > 0.01 || road > 0.01;
+        this.rain.visible = wet > 0.01;
+        this.spray.visible = road > 0.01;
         this.dome.material.uniforms.uWet.value = wet;
         const { scene, sun, ambient, renderer } = this, mix = key => { const bad = STORM[key] + (DARK[key] - STORM[key]) * night; const fair = CLEAR[key] + (MOON[key] - CLEAR[key]) * night; return fair + (bad - fair) * wet; };
         const colour = (target, key) => target.setHex(CLEAR[key]).lerp(_colour2.setHex(MOON[key]), night).lerp(_colour.setHex(STORM[key]).lerp(_colour2.setHex(DARK[key]), night), wet);
@@ -299,7 +301,7 @@ export class Weather {
         renderer.toneMappingExposure = mix('exposure');
         this.dome.material.uniforms.uAmount.value = Math.min(1, Math.max(wet, night) * 1.3);
         this.rain.material.uniforms.uAmount.value = wet;
-        if (!wet) for (const p of this.puffs) p.life = 0;
+        if (!road) for (const p of this.puffs) p.life = 0;
     }
 
     /** cars: [{ x, y, z, heading, speed(단위/초), mine }], eye: 카메라의 속도 벡터(단위/초) */
@@ -320,7 +322,7 @@ export class Weather {
         for (const car of cars) {
             const distance = Math.hypot(car.x - camera.position.x, car.z - camera.position.z);
             if (car.speed < 18 || distance > 170) continue;
-            const strength = Math.min(1, (car.speed - 18) / 95) * this.wet;
+            const strength = Math.min(1, (car.speed - 18) / 95) * this.road;
             car.due = (this.due?.get(car.key) || 0) + dt * (car.mine ? 38 : 62 + 26 * this.night) * strength * (distance > 80 ? 0.5 : 1);
             const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
             while (car.due >= 1) {

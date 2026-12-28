@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AIRacers, openGrid, simulateQualifying } from '../js/ai-racers.js';
+import { buildCircuit } from '../js/circuits.js';
+import { Forecast } from '../js/forecast.js';
+import { PitLane } from '../js/pit-lane.js';
+import { bareGrip, Tyres } from '../js/tyres.js';
+
+test('마른 노면의 타이어는 비를 넣기 전과 똑같다', () => {
+    assert.equal(bareGrip(0), 1);
+    for (const [name, grip] of [['soft', 1.045], ['medium', 1], ['hard', 0.965]]) assert.equal(new Tyres(name).grip, grip);
+    assert.equal(Tyres.suggest(2), 'soft');
+});
+test('젖으면 빗길 타이어가, 마르면 마른 타이어가 빠르다', () => {
+    const at = (name, wet) => Object.assign(new Tyres(name), { wet }).grip;
+    assert.ok(at('wet', 1) > at('soft', 1) + 0.06);
+    assert.ok(at('wet', 0) < at('hard', 0) - 0.04);
+    assert.equal(Tyres.suggest(2, 1), 'wet');
+    assert.ok(Object.assign(new Tyres('medium'), { wet: 1 }).misfit > 0.05 && Object.assign(new Tyres('wet'), { wet: 0 }).misfit > 0.05);
+    assert.equal(new Tyres('hard').misfit, 0);
+});
+test('변덕스러운 날씨는 예고하고, 비가 오고, 노면은 비보다 늦게 젖고 늦게 마른다', () => {
+    const f = new Forecast('mixed', 5, () => 0), told = [];
+    let soaked = 0, wetAfter = 0;
+    for (let t = 0; t < 600; t += 1 / 60) {
+        told.push(...f.step(1 / 60, t / 600));
+        assert.ok(f.rain >= 0 && f.rain <= 1 && f.road >= 0 && f.road <= 1);
+        soaked = Math.max(soaked, f.road);
+        if (told.includes('dry') && f.rain === 0 && f.road > 0.3) wetAfter += 1 / 60;
+    }
+    assert.deepEqual(told, ['rain-soon', 'rain', 'dry-soon', 'dry']);
+    assert.equal(soaked, 1);
+    assert.ok(wetAfter > 10);
+    assert.deepEqual([f.rain, f.road], [0, 0]);
+    const clear = new Forecast('clear', 5); clear.step(100, 0.9); assert.equal(clear.road, 0);
+});
+for (const id of ['spa', 'coast']) test(`${id}: 비가 오면 AI가 빗길 타이어로 갈고, 느려지고, 모두 완주한다`, () => {
+    const { line, pits } = buildCircuit(id), run = kind => {
+        const racers = new AIRacers(line, 'normal', openGrid(5), new PitLane(line, pits)), f = new Forecast(kind, 5, () => 0.6), distance = 5 * line.length, fitted = new Set();
+        let t = 0;
+        for (; t < 1200 && racers.cars.some(c => c.finishTime === null); t += 1 / 60) {
+            f.step(1 / 60, Math.max(...racers.cars.map(c => c.progress)) / distance);
+            racers.wet = f.road;
+            racers.step(1 / 60, t, { progress: -1e6, lateral: 0, speed: 0, halfWidth: 2, me: true }, distance);
+            for (const c of racers.cars) if (c.tyres.compound === 'wet') fitted.add(c.name);
+        }
+        assert.ok(racers.cars.every(c => c.finishTime !== null));
+        return fitted.size;
+    };
+    assert.equal(run('clear'), 0);
+    const fitted = run('mixed');
+    assert.ok(fitted >= 4, `빗길 타이어로 간 차 ${fitted}`);
+    const lap = wet => simulateQualifying(line, 'normal', [line.length / 3, line.length / 1.5], 5, wet).reduce((sum, r) => sum + r.time / 5, 0);
+    assert.ok(lap(1) > lap(0) * 1.02 && lap(1) < lap(0) * 1.1);
+});
