@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createDecals, DECAL } from './livery.js';
+import { createDecals } from './livery.js';
 import { contactShadow } from './car-look.js';
 import { LIVERIES } from './car-liveries.js';
 import { useShade } from './shade.js';
@@ -89,7 +89,8 @@ function sidewallTexture() {
 
 const HEAD = `
 uniform vec3 uBase, uWave, uLine, uAccent, uRim, uBand, uPlate;
-uniform float uNight, uHeat, uStudio, uSplit, uGlow, uGround;
+uniform float uNight, uHeat, uStudio, uGlow, uGround;
+uniform vec4 uSideBox, uTopBox; uniform vec2 uDecalScale;
 #ifdef CAR_WHEEL
 varying vec2 vWheel;
 #define uRadius vWheel.x
@@ -101,6 +102,8 @@ varying vec4 vInfo;
 varying float vSky;
 float carOpen, carCoat, carGlow = 0.0;
 float past(float d) { float w = fwidth(d) * 0.75 + 0.00005; return smoothstep(-w, w, d); }
+/** 글자 그림에서 box(왼쪽, 위, 오른쪽, 아래) 안의 at 자리를 읽는다. down: 그림에서 이 칸이 시작하는 높이 */
+vec4 decalAt(vec2 at, vec4 box, float down) { vec2 near = step(box.xy, at) * step(at, box.zw); return texture2D(uDecal, vec2(at.x - box.x, down + at.y - box.y) * vec2(uDecalScale.x, -uDecalScale.y) + vec2(0.0, 1.0)) * near.x * near.y; }
 float weaveAt() {
     vec3 w = pow(abs(normalize(vWay)), vec3(6.0)); w /= w.x + w.y + w.z;
     vec3 p = vAt * 62.0;
@@ -146,8 +149,8 @@ vec3 colour = carbonColour; float rough = 0.36 + 0.14 * (1.0 - carbon), metal = 
         // 글자와 번호: 옆면은 좌우에서, 윗면은 위에서 비춰 붙인다
         vec3 spot = vec3(x, y - uGround, vAt.z) / ${LENGTH.toFixed(3)};
         vec4 decal = vec4(0.0);
-        if (abs(way.z) > 0.24 && ${paint.side}) decal = texture2D(uDecal, vec2(spot.x + 0.5, 1.0 - uSplit * (way.z > 0.0 ? 1.0 : 2.0) + uSplit * spot.y / ${DECAL.sideHeight.toFixed(3)}));
-        else if (way.y > 0.55 && ${paint.top}) decal = texture2D(uDecal, vec2(spot.x + 0.5, (1.0 - uSplit * 2.0) * (0.5 - spot.z / ${(DECAL.topHalf * 2).toFixed(3)})));
+        if (abs(way.z) > 0.24 && ${paint.side}) decal = decalAt(vec2(spot.x, -spot.y), uSideBox, way.z > 0.0 ? 0.0 : uSideBox.w - uSideBox.y);
+        else if (way.y > 0.55 && ${paint.top}) decal = decalAt(spot.xz, uTopBox, 2.0 * (uSideBox.w - uSideBox.y));
         colour = mix(colour, pow(min(decal.rgb / max(decal.a, 0.001), vec3(1.0)), vec3(2.2)), smoothstep(0.3, 0.7, decal.a));
 
         // 판 사이의 틈, 방열 구멍, 아래쪽 카본, 조종석 안과 공기 흡입구
@@ -223,7 +226,7 @@ export function dressRaceCar(car, id, { lite }) {
     const decals = createDecals(id);
     const uniforms = {
         uBase: colour(paint.base), uWave: colour(paint.wave), uLine: colour(paint.line), uAccent: colour(paint.accent), uRim: colour(paint.rim), uBand: colour(paint.band), uPlate: colour(paint.plate), uGround: { value: ground },
-        uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSplit: { value: decals.split }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall },
+        uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSideBox: { value: decals.side }, uTopBox: { value: decals.top }, uDecalScale: { value: decals.scale }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall },
     };
     shell.material = fittings.material = materialFor('body', uniforms, lite, id);
     const roll = new THREE.Vector2();
