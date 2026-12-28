@@ -73,7 +73,7 @@ export function halo({ dx = 0, dy = 0, tag = TAG.carbon } = {}) {
 /** 둥근 핸들 */
 export function steeringRing([x, y], r, lean = 0.3, tag = TAG.dark) {
     const pts = Array.from({ length: 13 }, (_, k) => { const a = k / 12 * Math.PI * 2; return [x + Math.sin(a) * r * lean, y + Math.sin(a) * r, Math.cos(a) * r]; });
-    return [tube(pts, () => [0.004, 0.004], tag, 48, 10, [1, 0, 0]), ...[0, 1, 2].map(k => { const a = Math.PI / 2 + k * Math.PI * 2 / 3, e = [x + Math.sin(a) * r * lean, y + Math.sin(a) * r, Math.cos(a) * r]; return tube([[x + 0.004, y, 0], e.map((v, i) => (v + [x + 0.004, y, 0][i]) / 2), e], () => [0.004, 0.0016], TAG.metal, 6, 8, [1, 0, 0]); })];
+    return [tube(pts, () => [0.004, 0.004], tag, 48, 10, [1, 0, 0]), ...[0, Math.PI, -Math.PI / 2].map(a => { const e = [x + Math.sin(a) * r * lean, y + Math.sin(a) * r, Math.cos(a) * r]; return tube([[x + 0.004, y, 0], e.map((v, i) => (v + [x + 0.004, y, 0][i]) / 2), e], () => [0.004, 0.0016], TAG.metal, 6, 8, [1, 0, 0]); })];
 }
 /** 자유로운 곡면 유리: 아래 테두리와 위 테두리를 잇는다 (양면, 얇은 두께) */
 export function pane(low, high, thick = 0.002, tag = TAG.glass, n = 40, rows = 8) {
