@@ -42,6 +42,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/cinema.js`, `js/driver.js`: 비 오는 날의 화면 마무리(빛 번짐, 가장자리 흐림, 색 보정)와 드라이버 헬멧. 밤비의 조명탑은 `weather.js`의 `buildLamps`, 노면에 비치는 불빛은 `track-look.js`의 `LIGHTS`
 - `js/livery-marks.js`, `js/livery.js`: 차 번호와 스폰서 글자(모두 지어낸 이름). 앞의 것은 자리와 크기, 뒤의 것은 그림. 차체나 글자를 바꾸면 `test/livery.test.js`가 잘리는 곳을 알려 준다(모형을 재는 도구는 `tools/car-surface.mjs`). `race-car.js`가 옆면과 윗면에 비춰 붙인다. 그림에는 글자가 있는 네모만 담는다(크기 계산은 `js/decal-sheet.js`). 바닥이 긁히는 불꽃은 `js/effects.js`의 `scrape`
 - `js/neon.js`: 해안 서킷 코너 바깥의 화살표 전광판과 방호벽 위의 빛나는 띠, 곧은 길의 광고 전광판(자리는 `coast-path.js`의 `straightBoards`)
+- `js/notices.js`: 잠깐 떴다 사라지는 안내(알림, 구간 기록, 깃발, 시점 이름). 다시 시작할 때와 차고로 갈 때는 모두 index.html의 `clearRace`를 거친다. 경주 동안 켜지는 표시, 소리, 효과를 새로 만들면 여기에서 거두게 한다. 소리를 낼지는 `matchSound` 한 곳에서 정한다
 - `js/views.js`: 시점의 순서와, 시점 사이를 옮겨 가는 카메라의 움직임. 떠난 자리를 차 기준으로 기억해 잇는 일은 index.html의 `flyFrom`과 `followFlight`
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
 - `js/pit-wall.js`: 두 서킷의 팀 지휘석과, 해안 서킷 차고 위층의 불 켜진 라운지

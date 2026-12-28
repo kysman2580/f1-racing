@@ -5,7 +5,7 @@ const METRES = 0.463; // 게임 거리 1 = 0.463 m (속도 60 = 100 km/h)
 const RIVALS = 2;     // 엔진음을 내는 가까운 상대 차 수
 
 export class EngineAudio {
-    constructor() { this.ctx = null; this.muted = false; }
+    constructor() { this.ctx = null; this.muted = false; this.brief = new Set(); }
 
     /** 소리 장치를 여는 데 0.5초쯤 걸려 로딩 중에 미리 해 둔다. 소리는 start 뒤에 난다 */
     prepare() { try { if (!this.ctx) { this.build(); this.copter = this.buildChopper(); } } catch (error) { this.ctx = null; } }
@@ -167,8 +167,7 @@ export class EngineAudio {
         gain.gain.linearRampToValueAtTime(level, t + attack);
         gain.gain.exponentialRampToValueAtTime(0.001, t + attack + seconds);
         src.connect(filter).connect(gain).connect(this.master);
-        src.start(t, Math.random() * 0.5);
-        src.stop(t + attack + seconds);
+        this.once(src, t, t + attack + seconds, Math.random() * 0.5);
     }
 
     /** 상대 차들 [{ car, x, z, speed }]. x, z: 듣는 사람 기준 오른쪽·앞쪽 거리, speed: 100 km/h 단위 */
@@ -214,7 +213,7 @@ export class EngineAudio {
         gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(0.1, t + 0.02); gain.gain.setValueAtTime(0.1, end - 0.05); gain.gain.linearRampToValueAtTime(0.001, end);
         beat.connect(depth).connect(gain.gain);
         spin.connect(filter).connect(gain).connect(this.master);
-        for (const o of [spin, beat]) { o.start(t); o.stop(end); }
+        for (const o of [spin, beat]) this.once(o, t, end);
         this.burst(0.09, 2600, seconds, 0.02);
     }
 
@@ -227,8 +226,7 @@ export class EngineAudio {
         gain.gain.setValueAtTime(0.05, t);
         gain.gain.setTargetAtTime(0, t + 0.12, 0.015);
         osc.connect(gain).connect(this.master);
-        osc.start(t);
-        osc.stop(t + 0.25);
+        this.once(osc, t, t + 0.25);
     }
 
     /** 벽에 문지르는 동안 매 스텝. rub: 0~1 */
@@ -253,8 +251,7 @@ export class EngineAudio {
             gain.gain.setValueAtTime(level * loud, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + seconds);
             osc.connect(gain).connect(this.master);
-            osc.start(t);
-            osc.stop(t + seconds);
+            this.once(osc, t, t + seconds);
         };
         if (kind === 'steel') { const bend = 0.94 + Math.random() * 0.12; [[212, 0.16, 0.5], [437, 0.1, 0.38], [731, 0.07, 0.3], [1187, 0.04, 0.2]].forEach(([f, level, seconds]) => ring(f * bend, f * bend * 0.985, level, seconds, 'triangle')); }
         if (kind === 'concrete') this.burst(0.35 * loud, 1700, 0.12);
@@ -267,8 +264,30 @@ export class EngineAudio {
         gain.gain.setValueAtTime(Math.min(0.8, 0.2 + strength), t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
         src.connect(filter).connect(gain).connect(this.master);
-        src.start(t);
-        src.stop(t + 0.3);
+        this.once(src, t, t + 0.3);
+    }
+
+    /** 한 번 나고 끝나는 소리. 끝나기 전에 clear가 멈출 수 있게 적어 둔다 */
+    once(node, from, to, ...offset) {
+        node.start(from, ...offset);
+        node.stop(to);
+        this.brief.add(node);
+        node.onended = () => this.brief.delete(node);
+    }
+
+    /** 앞 경주의 소리를 모두 거둔다. 멈춰 둔 동안에도 듣고, 다시 켜면 조용한 데서 시작한다. 빗소리는 지금 날씨에 맞춘다 */
+    clear() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        for (const node of this.brief) node.stop();
+        this.brief.clear();
+        for (const r of this.rivals) r.car = null;
+        const loops = [this.engineGain, this.tyreGain, this.scrapeGain, this.windGain, this.copter?.level, ...this.rivals.map(r => r.gain)].filter(Boolean);
+        for (const [node, level] of [...loops.map(node => [node, 0]), [this.rainGain, (this.rain || 0) * 0.05]]) {
+            node.gain.cancelScheduledValues(t);
+            node.gain.setTargetAtTime(level, t, 0.01); // 뚝 끊기는 소리가 나지 않을 만큼만
+        }
+        this.scraping = false;
     }
 
     stop() { this.ctx?.suspend(); }

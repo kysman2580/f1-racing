@@ -301,8 +301,11 @@ export class Weather {
         renderer.toneMappingExposure = mix('exposure');
         this.dome.material.uniforms.uAmount.value = Math.min(1, Math.max(wet, night) * 1.3);
         this.rain.material.uniforms.uAmount.value = wet;
-        if (!road) for (const p of this.puffs) p.life = 0;
+        if (!road) this.clear();
     }
+
+    /** 공중에 떠 있는 물보라를 거둔다 */
+    clear() { for (const p of this.puffs) p.life = 0; this.due?.clear(); }
 
     /** cars: [{ x, y, z, heading, speed(단위/초), mine }], eye: 카메라의 속도 벡터(단위/초) */
     render(dt, camera, eyeVelocity, cars, height) {

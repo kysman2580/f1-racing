@@ -1196,6 +1196,7 @@
     import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
+    import { Notices } from './js/notices.js';
     import { RacingLineGuide, ERS } from './js/driver-aids.js';
     import { Quality } from './js/quality.js';
 
@@ -2233,7 +2234,6 @@
             keepAwake(true);
             document.body.classList.toggle('auto-gas', raceOptions.gas === 'auto');
             document.body.classList.toggle('auto-gear', raceOptions.gear === 'auto');
-            document.getElementById('disqualifyOverlay').classList.add('hidden');
             document.getElementById('f1LightsOverlay').classList.remove('hidden');
             const introduce = intro && !!racers && !feel.calm;
             const at = [1.4];
@@ -2350,16 +2350,13 @@
         }
         try { if (localStorage.getItem('f1_muted') === '1') setMuted(true); } catch (e) {}
 
-        let toastTimer = 0;
+        const notices = new Notices();
         function showToast(text, kind = '', ms = 1800) {
             const el = document.getElementById('raceToast');
             el.textContent = text;
-            el.className = 'show ' + kind;
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => { el.className = ''; }, ms);
+            notices.show(el, 'show ' + kind, ms);
         }
 
-        let splitTimer = 0;
         /** 방금 끝난 섹터 시간. 보라=전체 1위, 초록=내 최고, 노랑=내 최고보다 느림 */
         function showSplit(sector, time, best) {
             const rival = control ? control.bestSectors[sector] : quali ? quali.sectors[sector] : null;
@@ -2369,9 +2366,7 @@
             el.children[0].textContent = 'S' + (sector + 1);
             el.children[1].textContent = formatTime(time);
             el.children[2].textContent = reference == null ? '' : (time < reference ? '−' : '+') + Math.abs(time - reference).toFixed(2);
-            el.className = 'show ' + (improved && (rival == null || time < rival) ? 'purple' : improved ? 'green' : 'yellow');
-            clearTimeout(splitTimer);
-            splitTimer = setTimeout(() => { el.className = ''; }, 4000);
+            notices.show(el, 'show ' + (improved && (rival == null || time < rival) ? 'purple' : improved ? 'green' : 'yellow'), 4000);
         }
 
         function showTyreColor() {
@@ -2428,7 +2423,7 @@
                 playerLoc = trackLine.locate(player.position.x, player.position.z); // 굽은 피트 길을 지나는 동안 건너편 직선을 따라갔을 수 있다
                 pitExitUntil = raceClock + 9;
                 document.body.classList.remove('pitting');
-                showToast(t('PIT EXIT'), 'good', 1200);
+                if (!raceFinished) showToast(t('PIT EXIT'), 'good', 1200);
             }
         }
 
@@ -2594,6 +2589,7 @@
             finale = { time: 0, result };
             showToast(playerPosition === 1 ? t('WINNER!') : t('FINISH  P{place}', { place: playerPosition }), playerPosition <= 3 ? 'good' : '', 4200);
             document.body.classList.add('finale');
+            document.getElementById('pitPanel').hidden = true; // 피트 레인에서 결승선을 넘었을 때
             if (!feel.calm) director.play({ kind: 'finale', line: trackLine, s: playerLoc.s });
             if (weather.night > 0.5 && weather.wet < 0.5) party.launch(myPose(), 10);
             if (playerPosition <= 3) party.throwPaper({ ...trackLine.sample(playerLoc.s + 330), heading: trackLine.sample(playerLoc.s + 330).heading });
@@ -2626,13 +2622,10 @@
             document.body.classList.remove('intro', 'finale');
         }
 
-        let flagTimer = 0;
         function showFlag(kind) {
             const el = document.getElementById('flag');
-            clearTimeout(flagTimer);
-            el.className = kind;
             el.textContent = kind === 'yellow' ? t('YELLOW FLAG · No overtaking') : kind === 'green' ? t('GREEN FLAG') : '';
-            if (kind === 'green') flagTimer = setTimeout(() => { el.className = ''; }, 1800);
+            notices.show(el, kind, kind === 'green' ? 1800 : 0);
         }
 
         /** 앞에 있다가 뒤로 간 차를 센다. 피트에 들어가서 순위가 내려간 차는 앞지른 것이 아니다 */
@@ -2681,19 +2674,23 @@
             radio.step(dt);
         }
 
-        function setPaused(value) {
-            paused = value;
-            if (value) {
+        /** 달리는 동안에만 소리를 낸다. 화면이 가려지면 게임이 멈추므로 소리도 함께 멈춘다 */
+        function matchSound() {
+            if (gameStarted && !paused && !document.hidden) {
+                engineAudio.start();
+                if (IS_TOUCH) return; // 휴대폰에서는 데이터를 아끼려고 엔진음만 쓴다
+                bgmCrowd.play().catch(() => {});
+                bgmRace.play().catch(() => {});
+            } else {
                 engineAudio.stop();
                 bgmCrowd.pause();
                 bgmRace.pause();
-            } else {
-                if (document.activeElement) document.activeElement.blur();
-                engineAudio.start();
-                if (IS_TOUCH) return;
-                bgmCrowd.play().catch(() => {});
-                bgmRace.play().catch(() => {});
             }
+        }
+        function setPaused(value) {
+            paused = value;
+            if (!value && document.activeElement) document.activeElement.blur();
+            matchSound();
         }
         function openPause() {
             if (!gameStarted || gameOver || raceFinished || document.querySelector('.modal-overlay:not(.hidden)')) return;
@@ -2755,24 +2752,39 @@
             document.getElementById('resultModal').classList.remove('hidden');
         }
 
-        function resetRace() {
-            resolution.restart();
+        /** 앞 경주에서 남은 것을 거둔다: 안내, 중계 장면, 피트 화면, 시점 전환의 어둠, 연기와 자국, 물보라, 소리. 다시 시작할 때도 차고로 갈 때도 여기를 지난다 */
+        function clearRace() {
             raceId++;
-            gameOver = false;
-            paused = false;
+            gameOver = paused = false;
+            lights = pitRun = null;
+            endShow();
+            endFlight();
+            notices.clear();
+            radio.reset();
+            tyreEffects.clear();
+            weather.clear();
+            engineAudio.clear();
+            towerTime = 1; // 순위표를 바로 새로 쓴다
+            document.getElementById('pitPanel').hidden = true;
+            document.body.classList.remove('pitting', 'offtrack', 'tow', 'overtake');
+            document.getElementById('slipstream').classList.remove('on');
+            for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
+            if (playerLook) playerLook.band = null; // 타이어 색
+            for (const light of rainLights) light.visible = false; // 상대 차가 첫 화면의 맑은 경주에 다시 나온다
+        }
+
+        function resetRace() {
+            clearRace();
+            resolution.restart();
             raceFinished = false;
             raceClock = 0;
             survivalTime = 0;
             wrongWayTime = 0;
-            hitStrength = 0; wallTouch = null; wallFeel.reset(); engineAudio.scrape('steel', 0);
+            hitStrength = 0; wallTouch = null; wallFeel.reset();
             standings = [];
-            document.getElementById('pauseModal').classList.add('hidden');
-            document.getElementById('resultModal').classList.add('hidden');
-            endShow();
             raiseChequered();
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
-            tyreEffects.clear();
             ghost.load(ghostPrefix() + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' + (chosenWeather()[0] ? '_wet' : '') : ''), trackLine);
             const stats = drivenStats();
             guide.enabled = raceOptions.guide === 'on';
@@ -2798,40 +2810,28 @@
             racers = raceOptions.mode === 'race' && !quali ? new AIRacers(trackLine, raceOptions.level, grid || openGrid(RIVALS), longRace() ? pitLane : null, forecast.road) : null;
             tyres = racers && longRace() ? new Tyres(forecast.road ? 'wet' : raceOptions.tyre) : null;
             if (tyres) tyres.wet = forecast.road;
-            pitRun = null;
             pitExitUntil = 0;
             guideGrip = 1;
-            document.getElementById('pitPanel').hidden = true;
             document.getElementById('tyreRow').hidden = !tyres;
             document.body.classList.toggle('tyred', !!tyres);
-            document.body.classList.remove('pitting');
             showTyreColor();
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
             stewards = new Stewards(trackLine.length, racers ? Number(raceOptions.laps) : 0, IS_TOUCH || raceOptions.level === 'easy');
             rivalTouched = falseStart = false;
-            showFlag('');
             calledPosition = positionHeld = 0;
             towerOrder.clear();
-            radio.reset();
-            document.getElementById('split').className = '';
+            engineAudio.clear(); // 새 경주의 날씨에 맞춘 빗소리로
             rivalCars.forEach(car => { car.visible = !!racers; });
             if (ghostCar) ghostCar.visible = false;
             placeRivals();
         }
 
         function exitToGarage() {
-            raceId++;
             gameStarted = false;
-            gameOver = false;
-            lights = null;
-            endShow();
-            setPaused(true);
-            paused = false;
-            document.body.classList.remove('racing', 'pitting', 'offtrack', 'tow', 'overtake');
-            document.getElementById('pitPanel').hidden = true;
-            for (const id of ['raceToast', 'slipstream']) document.getElementById(id).classList.remove('show', 'on');
+            clearRace();
+            matchSound();
+            document.body.classList.remove('racing');
             keepAwake(false);
-            for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
             document.getElementById('raceEndBtnWrap').classList.remove('visible');
             showVehicleSelectScreen();
         }
@@ -3116,17 +3116,11 @@
             var raceEndWrap = document.getElementById('raceEndBtnWrap');
             if (raceEndWrap) raceEndWrap.classList.add('visible');
             document.body.classList.add('racing');
-            engineAudio.start();
-            bgmCrowd.loop = true;
+            bgmCrowd.loop = bgmRace.loop = true;
             bgmCrowd.volume = 0.3;
             bgmRace.volume = 0.12; // 실제 경기장 녹음은 멀리서 들리는 배경으로만
-            // 휴대폰에서는 데이터를 아끼려고 엔진음만 쓴다.
-            if (IS_TOUCH) return;
-            bgmCrowd.play().catch(() => {});
-            const raceTrack = BGM_RACE_TRACKS[Math.floor(Math.random() * BGM_RACE_TRACKS.length)];
-            bgmRace.src = raceTrack;
-            bgmRace.loop = true;
-            bgmRace.play().catch(() => {});
+            if (!IS_TOUCH) bgmRace.src = BGM_RACE_TRACKS[Math.floor(Math.random() * BGM_RACE_TRACKS.length)];
+            matchSound();
         }
 
         try {
@@ -3712,9 +3706,8 @@
         }
         // 전화가 오거나 다른 앱으로 넘어가면 멈춘다.
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden || !IS_TOUCH) return;
-            touch.release();
-            openPause();
+            if (document.hidden && IS_TOUCH) { touch.release(); openPause(); }
+            if (gameStarted) matchSound();
         });
         let padStartHeld = false, padViewHeld = false;
         let padBack = false; // 게임패드 LB: 뒤돌아보기
@@ -3797,17 +3790,17 @@
         /** 지금 보여 줄 시점. 조종석이 준비되는 동안에는 바로 위의 카메라로 본다 */
         const viewNow = () => CAMERA_MODES[cameraMode] === 'Cockpit' && !seated ? 'T-cam' : CAMERA_MODES[cameraMode];
         const cycleCamera = () => chooseView(nextView(CAMERA_MODES[cameraMode]));
-        const viewBar = document.getElementById('viewBar'); let viewBarTimer = 0;
+        const viewBar = document.getElementById('viewBar');
         viewBar.append(...VIEWS.map((view, i) => {
             const name = document.createElement('span'), key = document.createElement('kbd'); key.textContent = i + 1;
-            name.dataset.view = view; name.append(...(IS_TOUCH ? [] : [key]), t(view)); return name;
+            name.dataset.view = view; name.append(...(IS_TOUCH ? [] : [key]), ''); return name;
         }));
         function chooseView(view) {
             cameraMode = CAMERA_MODES.indexOf(view);
             try { localStorage.setItem('f1_camera', view); } catch (e) {}
             if (cameraMode) needSeat(); // 곧 조종석을 볼지 모른다
-            for (const name of viewBar.children) name.classList.toggle('on', name.dataset.view === view);
-            viewBar.classList.add('show'); clearTimeout(viewBarTimer); viewBarTimer = setTimeout(() => viewBar.classList.remove('show'), 1100);
+            for (const name of viewBar.children) { name.classList.toggle('on', name.dataset.view === view); name.lastChild.data = t(name.dataset.view); }
+            notices.show(viewBar, 'show', 1100);
         }
         /** 차에 붙은 카메라(조종석, T캠). 차체의 기울기를 그대로 따라가고 고개 쏠림과 떨림을 더한다. */
         const _mount = new THREE.Vector3(), _gaze = new THREE.Quaternion(), _gazeEuler = new THREE.Euler();
@@ -3831,7 +3824,7 @@
             camera.updateProjectionMatrix();
         }
         function updateCamera() {
-            if (director.step(SIM_STEP, myPose())) { flight.time = Infinity; blinkEl.style.opacity = 0; return; }
+            if (director.step(SIM_STEP, myPose())) { endFlight(); return; }
             if (seenView !== viewNow()) { if (viewNow() === 'Far' || viewNow() === 'Chase') settleChase(); if (seenView && !feel.calm) flyFrom(seenView); seenView = viewNow(); }
             if (cameraMode >= 2) updateMountedCamera(viewNow()); else followCar();
             followFlight();
@@ -3870,7 +3863,7 @@
             cameraLookTarget.copy(_camDesiredLook).addScaledVector(playerPhysics.velocity, 1 - 1 / 0.08);
         }
         function snapCameraToStartView() {
-            flight.time = Infinity;
+            endFlight();
             settleChase();
             camera.position.copy(chaseAt);
             camera.lookAt(cameraLookTarget);
@@ -3885,13 +3878,15 @@
             flight.gaze.copy(_own).multiply(camera.quaternion);
             Object.assign(flight, { from: before, to: viewNow(), fov: camera.fov, time: 0, inside: before === 'Cockpit' });
         }
+        /** 옮겨 가던 것을 그만둔다. 눈을 감은 순간이었으면 화면도 다시 밝힌다 */
+        function endFlight() { flight.time = Infinity; blinkEl.style.opacity = 0; }
         /** 새 시점으로 맞춰진 카메라를 떠난 자리 쪽으로 되돌려 사이를 잇는다 */
         function followFlight() {
             if (flight.time === Infinity) return;
             flight.time += SIM_STEP;
             const { k, lift, inside, dark, done } = glide(flight.time, flight.from, flight.to); flight.inside = inside;
-            blinkEl.style.opacity = done ? 0 : dark * 0.92;
-            if (done) { flight.time = Infinity; return; }
+            if (done) return endFlight();
+            blinkEl.style.opacity = dark * 0.92;
             _here.copy(flight.at).applyQuaternion(player.quaternion).add(player.position); _here.y += lift * (1 - k);
             camera.position.lerpVectors(_here, camera.position, k); camera.position.y += lift * k;
             _own.copy(player.quaternion).multiply(flight.gaze); camera.quaternion.copy(_own.slerp(camera.quaternion, k));
