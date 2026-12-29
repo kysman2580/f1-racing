@@ -48,10 +48,9 @@ export class Director {
     /** 정비 칸 옆에서. 차가 떠나면 끝난다. low: 휴대폰은 아래쪽에 타이어 고르는 창이 있어 차를 위로 올려 잡는다 */
     pitstop({ box, run, low }, me, t) {
         if (run().stage !== 'stop') return null;
-        const k = Math.min(1, t / 2.6);
-        // 타이어를 빼고 나면 위에서 내려다보며 끼우는 모습을 잡는다
-        if (run().timer < 1.22) { const j = Math.min(1, (1.22 - run().timer) / 1.2); return [1, beside(box, mix(-3.9, -3.2, j), mix(4.5, 4.2, j), mix(6.3, 5.5, j)), beside(box, 0, low ? -0.8 : 0.7, 0.4), 52]; }
-        return [0, beside(box, mix(-7.5, -6.2, k), mix(3.4, 2.7, k), mix(9.5, 7.4, k)), beside(box, 0, low ? 0.1 : 1.9, 0), low ? 54 : 50];
+        const k = Math.min(1, t / 2.6), down = low ? 0.3 : 0; // 망원으로 사람 눈높이에서 당겨 잡는다. 위에서 내려다보면 장난감처럼 보인다
+        if (run().timer < 1.3) { const j = Math.min(1, (1.3 - run().timer) / 1.3); return [1, beside(box, mix(-9.5, -8.2, j), 1.15, mix(-9, -8, j)), beside(box, mix(-0.9, -0.6, j), 1.25 - down, mix(-1.8, -0.8, j)), 37]; }
+        return [0, beside(box, mix(-9.6, -8.4, k), mix(1.75, 1.55, k), mix(15, 13.6, k)), beside(box, -0.4, 1.85 - down, 1.7), 29];
     }
 
     /** 결과 창이 떠 있는 동안. 창이 왼쪽을 쓰므로 차는 오른쪽에 두고 앞을 천천히 오간다. 카메라는 늘 길 안쪽의 넓은 쪽에 선다. shift: 차를 오른쪽으로 미는 만큼 */
