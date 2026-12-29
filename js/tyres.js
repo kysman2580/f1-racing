@@ -9,7 +9,7 @@ export const COMPOUNDS = {
 };
 const SOAKED = { slick: -0.22, wet: 0.04 }; // 흠뻑 젖었을 때 달라지는 접지력. 물기가 절반을 조금 넘으면 빗길 타이어가 낫다
 export const SOGGY = 0.54;
-const DRY_WEAR = 1.2; // 마른 길에서는 빗길 타이어가 이만큼 더 빨리 닳는다
+export const DRY_WEAR = 1.2; // 마른 길에서는 빗길 타이어가 이만큼 더 빨리 닳는다
 const PLAN_STEP = 0.125; // 앞일을 내다볼 때 끊어 보는 길이(바퀴)
 const gripOf = (compound, wet) => COMPOUNDS[compound].grip + (compound === 'wet' ? SOAKED.wet : SOAKED.slick) * wet;
 /** 타이어를 고르지 않는 짧은 레이스: 노면에 맞는 것을 끼웠다고 본다. wet: 노면의 물기 0~1 */

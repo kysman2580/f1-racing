@@ -73,8 +73,11 @@ body.touch #minimap { width: 88px; height: 71px; }
 body.touch #raceToast { top: 32%; font-size: 18px; padding: 7px 16px; }
 body.touch.tyred .race-info-panel .race-info-row:nth-child(3) { display: none; }
 body.touch.pitting #tSteer, body.touch.pitting #tPedals { visibility: hidden; }
-body.touch #pitPanel { top: auto; bottom: 14px; padding: 8px 12px; }
-body.touch #pitPanel > b { font-size: 14px; margin-bottom: 6px; }
+body.touch #pitPanel { bottom: 14px; width: min(480px, 66vw); padding: 8px 12px 10px; }
+body.touch #pitPanel header { margin-bottom: 6px; font-size: 14px; }
+body.touch #pitPanel button.best::after { display: none; } /* 칸이 좁아 추천은 제목에 적는다 */
+body.touch #pitPanel:not([data-mode="pick"], [data-mode="wait"]) { width: auto; min-width: 280px; padding: 6px 14px 8px; }
+body.touch #pitPanel .pitClock { min-width: 62px; font-size: 32px; }
 body.touch #raceFeed { top: 62px; right: auto; left: 50%; transform: translateX(-50%); align-items: center; gap: 4px; width: max-content; }
 body.touch #split { padding: 3px 10px; font-size: 14px; gap: 8px; border-right-width: 4px; }
 body.touch #split:not(.show), body.touch #radio:not(.show) { display: none; }

@@ -1023,10 +1023,9 @@
     <div id="introTitle" role="status"><b id="introCircuit"></b><span id="introNote"></span><small id="introSkip"></small></div>
     <div id="pitHint" role="status" hidden><b>PIT</b><span></span><i aria-hidden="true">→</i></div>
     <div id="pitPanel" hidden>
-        <b id="pitStatus"></b>
-        <div>
-            <button type="button" data-tyre="soft"><i>S</i>Soft</button><button type="button" data-tyre="medium"><i>M</i>Medium</button><button type="button" data-tyre="hard" data-t="pitHard"><i>H</i>Hard</button><button type="button" data-tyre="wet"><i>W</i>Wet</button>
-        </div>
+        <header><b class="pitStatus" role="status"></b><span class="pitSide"></span></header>
+        <div class="pitTyres"><button type="button" data-tyre="soft"><i></i><b></b><small></small><kbd></kbd></button><button type="button" data-tyre="medium"><i></i><b></b><small></small><kbd></kbd></button><button type="button" data-tyre="hard"><i></i><b></b><small></small><kbd></kbd></button><button type="button" data-tyre="wet"><i></i><b></b><small></small><kbd></kbd></button></div>
+        <div class="pitStop"><i class="pitOld"></i><em aria-hidden="true"></em><i class="pitNew"></i><strong class="pitClock"></strong></div>
     </div>
     <div id="raceFeed">
         <div id="split"><b></b><span></span><em></em></div>
@@ -1155,6 +1154,7 @@
     import { buildCoast } from './js/coast.js';
     import { Stewards, YELLOW_BEFORE } from './js/stewards.js';
     import { Director, FINALE_SECONDS } from './js/director.js';
+    import { PitBoard } from './js/pit-board.js';
     import { PitCrew } from './js/pit-crew.js';
     import { Flags, Party, crowdFlags } from './js/party.js';
     import { SLOPE_TREES, repairSpa } from './js/spa-repairs.js';
@@ -2386,17 +2386,15 @@
             notices.show(el, 'show ' + (improved && (rival == null || time < rival) ? 'purple' : improved ? 'green' : 'yellow'), 4000);
         }
 
-        function showTyreColor() {
-            if (playerLook) playerLook.band = tyres ? COMPOUNDS[tyres.compound].color : null;
-        }
-
         function choosePitTyre(compound) {
+            if (pitRun?.stage === 'stop' || pitRun?.stage === 'out') return; // 크루가 이미 들고 있는 타이어로 간다
             pitChoice = compound;
-            document.querySelectorAll('#pitPanel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tyre === compound)));
+            pitBoard.pick(compound);
         }
 
         // '하드'는 난이도 '어려움'과 영어가 같아 따로 부른다.
         const tyreName = compound => compound === 'hard' ? (lang === 'ko' ? t('Hard tyre') : 'Hard') : t(COMPOUNDS[compound].label);
+        const pitBoard = new PitBoard(document.getElementById('pitPanel'), { t, name: tyreName, onPick: choosePitTyre });
         const lapsLeft = () => Number(raceOptions.laps) - playerProgress / trackLine.length;
 
         /** 피트 레인에 들어서면 정비를 마치고 나올 때까지 자동으로 달린다. */
@@ -2407,8 +2405,9 @@
             const owed = stewards.serve(); // 페널티는 타이어를 갈기 전에 서서 치른다
             pitRun.timer += owed;
             if (owed) showToast(t('Serving a {n}s penalty', { n: owed }), 'bad', 2600);
-            choosePitTyre(forecast.changing ? Tyres.forChange(lapsLeft(), n => forecast.ahead(n)) : Tyres.suggest(lapsLeft(), forecast.road));
-            document.getElementById('pitPanel').hidden = false;
+            const best = forecast.changing ? Tyres.forChange(lapsLeft(), n => forecast.ahead(n)) : Tyres.suggest(lapsLeft(), forecast.road);
+            pitBoard.open({ worn: tyres.compound, best, road: forecast.road, keys: !IS_TOUCH });
+            choosePitTyre(best);
             document.body.classList.add('pitting');
         }
 
@@ -2418,7 +2417,6 @@
             if (pitLane.step(SIM_STEP, pitRun, others.map(c => c.pit))) {
                 tyres.fit(pitChoice);
                 pitStops++;
-                showTyreColor();
                 buzz(60);
             }
             const p = pitLane.pose(pitRun);
@@ -2432,15 +2430,14 @@
             pedals.brake = pitRun.stage === 'stop' || playerPhysics.speed < before;
             settlePlayer(prevX, prevZ, before);
             player.position.y += PitCrew.lift(pitRun);
-            document.getElementById('pitStatus').textContent = pitRun.stage === 'out' ? t('{tyre} tyres fitted. Go!', { tyre: tyreName(tyres.compound) })
-                : pitRun.stage === 'stop' ? t('Changing tyres  {left}', { left: Math.max(0, pitRun.timer).toFixed(1) }) : t('Pit limiter on. Pick your tyres') + (IS_TOUCH ? '' : ' (1 / 2 / 3 / 4)');
-            if (pitRun.stage === 'out' && pitRun.d > pitLane.limitTo) document.getElementById('pitPanel').hidden = true;
+            pitBoard.step(SIM_STEP, pitRun);
+            if (pitRun.stage === 'out' && pitRun.d > pitRun.box + 60) pitBoard.close();
             if (pitRun.d >= pitLane.release) {
                 pitRun = null;
                 playerLoc = trackLine.locate(player.position.x, player.position.z); // 굽은 피트 길을 지나는 동안 건너편 직선을 따라갔을 수 있다
                 pitExitUntil = raceClock + 9;
                 document.body.classList.remove('pitting');
-                if (!raceFinished) showToast(t('PIT EXIT'), 'good', 1200);
+                if (!raceFinished) showToast(t('PIT EXIT') + '  P' + playerPosition, 'good', 1800);
             }
         }
 
@@ -2570,11 +2567,25 @@
             const { x, y, z } = helicopter.group.position, dx = x - camera.position.x, dz = z - camera.position.z, flat = Math.hypot(dx, dz) || 1, right = _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
             engineAudio.chopper(paused || !driving ? Infinity : Math.hypot(flat, y - camera.position.y), (dx * right.x + dz * right.z) / flat);
         }
+        /** 차에 달린 바퀴와 타이어 띠의 색. 정비 중에는 빼낸 바퀴를 감춘다 */
+        function fitWheels() {
+            const dress = (look, run, worn, next) => {
+                if (!look) return;
+                for (let i = 0; i < 4; i++) look.mount(i, run?.stage !== 'stop' || PitCrew.mounted(run, i));
+                const kind = run?.stage === 'stop' && PitCrew.renewed(run) ? next : worn?.compound;
+                if (look.kind !== kind) { look.kind = kind; look.band = kind ? COMPOUNDS[kind].color : null; }
+            };
+            dress(playerLook, pitRun, tyres, pitChoice);
+            racers.cars.forEach((c, i) => dress(rivalLooks[i], c.pit, c.tyres, c.next || 'medium'));
+        }
+        /** 경주를 마치면 바퀴를 모두 달고 차마다의 띠 색으로 돌린다 */
+        function restoreWheels() { for (const look of [playerLook, ...rivalLooks]) if (look) { for (let i = 0; i < 4; i++) look.mount(i, true); look.kind = undefined; look.band = null; } }
         function updateShow(dt, seconds) {
             const stops = [];
             if (gameStarted && racers && pitRun) stops.push({ run: pitRun, box: boxPose(pitRun), colour: CREW_COLOURS[selectedVehicleId], band: COMPOUNDS[pitChoice].color, old: COMPOUNDS[tyres.compound].color });
             if (gameStarted && racers) racers.cars.forEach((c, i) => { if (c.pit) stops.push({ run: c.pit, box: boxPose(c.pit), colour: CREW_COLOURS[AI_CARS[i]], band: COMPOUNDS[c.next || 'medium'].color, old: COMPOUNDS[c.tyres.compound].color }); });
             const runs = stops.map(s => s.run);
+            if (gameStarted && racers) fitWheels();
             crew?.update(stops.filter(({ run, box }) => PitLane.served(run, runs) && run.d > run.box - 260 && run.d < run.box + 60 && Math.hypot(camera.position.x - box.x, camera.position.z - box.z) < 420), seconds);
             party.update(dt, seconds);
             if (!chequered) return;
@@ -2609,7 +2620,7 @@
             finale = { time: 0, result };
             showToast(playerPosition === 1 ? t('WINNER!') : t('FINISH  P{place}', { place: playerPosition }), playerPosition <= 3 ? 'good' : '', 4200);
             document.body.classList.add('finale');
-            document.getElementById('pitPanel').hidden = true; // 피트 레인에서 결승선을 넘었을 때
+            pitBoard.close(); // 피트 레인에서 결승선을 넘었을 때
             if (!feel.calm) director.play({ kind: 'finale', line: trackLine, s: playerLoc.s });
             if (weather.night > 0.5 && weather.wet < 0.5) party.launch(myPose(), 10);
             if (playerPosition <= 3) party.throwPaper({ ...trackLine.sample(playerLoc.s + 330), heading: trackLine.sample(playerLoc.s + 330).heading });
@@ -2789,11 +2800,11 @@
             weather.clear();
             engineAudio.clear();
             towerTime = 1; // 순위표를 바로 새로 쓴다
-            document.getElementById('pitPanel').hidden = true;
+            pitBoard.close();
             document.body.classList.remove('pitting', 'offtrack', 'tow', 'overtake', 'waiting');
             document.getElementById('slipstream').classList.remove('on');
             for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
-            if (playerLook) playerLook.band = null; // 타이어 색
+            restoreWheels();
             for (const light of rainLights) light.visible = false; for (const look of rivalLooks) look.lamp = 0; // 상대 차가 첫 화면의 맑은 경주에 다시 나온다
         }
 
@@ -2839,7 +2850,6 @@
             guideGrip = 1;
             document.getElementById('tyreRow').hidden = !tyres;
             document.body.classList.toggle('tyred', !!tyres);
-            showTyreColor();
             control = racers ? new RaceControl(trackLine, splitPositions) : null;
             stewards = new Stewards(trackLine.length, racers ? Number(raceOptions.laps) : 0, IS_TOUCH || raceOptions.level === 'easy');
             rivalTouched = falseStart = false;
@@ -4386,7 +4396,6 @@
             }
         }
 
-        for (const b of document.querySelectorAll('#pitPanel button')) b.addEventListener('pointerdown', () => choosePitTyre(b.dataset.tyre));
 
         // ----- 서킷 바꾸기: 차와 화면 효과는 두고 서킷만 갈아 끼운다. 한 번 만든 서킷은 보관했다가 다시 쓴다 -----
         const worlds = new Map();

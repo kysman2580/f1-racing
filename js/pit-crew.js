@@ -56,7 +56,16 @@ function rimPile() {
     return pile;
 }
 
+const BEAT = [0, 0.05, 0.09, 0.03]; // 바퀴마다 손이 조금씩 어긋난다
+const pulled = (t, i) => span(t, 0.62 + BEAT[i], 1.0 + BEAT[i]), pushed = (t, i) => span(t, 0.82 + BEAT[i], 1.14 + BEAT[i]);
+const OFF = 0.01, ON = 0.995; // 이만큼 빼면 차에서 떨어지고, 이만큼 끼우면 차에 붙는다
+
 export class PitCrew {
+    /** 차에 i번째 바퀴가 달려 있는지. 떨어져 있는 동안은 크루가 들고 있는 타이어만 그린다 */
+    static mounted(run, i) { const t = PitCrew.worked(run); return pulled(t, i) <= OFF || pushed(t, i) >= ON; }
+    /** 차에 달린 것이 새 타이어인지. 네 바퀴가 모두 떨어져 있는 사이에 바뀐다 */
+    static renewed(run) { return PitCrew.worked(run) >= 0.8; }
+
     /** 사람 모형이 무거워 조금씩 만든다 */
     static async make(lite, rest) {
         const people = {}; for (const name of ROLE_NAMES) people[name] = await roleGeometry(name, lite, rest);
@@ -78,6 +87,12 @@ export class PitCrew {
         const profile = [[0.33, -0.2], [0.37, -0.235], [0.46, -0.24], [0.505, -0.215], [0.525, -0.17], [0.53, 0], [0.525, 0.17], [0.505, 0.215], [0.46, 0.24], [0.37, 0.235], [0.33, 0.2]].map(p => new THREE.Vector2(...p));
         this.tyres = keep(new THREE.InstancedMesh(new THREE.LatheGeometry(profile, lite ? 20 : 32).rotateZ(Math.PI / 2), lampLit(paint('crewtyre', { color: 0x16171a, roughness: 0.82, side: THREE.DoubleSide })), 14 * SITES));
         this.rims = keep(new THREE.InstancedMesh(rimPile().mesh(paint('x', { vertexColors: true })).geometry, lampLit(paint('crewrim', { vertexColors: true, roughness: 0.4, metalness: 0.5 })), 14 * SITES));
+        // 바퀴를 뺀 자리에 드러나는 브레이크 통과 축
+        const hub = new Pile(), drum = (x, r, shade) => Array.from({ length: 21 }, (_, k) => hub.point(x, Math.cos(k / 20 * Math.PI * 2) * r, Math.sin(k / 20 * Math.PI * 2) * r, 0, 0, shade)), shell = [0.045, 0.046, 0.05], steel = [0.42, 0.43, 0.45];
+        const faces = [[-0.16, 0, shell], [-0.16, 0.25, shell], [0.1, 0.27, shell], [0.1, 0.235, steel], [0.125, 0.225, steel], [0.125, 0.12, shell], [0.17, 0.1, steel], [0.17, 0, steel]].map(f => drum(...f));
+        for (let r = 0; r + 1 < faces.length; r++) for (let k = 0; k < 20; k++) hub.quad(faces[r][k], faces[r][k + 1], faces[r + 1][k], faces[r + 1][k + 1]);
+        hub.rod([-0.34, 0, 0], [0.34, 0, 0], 0.045, steel);
+        this.hubs = keep(new THREE.InstancedMesh(hub.mesh(paint('x', { vertexColors: true })).geometry, lampLit(paint('crewhub', { vertexColors: true, roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide })), 4 * SITES));
         this.bands = keep(new THREE.InstancedMesh(new THREE.RingGeometry(0.405, 0.44, 32, 1).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 28 * SITES), true);
         // 발밑의 부드러운 그늘
         const soft = document.createElement('canvas'); soft.width = soft.height = 64;
@@ -144,22 +159,23 @@ export class PitCrew {
             this.put(this.booms, 0, 0, 0, 0); this.put(this.tubes, 0, 0, 0, 0);
             for (let k = 0; k < 6; k++) this.tyre(-5.4 - (k % 3) * 0.56, HUB, k < 3 ? -3.6 : 3.4, 0, k < 3 ? band : old);
             WHEELS.forEach(([side, z], i) => {
-                const x = side, turn = -side * Math.PI / 2, beat = [0, 0.05, 0.09, 0.03][i], calm = Math.sin(time * 1.9 + i * 1.7) * 0.02; // turn: 바퀴를 본다
+                const x = side, turn = -side * Math.PI / 2, beat = BEAT[i], calm = Math.sin(time * 1.9 + i * 1.7) * 0.02; // turn: 바퀴를 본다
                 // 휠건: 풀고, 물러서 비켜 주고, 다시 조인 뒤 손을 든다
                 const loosen = span(t, 0.12, 0.26 + beat) * (1 - span(t, 0.6 + beat, 0.74 + beat)), tighten = span(t, 1.16 + beat, 1.3 + beat) * (1 - span(t, 1.84, 2.0)), busy = loosen > 0.95 || tighten > 0.95, raise = span(t, 1.84, 2.02), onNut = Math.max(loosen, tighten);
                 const shake = busy ? Math.sin(time * 110 + i) * 0.012 : 0;
                 this.stand('gun', x * (mix(3.95, 2.72, near) + (1 - onNut) * near * 0.34 + shake + back * 1.1), z, turn, colour, Math.max(near * 0.72, onNut) * (1 - raise), raise, watch);
                 // 빼는 사람: 옆에서 잡아 당겨 들고 물러난다
-                const grab = span(t, 0.3, 0.52), pull = span(t, 0.62 + beat, 1.0 + beat), outTurn = turn + side * mix(0.62, 0.95, pull);
+                const grab = span(t, 0.3, 0.52), pull = pulled(t, i), outTurn = turn + side * mix(0.62, 0.95, pull);
                 const ox = x * (mix(3.5, 2.02, near) + pull * 1.75 + back * 0.8), oz = z + mix(0.95, 0.5, grab) + pull * 0.75;
                 this.stand('off', ox, oz + calm * 0.4, outTurn, colour, grab * (1 - pull), pull, watch);
                 const hold = (px, pz, a, h) => [px + Math.sin(a) * 0.55, h, pz + Math.cos(a) * 0.55];
-                if (pull > 0.01) { const [hx, hy, hz] = hold(ox, oz, outTurn, 1.02), k = ease(pull * 1.6); this.tyre(mix(x * FACE, hx, k), mix(HUB + lifted, hy, pull), mix(z, hz, k), (outTurn - turn) * k, old); }
+                if (pull > OFF) { const [hx, hy, hz] = hold(ox, oz, outTurn, 1.02), k = ease(pull * 1.6); this.tyre(mix(x * FACE, hx, k), mix(HUB + lifted, hy, pull), mix(z, hz, k), (outTurn - turn) * k, old); }
                 // 끼우는 사람: 새 타이어를 들고 기다리다 밀어 넣고 물러선다
-                const into = span(t, 0.82 + beat, 1.14 + beat), leave = span(t, 1.2 + beat, 1.5), inTurn = turn - side * mix(0.55, 0.62, into);
+                const into = pushed(t, i), leave = span(t, 1.2 + beat, 1.5), inTurn = turn - side * mix(0.55, 0.62, into);
                 const nx = x * (mix(3.6, 3.1, near) - into * 1.08 + leave * 1.2 + back * 0.6), nz = z - mix(1.2, 0.5, into) - leave * 0.5;
                 this.stand('on', nx, nz + calm * 0.4, inTurn, colour, into * (1 - leave), leave, watch);
-                if (into < 0.995) { const [hx, hy, hz] = hold(nx, nz, inTurn, 1.02), k = span(into, 0.45, 1); this.tyre(mix(hx, x * FACE, k), mix(hy, HUB + lifted, into), mix(hz, z, k), (inTurn - turn) * (1 - k), band); }
+                if (!PitCrew.mounted(run, i)) this.put(this.hubs, x * 1.12, HUB + lifted, z, 0);
+                if (into < ON) { const [hx, hy, hz] = hold(nx, nz, inTurn, 1.02), k = span(into, 0.45, 1); this.tyre(mix(hx, x * FACE, k), mix(hy, HUB + lifted, into), mix(hz, z, k), (inTurn - turn) * (1 - k), band); }
             });
             // 잭. 앞 사람은 차가 떠나기 전에 옆으로 비킨다
             const press = span(t, 0.2, 0.42) * (1 - span(t, 1.92, 2.12)), aside = Math.max(1 - span(t, 0, 0.2), span(t, 2.1, 2.3) * 0.7, away);

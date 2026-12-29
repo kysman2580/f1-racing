@@ -101,7 +101,7 @@ const KO = {
     'Disqualified!': '실격!', 'You moved before the lights went out.': '신호가 꺼지기 전에 움직였어요.', 'Restarting...': '다시 시작합니다...',
     // 피트
     'Entry in {n} m, on the right': '입구까지 {n}m, 오른쪽', 'Keep right to enter': '지금 오른쪽으로 들어가세요',
-    'Pit limiter on. Pick your tyres': '속도 제한 중. 타이어를 고르세요', 'Changing tyres  {left}': '타이어 교체 중  {left}', '{tyre} tyres fitted. Go!': '{tyre} 장착 완료. 출발!', 'Hard tyre': '하드', 'PIT EXIT': '피트 출구',
+    'Choose your tyres': '타이어를 고르세요', 'Box in {n} m': '정비 칸까지 {n}m', 'Waiting for the car ahead': '앞차를 기다리는 중', 'Serving the penalty': '페널티 받는 중', 'Letting a car pass': '지나가는 차를 보내는 중', '{n} laps': '{n}바퀴', 'Best': '추천', 'Hard tyre': '하드', 'PIT EXIT': '피트 출구',
     // 무전
     'Box this lap for fresh tyres. The pit lane is on the right after the last corner.': '이번 랩에 피트로 들어와요. 마지막 코너를 나오면 오른쪽이에요.',
     'The tyres are gone. Be careful in the corners.': '타이어가 다 닳았어요. 코너를 조심해요.',
@@ -149,7 +149,6 @@ const KO_HTML = {
     pits: '<b>피트스톱</b>: 5랩 레이스에서는 타이어가 닳아요. 마지막 코너를 나와 오른쪽 피트 레인으로 들어가 새 타이어를 고르세요. 운전은 자동이에요. 비가 오면 파란 빗길 타이어(웨트)가 빨라요.',
     agree: '<a href="terms.html" target="_blank">이용약관</a>과 <a href="terms.html#refunds" target="_blank">환불 정책</a>을 읽었으며 동의합니다. (영문)',
     hard: '하드',
-    pitHard: '<i>H</i>하드',
     laps5: '5 <small>+ 피트스톱</small>',
 };
 

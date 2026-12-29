@@ -184,7 +184,7 @@ metalnessFactor = metal;
 roughnessFactor = rough;`;
 
 /** 바퀴의 꼭짓점을 축을 중심으로 굴리고(uRoll.x, 뒤는 uRoll.z) 앞바퀴는 꺾는다(uRoll.y). uWhirl: 앞뒤 바퀴가 번지는 각도. uSeats: 축의 자리와 좌우(±1) */
-const WHEEL_HEAD = 'attribute float aWheel; uniform vec4 uSeats[4]; uniform vec3 uRoll; uniform vec2 uRadii, uWhirl; varying vec3 vWheel;\nvec3 rollWheel(vec3 p, vec4 seat) { float a = aWheel < 1.5 ? uRoll.x : uRoll.z, c = cos(a), s = sin(a), t = aWheel < 1.5 ? uRoll.y : 0.0, u = cos(t), v = sin(t); p = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z * seat.w); return vec3(u * p.x + v * p.z, p.y, u * p.z - v * p.x); }';
+const WHEEL_HEAD = 'attribute float aWheel; uniform vec4 uSeats[4], uOn; uniform vec3 uRoll; uniform vec2 uRadii, uWhirl; varying vec3 vWheel;\nvec3 rollWheel(vec3 p, vec4 seat) { float a = aWheel < 1.5 ? uRoll.x : uRoll.z, c = cos(a), s = sin(a), t = aWheel < 1.5 ? uRoll.y : 0.0, u = cos(t), v = sin(t); p = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z * seat.w); return vec3(u * p.x + v * p.z, p.y, u * p.z - v * p.x); }';
 
 function materialFor(kind, uniforms, lite, id) {
     const wheel = kind !== 'body', material = lite ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.04 });
@@ -196,7 +196,7 @@ function materialFor(kind, uniforms, lite, id) {
         if (wheel) shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\n' + WHEEL_HEAD)
             .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec4 seat = uSeats[int(aWheel + 0.5)]; vec3 restNormal = vec3(normal.xy, normal.z * seat.w); objectNormal = rollWheel(restNormal, seat);')
-            .replace('vAt = position; vWay = normal;', 'vAt = position - seat.xyz; vAt.z *= seat.w; vWay = restNormal; vWheel = vec3(aWheel < 1.5 ? uRadii.x : uRadii.y, -seat.w, aWheel < 1.5 ? uWhirl.x : uWhirl.y); transformed = seat.xyz + rollWheel(vAt, seat);');
+            .replace('vAt = position; vWay = normal;', 'vAt = position - seat.xyz; vAt.z *= seat.w; vWay = restNormal; vWheel = vec3(aWheel < 1.5 ? uRadii.x : uRadii.y, -seat.w, aWheel < 1.5 ? uWhirl.x : uWhirl.y); transformed = seat.xyz + rollWheel(vAt, seat) * uOn[int(aWheel + 0.5)];');
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>' + HEAD)
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n{' + look(LIVERIES[id]) + '}')
@@ -259,8 +259,8 @@ export function dressRaceCar(car, id, { lite }) {
         uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSideBox: { value: decals.side }, uTopBox: { value: decals.top }, uDecalScale: { value: decals.scale }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall }, uLamps: { value: Array.from({ length: FEW }, () => new THREE.Vector4()) },
     };
     shell.material = fittings.material = materialFor('body', uniforms, lite, id);
-    const roll = new THREE.Vector3(), whirl = new THREE.Vector2();
-    wheels.material = materialFor('wheel', { ...uniforms, uWhirl: { value: whirl }, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
+    const on = new THREE.Vector4(1, 1, 1, 1), roll = new THREE.Vector3(), whirl = new THREE.Vector2();
+    wheels.material = materialFor('wheel', { ...uniforms, uWhirl: { value: whirl }, uOn: { value: on }, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
     if (screen) {
         screen.material = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.6 });
         screen.renderOrder = 2;
@@ -291,6 +291,8 @@ export function dressRaceCar(car, id, { lite }) {
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
         set band(value) { uniforms.uBand.value.set(value ?? paint.band).convertSRGBToLinear(); },
+        /** 바퀴를 달거나 뗀다. i: 왼쪽 앞, 오른쪽 앞, 왼쪽 뒤, 오른쪽 뒤 */
+        mount(i, there) { on.setComponent(i, there ? 1 : 0); },
         /** 비 오는 날 켜는 뒤쪽 등. 0~1 */
         set lamp(value) { uniforms.uGlow.value = value * 5; },
         set studio(value) { uniforms.uStudio.value = value; },
