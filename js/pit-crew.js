@@ -82,6 +82,10 @@ function rimPile() {
     return pile;
 }
 
+/** 힘을 실어 살짝 지나쳤다가 돌아오는 움직임. 0에서 1로 */
+const heave = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k === 0 || k === 1 ? k : ease(k) + 0.1 * Math.sin(k * Math.PI) * k * k; };
+/** 사람마다 다른 몸과 버릇. n: 그 칸에서 몇 번째 사람인가 → 키, 몸통 두께, 반응이 늦은 정도(초), 숨의 박자, 두리번거리는 정도 */
+const TRAITS = Array.from({ length: 16 }, (_, n) => { const at = k => { const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; return { tall: 0.95 + at(1) * 0.1, wide: 0.93 + at(2) * 0.17, late: at(3) * 0.06, breath: 1.5 + at(4) * 0.9, phase: at(5) * 6.28, glance: at(6) * 0.5 - 0.25 }; });
 const BEAT = [0, 0.05, 0.09, 0.03]; // 바퀴마다 손이 조금씩 어긋난다
 const pulled = (t, i) => span(t, 0.62 + BEAT[i], 1.0 + BEAT[i]), pushed = (t, i) => span(t, 0.82 + BEAT[i], 1.14 + BEAT[i]);
 const OFF = 0.01, ON = 0.995; // 이만큼 빼면 차에서 떨어지고, 이만큼 끼우면 차에 붙는다
@@ -154,22 +158,27 @@ export class PitCrew {
     /** 잭으로 들린 높이 */
     static lift(run) { const t = PitCrew.worked(run); return run.stage === 'stop' ? 0.17 * span(t, 0.22, 0.42) * (1 - span(t, 1.92, 2.12)) : 0; }
 
+    /** size: 크기, 또는 [너비, 높이, 앞뒤] */
     put(mesh, x, y, z, turn, colour, size = 1) {
-        this.local.compose(this.at.set(x, y, z), this.turn.setFromAxisAngle(this.up, turn), this.size.setScalar(size)).premultiply(this.frame);
+        if (Array.isArray(size)) this.size.set(...size); else this.size.setScalar(size);
+        this.local.compose(this.at.set(x, y, z), this.turn.setFromAxisAngle(this.up, turn), this.size).premultiply(this.frame);
         const i = mesh.count++;
         mesh.setMatrixAt(i, this.local);
         if (colour) mesh.setColorAt(i, this.shade.set(colour).convertSRGBToLinear());
     }
     /** toB: 일하는 자세로, toC: 마친 자세로. watch: 눈으로 좇는 곳 [x, z], 없으면 손을 본다 */
     stand(name, x, z, turn, colour, toB, toC, watch) {
-        const mesh = this.people[name], one = this.crowd[this.next] ||= { x, z, walk: this.next * 2.1, pace: 0, look: 0 }, dt = this.dt;
-        const moved = Math.hypot(x - one.x, z - one.z), size = 0.97 + (this.next * 7 % 5) * 0.018; this.next++;
+        const mesh = this.people[name], one = this.crowd[this.next] ||= { x, z, walk: this.next * 2.1, pace: 0, look: 0 }, dt = this.dt, own = TRAITS[this.next % TRAITS.length];
+        const moved = Math.hypot(x - one.x, z - one.z); this.next++;
         one.x = x; one.z = z; one.walk += moved * 3.4;
         one.pace += ((dt > 0 ? Math.min(0.34, moved / dt * 0.075) : 0) - one.pace) * Math.min(1, dt * 16);
         let look = 0; if (watch) { look = Math.atan2(watch[0] - x, watch[1] - z) - turn; look = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(look), Math.cos(look)))); }
+        const idle = Math.max(0, 1 - toB * 4 - toC * 4), tired = Math.max(0, toC * 2 - 1), breath = Math.sin(this.time * own.breath + own.phase); // 기다릴 때는 숨을 쉬며 몸을 낮췄다 들고, 마친 뒤에는 어깨가 들썩인다
+        toB += idle * (0.05 + 0.045 * breath); toC -= tired * (0.05 + 0.05 * Math.sin(this.time * own.breath * 2.2 + own.phase));
+        if (watch) look += (own.glance + 0.12 * Math.sin(this.time * 0.7 + own.phase * 2)) * idle;
         one.look += (look - one.look) * Math.min(1, dt * 7);
         mesh.geometry.attributes.aBlend.setXYZW(mesh.count, toB, toC, one.look, Math.sin(one.walk) * one.pace);
-        this.put(mesh, x, 0, z, turn, colour, size);
+        this.put(mesh, x, 0, z, turn, colour, [own.wide, own.tall, 1 + (own.wide - 1) * 0.4]);
         this.put(this.shades, x, 0.03, z, turn, null, 1.7); this.put(this.shades, x, 0.034, z, turn, null, 0.85); // 넓고 옅은 그늘과 발밑의 짙은 그늘
     }
     tyre(x, y, z, turn, band) {
@@ -194,12 +203,13 @@ export class PitCrew {
             }
             WHEELS.forEach(([side, z], i) => {
                 const x = side, turn = -side * Math.PI / 2, beat = BEAT[i], calm = Math.sin(time * 1.9 + i * 1.7) * 0.02; // turn: 바퀴를 본다
+                const slow = k => TRAITS[(this.next + k) % TRAITS.length].late;
                 // 휠건: 풀고, 물러서 비켜 주고, 다시 조인 뒤 손을 든다
-                const loosen = span(t, 0.12, 0.26 + beat) * (1 - span(t, 0.6 + beat, 0.74 + beat)), tighten = span(t, 1.16 + beat, 1.3 + beat) * (1 - span(t, 1.84, 2.0)), busy = loosen > 0.95 || tighten > 0.95, raise = span(t, 1.84, 2.02), onNut = Math.max(loosen, tighten);
+                const loosen = heave(t, 0.1 + slow(0) * 0.5, 0.26 + beat) * (1 - span(t, 0.6 + beat, 0.74 + beat)), tighten = span(t, 1.16 + beat, 1.3 + beat) * (1 - span(t, 1.84, 2.0)), busy = loosen > 0.95 || tighten > 0.95, raise = heave(t, 1.84 + slow(0), 2.02 + slow(0) * 2), onNut = Math.max(loosen, tighten);
                 const shake = busy ? Math.sin(time * 110 + i) * 0.012 : 0;
                 this.stand('gun', x * (mix(3.95, 2.72, near) + (1 - onNut) * near * 0.34 + shake + back * 1.1), z, turn, colour, Math.max(near * 0.72, onNut) * (1 - raise), raise, watch);
                 // 빼는 사람: 옆에서 잡아 당겨 들고 물러난다
-                const grab = span(t, 0.3, 0.52), pull = pulled(t, i), outTurn = turn + side * mix(0.62, 0.95, pull);
+                const grab = heave(t, 0.28 + slow(0) * 0.6, 0.52), pull = pulled(t, i), outTurn = turn + side * mix(0.62, 0.95, pull);
                 const ox = x * (mix(3.5, 2.02, near) + pull * 1.75 + back * 0.8), oz = z + mix(0.95, 0.5, grab) + pull * 0.75;
                 this.stand('off', ox, oz + calm * 0.4, outTurn, colour, grab * (1 - pull), pull, watch);
                 const hold = (px, pz, a, h) => [px + Math.sin(a) * 0.55, h, pz + Math.cos(a) * 0.55];
@@ -212,10 +222,10 @@ export class PitCrew {
                 if (into < ON) { const [hx, hy, hz] = hold(nx, nz, inTurn, 1.02), k = span(into, 0.45, 1); this.tyre(mix(hx, x * FACE, k), mix(hy, HUB + lifted, into), mix(hz, z, k), (inTurn - turn) * (1 - k), band); }
             });
             // 잭. 앞 사람은 차가 떠나기 전에 옆으로 비킨다
-            const press = span(t, 0.2, 0.42) * (1 - span(t, 1.92, 2.12)), aside = Math.max(1 - span(t, 0, 0.2), span(t, 2.1, 2.3) * 0.7, away);
+            const press = heave(t, 0.2, 0.42) * (1 - span(t, 1.92, 2.12)), aside = Math.max(1 - span(t, 0, 0.2), span(t, 2.1, 2.3) * 0.7, away);
             for (const [z, face] of [[5.75, Math.PI], [-5.55, 0]]) this.stand('jack', -mix(0, 3.1, aside), z, face + Math.sign(z) * aside * 0.7, colour, press, 0, watch);
             // 차 옆을 잡는 사람
-            const steady = span(t, 0.08, 0.28) * (1 - span(t, 1.95, 2.12));
+            const steady = heave(t, 0.08, 0.3) * (1 - span(t, 1.95, 2.12));
             for (const side of [1, -1]) this.stand('hold', side * (mix(3.3, 2.0, steady) + away * 0.8), 0.15, -side * Math.PI / 2, colour, steady, span(t, 2.0, 2.2), watch);
             // 신호등
             const go = run.stage === 'out' || t > 2.22;
