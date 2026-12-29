@@ -2756,7 +2756,7 @@
             document.getElementById('resultTitle').textContent = title;
             document.getElementById('resultStats').replaceChildren(...stats.filter(Boolean).map(([name, value, note]) => { const box = document.createElement('div'), dd = make('dd', value); if (note) dd.append(make('small', note)); box.append(make('dt', name), dd); return box; }));
             document.body.classList.add('result');
-            if (!feel.calm) director.play({ kind: 'result', side: Math.sign(playerLoc.lateral) || 1, shift: IS_TOUCH ? 4.3 : 3.2 });
+            if (!feel.calm) director.play({ kind: 'result', line: trackLine, shift: IS_TOUCH ? 4.3 : 3.2 });
             document.getElementById('resultAgainBtn').textContent = next;
             document.getElementById('resultRetryBtn').hidden = !quali;
             document.getElementById('split').className = '';

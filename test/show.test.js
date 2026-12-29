@@ -27,10 +27,20 @@ test('소개가 끝나면 한 번만 알린다', () => {
     assert.equal(director.scene, null);
 });
 
-test('결과 창이 떠 있는 동안 카메라는 끝나지 않고 내 차를 가까이에서 본다', () => {
-    const camera = { position: { set(...at) { this.at = at; } }, lookAt() {}, fov: 60, updateProjectionMatrix() {} }, director = new Director(camera), me = { x: 10, y: 2, z: -5, heading: 0.7 };
-    for (const side of [1, -1]) {
-        director.play({ kind: 'result', side, shift: 3 });
-        for (let i = 0; i < 6000; i++) { assert.ok(director.step(1 / 60, me)); const [x, y, z] = camera.position.at, far = Math.hypot(x - me.x, z - me.z); assert.ok(far > 10 && far < 13 && y > me.y); }
+// 결승선을 넘은 차는 300쯤에서 멈춘다. 여유를 두어 900까지 본다
+test('결과 창이 떠 있는 동안 카메라는 벽 안쪽에서 내 차를 가까이 본다', async () => {
+    const { buildCircuit } = await import('../js/circuits.js');
+    for (const id of ['spa', 'coast']) {
+        const { line } = buildCircuit(id), camera = { position: { set(...at) { this.at = at; } }, lookAt() {}, fov: 60, updateProjectionMatrix() {} }, director = new Director(camera);
+        for (let s = 0; s < 900; s += 20) for (const share of [-0.9, 0, 0.9]) {
+            const mid = line.sample(s, 0, {}), me = { ...line.sample(s, share * (share < 0 ? mid.left : mid.right) - Math.sign(share) * 2, {}) };
+            director.play({ kind: 'result', line, shift: 3 });
+            for (let i = 0; i < 40; i++) {
+                assert.ok(director.step(1, me));
+                const [x, , z] = camera.position.at, at = line.locate(x, z), here = line.sample(at.s, 0, {}), far = Math.hypot(x - me.x, z - me.z);
+                assert.ok(at.lateral < here.right - 0.5 && at.lateral > -here.left + 0.5, `벽 밖 s ${s}`);
+                assert.ok(far > 5 && far < 16, `거리 ${far} s ${s}`);
+            }
+        }
     }
 });
