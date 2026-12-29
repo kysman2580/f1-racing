@@ -94,7 +94,7 @@ const KO = {
     'Radio': '팀 라디오', 'Submit record': '기록 등록', 'End race': '레이스 종료',
     'Shift/E ERS · Space Upshift · C, 1–4 Camera · L Line · B Look back · T Back to track · R Restart · M Mute · Esc Pause': 'Shift/E ERS · Space 변속 · C, 1–4 시점 · L 라인 · B 뒤 보기 · T 코스 복귀 · R 다시 시작 · M 음소거 · Esc 일시정지',
     'Slide to steer': '밀어서 조향', 'GEAR+': '변속', 'BRAKE': '브레이크', 'GAS': '가속', 'Back to track': '코스로 복귀', 'Pause': '일시정지', 'REAR': '뒤',
-    'Sound off': '소리 끔', 'Sound on': '소리 켬', 'Racing line on': '주행 라인 켬', 'Racing line off': '주행 라인 끔', 'Chase': '기본', 'Far': '멀리', 'Cockpit': '조종석', 'T-cam': '중계 카메라',
+    'Sound off': '소리 끔', 'Sound on': '소리 켬', 'Racing line on': '주행 라인 켬', 'Racing line off': '주행 라인 끔', 'Choose your view': '시점을 골라 보세요', 'Chase': '기본', 'Far': '멀리', 'Cockpit': '조종석', 'T-cam': '중계 카메라',
     'WRONG WAY': '반대 방향이에요', 'Tap “Back to track”': '“코스로 복귀”를 누르세요', 'Press T to return to the track': 'T를 누르면 코스로 돌아가요',
     'LAP {n}  {time}': '{n}랩  {time}', 'LAP  {time}': '랩  {time}', 'REACTION  {time}s': '반응 시간  {time}초', 'NEW BEST LAP  {time}': '최고 기록!  {time}',
     'QUALIFYING  One lap sets your grid position': '예선  한 바퀴로 출발 순서를 정해요',

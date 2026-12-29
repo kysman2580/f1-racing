@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Smoke } from './smoke.js';
 import { LAMP_COUNT, LIGHTS, NIGHT, WET } from './track-look.js';
 
 const CLEAR = { fog: 0xb3bfcc, near: 500, far: 4000, sun: 1.35, sunColor: 0xfff0d6, sky: 0xa9c8ea, ground: 0x5c5a45, ambient: 0.85, exposure: 1.1 };
@@ -7,6 +8,7 @@ const DARK = { fog: 0x474e55, near: 0, far: 560, sun: 0.85, sunColor: 0xeef4ff, 
 /** 비 없이 맑은 밤 */
 const MOON = { fog: 0x0e1826, near: 260, far: 5200, sun: 0.85, sunColor: 0xf3f0e6, sky: 0x7288ad, ground: 0x3a342c, ambient: 0.42, exposure: 1.15 };
 const LAMP_GAP = 62, LAMP_HEIGHT = 17;
+const SPRAY = [new THREE.Color(0xc4cdd3), new THREE.Color(0xb4bec8)]; // 물보라의 색: 낮, 밤
 const FALL = 46;          // 빗방울이 떨어지는 속도 (단위/초)
 const BOX = [46, 26, 46]; // 카메라를 둘러싼, 비를 그리는 상자
 
@@ -27,7 +29,7 @@ export class Weather {
         scene.add(this.group);
         this.buildSky();
         this.buildRain(lite ? 420 : 1100);
-        this.buildSpray(lite ? 190 : 640);
+        this.buildSpray(lite ? 200 : 560);
         this.buildLens(lite ? 26 : 44);
         this.buildLamps(tall);
     }
@@ -224,32 +226,8 @@ export class Weather {
         this.drop = new THREE.Vector3();
     }
 
-    buildSpray(count) {
-        this.puffs = Array.from({ length: count }, () => ({ life: 0, x: 0, y: -1e4, z: 0, vx: 0, vy: 0, vz: 0, size: 1, alpha: 0 }));
-        this.nextPuff = 0;
-        const geometry = new THREE.BufferGeometry();
-        this.sprayAt = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-        this.sprayLook = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-        geometry.setAttribute('position', this.sprayAt);
-        geometry.setAttribute('aLook', this.sprayLook);
-        this.spray = new THREE.Points(geometry, new THREE.ShaderMaterial({
-            uniforms: { uScale: { value: 500 }, uNight: NIGHT },
-            vertexShader: `attribute vec3 aLook; uniform float uScale; varying float vAlpha, vRed;
-                void main() {
-                    vec4 v = modelViewMatrix * vec4(position, 1.0);
-                    gl_Position = projectionMatrix * v;
-                    gl_PointSize = min(420.0, aLook.x * uScale / max(0.5, -v.z));
-                    vRed = aLook.z;
-                    vAlpha = aLook.y * smoothstep(1.5, 9.0, -v.z); // 카메라를 덮는 것은 옅게
-                }`,
-            fragmentShader: `varying float vAlpha, vRed; uniform float uNight; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = vAlpha * pow(max(0.0, 1.0 - r), 1.4); if (a < 0.004) discard;
-                vec3 c = mix(vec3(0.74, 0.79, 0.83), vec3(0.44, 0.475, 0.515), uNight); gl_FragColor = vec4(mix(c, vec3(0.95, 0.16, 0.13), vRed), a); }`,
-            transparent: true, depthWrite: false,
-        }));
-        this.spray.frustumCulled = false;
-        this.spray.renderOrder = 4;
-        this.group.add(this.spray);
-    }
+    /** 바퀴와 디퓨저가 말아 올리는 물기둥 */
+    buildSpray(count) { this.spray = new Smoke(this.group, count); this.spray.mesh.name = 'spray'; this.spray.mesh.renderOrder = 4; }
 
     buildLens(count) {
         this.lensScene = new THREE.Scene();
@@ -286,7 +264,6 @@ export class Weather {
         this.dome.material.uniforms.uNight.value = night;
         this.group.visible = wet > 0.01 || night > 0.01 || road > 0.01;
         this.rain.visible = wet > 0.01;
-        this.spray.visible = road > 0.01;
         this.dome.material.uniforms.uWet.value = wet;
         const { scene, sun, ambient, renderer } = this, mix = key => { const bad = STORM[key] + (DARK[key] - STORM[key]) * night; const fair = CLEAR[key] + (MOON[key] - CLEAR[key]) * night; return fair + (bad - fair) * wet; };
         const colour = (target, key) => target.setHex(CLEAR[key]).lerp(_colour2.setHex(MOON[key]), night).lerp(_colour.setHex(STORM[key]).lerp(_colour2.setHex(DARK[key]), night), wet);
@@ -305,7 +282,7 @@ export class Weather {
     }
 
     /** 공중에 떠 있는 물보라를 거둔다 */
-    clear() { for (const p of this.puffs) p.life = 0; this.due?.clear(); }
+    clear() { this.spray.clear(); this.due?.clear(); }
 
     /** cars: [{ x, y, z, heading, speed(단위/초), mine }], eye: 카메라의 속도 벡터(단위/초) */
     render(dt, camera, eyeVelocity, cars, height) {
@@ -328,32 +305,20 @@ export class Weather {
             const strength = Math.min(1, (car.speed - 18) / 95) * this.road;
             car.due = (this.due?.get(car.key) || 0) + dt * (car.mine ? 38 : 62 + 26 * this.night) * strength * (distance > 80 ? 0.5 : 1);
             const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+            const shade = SPRAY[0].clone().lerp(SPRAY[1], this.night).getHex();
             while (car.due >= 1) {
                 car.due--;
-                const side = (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 0.6), back = 3.4 + Math.random() * 1.6;
-                Object.assign(this.puffs[this.nextPuff], {
-                    life: 1, x: car.x - fx * back - fz * side, y: car.y + 0.25, z: car.z - fz * back + fx * side,
-                    vx: fx * car.speed * 0.42 + (Math.random() - 0.5) * 5, vy: 2.6 + Math.random() * 4.5 * strength, vz: fz * car.speed * 0.42 + (Math.random() - 0.5) * 5,
-                    size: 1.3 + Math.random(), alpha: (car.mine ? 0.13 : 0.3 + 0.08 * this.night) * strength, red: car.mine ? 0 : 0.4 + 0.25 * this.night,
+                // 뒷바퀴 둘에서 낮게 갈라져 나오고, 가운데에서는 높이 솟는다. 차를 따라 끌려가며 길게 이어진다
+                const middle = Math.random() < 0.4, side = middle ? (Math.random() - 0.5) * 1.2 : (Math.random() < 0.5 ? -1 : 1) * (1.4 + Math.random() * 0.5), back = 3.2 + Math.random() * 3, follow = car.speed * (middle ? 0.5 : 0.36);
+                this.spray.puff(car.x - fx * back - fz * side, car.y, car.z - fz * back + fx * side, shade, {
+                    vx: fx * follow - fz * side * 1.5, vz: fz * follow + fx * side * 1.5, up: (middle ? 4.5 : 1.6) * (0.4 + strength), fall: 1.6, stretch: car.speed * 0.03,
+                    size: 0.7, grow: middle ? 5.2 : 3.8, seconds: 0.75 + 0.45 * strength, strength: (car.mine ? 0.13 : 0.24) * strength,
                 });
-                this.nextPuff = (this.nextPuff + 1) % this.puffs.length;
             }
             (this.due ||= new Map()).set(car.key, car.due);
         }
-        this.puffs.forEach((p, i) => {
-            if (p.life > 0) {
-                p.life -= dt * 0.95;
-                const drag = Math.exp(-dt * 2.4);
-                p.vx *= drag; p.vz *= drag;
-                p.vy = p.vy * drag - 1.4 * dt;
-                p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-            }
-            const on = p.life > 0;
-            this.sprayAt.setXYZ(i, p.x, on ? p.y : -1e4, p.z);
-            this.sprayLook.setXYZ(i, p.size + (1 - p.life) * 7.5, on ? p.alpha * Math.min(1, p.life * 1.4) * Math.min(1, (1 - p.life) * 9) : 0, on ? p.red * Math.max(0, (p.life - 0.6) / 0.4) : 0);
-        });
-        this.sprayAt.needsUpdate = this.sprayLook.needsUpdate = true;
-        this.glow.material.uniforms.uScale.value = this.spray.material.uniforms.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360));
+        this.spray.render(dt);
+        this.glow.material.uniforms.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360));
     }
 
     /** 차에 붙은 카메라의 유리에 맺힌 물방울. 빨리 달리면 바깥으로 밀려난다. */

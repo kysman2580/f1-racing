@@ -1027,6 +1027,7 @@
         <div id="radio" role="status"><b>Radio</b><span></span></div>
     </div>
     <div id="viewBar" role="status"></div>
+    <div id="viewPick" role="group" aria-labelledby="viewPickTitle"><span id="viewPickTitle"></span></div>
     <div id="viewBlink"></div>
     <div id="keyHint">Shift/E ERS · Space Upshift · C, 1–4 Camera · L Line · B Look back · T Back to track · R Restart · M Mute · Esc Pause</div>
 
@@ -1192,6 +1193,7 @@
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
     import { VIEWS, glance, glide, nextView, reach } from './js/views.js';
     import { wearRoad } from './js/road-wear.js';
+    import { KEEP_CLEAR } from './js/smoke.js';
     import { wheelspin } from './js/launch.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { bakeShade, driftClouds, showShade } from './js/shade.js';
@@ -2250,6 +2252,7 @@
         }
         function updateLights(dt) {
             if (!lights || director.is('intro')) return;
+            if (!lights.time) { markView(); document.body.classList.add('waiting'); }
             lights.time += dt;
             if (lights.step <= F1_LIGHTS_COLS && lights.time >= lights.at[lights.step]) {
                 if (lights.step < F1_LIGHTS_COLS) {
@@ -2257,6 +2260,7 @@
                 } else {
                     setAllF1Lights(false);
                     lightsOutHappened = true; // 이 시점부터 출발 허용
+                    document.body.classList.remove('waiting');
                     if (quali) showToast(t('QUALIFYING  One lap sets your grid position'), '', 4000);
                 }
                 lights.step++;
@@ -2772,11 +2776,11 @@
             engineAudio.clear();
             towerTime = 1; // 순위표를 바로 새로 쓴다
             document.getElementById('pitPanel').hidden = true;
-            document.body.classList.remove('pitting', 'offtrack', 'tow', 'overtake');
+            document.body.classList.remove('pitting', 'offtrack', 'tow', 'overtake', 'waiting');
             document.getElementById('slipstream').classList.remove('on');
             for (const id of ['pauseModal', 'resultModal', 'endRaceModal', 'f1LightsOverlay', 'disqualifyOverlay']) document.getElementById(id).classList.add('hidden');
             if (playerLook) playerLook.band = null; // 타이어 색
-            for (const light of rainLights) light.visible = false; // 상대 차가 첫 화면의 맑은 경주에 다시 나온다
+            for (const light of rainLights) light.visible = false; for (const look of rivalLooks) look.lamp = 0; // 상대 차가 첫 화면의 맑은 경주에 다시 나온다
         }
 
         function resetRace() {
@@ -3821,12 +3825,25 @@
             const name = document.createElement('span'), key = document.createElement('kbd'); key.textContent = i + 1;
             name.dataset.view = view; name.append(...(IS_TOUCH ? [] : [key]), ''); return name;
         }));
+        // 출발 신호를 기다리는 동안에만 나오는 시점 고르기. 누르면 바로 그 시점으로 바뀐다
+        const viewPick = document.getElementById('viewPick');
+        viewPick.append(...VIEWS.map((view, i) => {
+            const button = document.createElement('button'), key = document.createElement('kbd'); key.textContent = i + 1; button.type = 'button'; button.dataset.view = view;
+            button.append(...(IS_TOUCH ? [] : [key]), '');
+            button.addEventListener('click', () => { button.blur(); chooseView(view); }); // 초점이 남으면 스페이스로 변속할 때 다시 눌린다
+            return button;
+        }));
+        function markView() {
+            const now = CAMERA_MODES[cameraMode]; document.getElementById('viewPickTitle').textContent = t('Choose your view');
+            for (const button of viewPick.querySelectorAll('button')) { button.setAttribute('aria-pressed', String(button.dataset.view === now)); button.lastChild.data = t(button.dataset.view); }
+        }
         function chooseView(view) {
             cameraMode = CAMERA_MODES.indexOf(view);
             try { localStorage.setItem('f1_camera', view); } catch (e) {}
             if (cameraMode) needSeat(); // 곧 조종석을 볼지 모른다
             for (const name of viewBar.children) { name.classList.toggle('on', name.dataset.view === view); name.lastChild.data = t(name.dataset.view); }
-            notices.show(viewBar, 'show', 1100);
+            markView();
+            if (!document.body.classList.contains('waiting')) notices.show(viewBar, 'show', 1100);
         }
         /** 차에 붙은 카메라(조종석, T캠). 차체의 기울기를 그대로 따라가고 고개 쏠림과 떨림을 더한다. */
         const _mount = new THREE.Vector3(), _gaze = new THREE.Quaternion(), _gazeEuler = new THREE.Euler();
@@ -4658,13 +4675,15 @@
                     const car = rivalCars[i];
                     if (!car) return;
                     cars.push({ key: i, x: car.position.x, y: car.position.y - PLAYER_HEIGHT_ABOVE_TRACK, z: car.position.z, heading: c.pose.heading, speed: c.speed });
-                    if (!rainLights[i]) { rainLights[i] = tyreEffects.createGlow(0xff2020, 2.6); rainLights[i].position.set(0, 0.45, -4.1); car.add(rainLights[i]); }
-                    rainLights[i].visible = weather.wet > 0.3 && now % 260 < 130;
+                    if (!rainLights[i]) { rainLights[i] = tyreEffects.createGlow(0xff1a14, 1); rainLights[i].material.opacity = 0.5; rainLights[i].position.set(0, 0.3, -4.2); car.add(rainLights[i]); }
+                    const lit = rainLights[i].visible = weather.wet > 0.3 && now % 260 < 130; rivalLooks[i].lamp = Number(lit);
+                    if (lit) rainLights[i].scale.setScalar(0.95 + car.position.distanceTo(camera.position) * 0.016); // 가까이에서는 작은 등, 멀리서는 물보라 너머로 번져 보이는 빛
                 });
                 weather.render(paused ? 0 : dt, camera, _travel, cars, cinema.view.y);
                 const red = cars.slice(1).filter(c => { const gap = racers.gap(playerProgress, racers.cars[c.key].progress); return gap > 3 && gap < 160; }).sort((a, b) => racers.gap(racers.cars[b.key].progress, racers.cars[a.key].progress)).slice(0, 2);
                 weather.lightUp(playerLoc.s, player.position, red.map(c => ({ x: c.x - Math.sin(c.heading) * 4, y: c.y + 0.9, z: c.z - Math.cos(c.heading) * 4 })));
             }
+            KEEP_CLEAR.value.set(player.position.x, player.position.y, player.position.z, driving && !director.scene ? 1 : 0);
             driftClouds(now / 1000);
             verge?.update(now / 1000, camera.position);
             trackLook?.forest?.userData.view(camera.position);

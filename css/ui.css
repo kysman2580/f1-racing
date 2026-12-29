@@ -314,4 +314,20 @@ body.racing #viewBar.show { opacity: 0.85; }
 /* 휴대폰: 버튼 바로 아래에 지금 시점의 이름만 */
 body.touch #viewBar { left: auto; right: calc(10px + env(safe-area-inset-right)); top: 48px; bottom: auto; transform: none; }
 body.touch #viewBar span:not(.on) { display: none; }
+/* 출발 신호를 기다리는 동안의 시점 고르기. 신호가 꺼지면 사라져 달리는 데 방해되지 않는다 */
+#viewPick { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 101; display: grid; grid-template-columns: repeat(4, minmax(88px, auto)); gap: 6px; padding: 10px 12px 12px; border-radius: 6px; background: var(--panel); opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
+body.racing.waiting:not(.intro) #viewPick { opacity: 1; visibility: visible; }
+body.waiting #keyHint { opacity: 0; }
+#viewPickTitle { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: #d5d9df; text-align: center; }
+#viewPick button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+#viewPick button:hover { background: rgba(255, 255, 255, 0.22); }
+#viewPick button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#viewPick button[aria-pressed="true"] { background: #fff; color: #0b0d11; }
+#viewPick kbd { margin-right: 6px; font: inherit; font-size: 12px; opacity: 0.65; }
+body:has(.modal-overlay:not(.hidden)) #viewPick { visibility: hidden; }
+body.touch #viewPick { grid-template-columns: repeat(4, minmax(66px, auto)); gap: 5px; padding: 7px 8px 8px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+body.touch #viewPick button { min-height: 44px; padding: 0 7px; font-size: 13px; }
+body.touch.waiting #tErs { visibility: hidden; } /* 서 있을 때는 쓸 일이 없고, 작은 화면에서 겹친다 */
+/* 달리는 중에 쓰는 시점 단추가 어디 있는지 함께 알려 준다 */
+body.touch.waiting #tTools #tView { opacity: 1; box-shadow: 0 0 0 2px #fff; border-radius: 6px; }
 #viewBlink { position: fixed; inset: 0; z-index: 90; background: #000; opacity: 0; pointer-events: none; }

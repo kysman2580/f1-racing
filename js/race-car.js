@@ -291,6 +291,8 @@ export function dressRaceCar(car, id, { lite }) {
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
         set band(value) { uniforms.uBand.value.set(value ?? paint.band).convertSRGBToLinear(); },
+        /** 비 오는 날 켜는 뒤쪽 등. 0~1 */
+        set lamp(value) { uniforms.uGlow.value = value * 5; },
         set studio(value) { uniforms.uStudio.value = value; },
     };
 }
