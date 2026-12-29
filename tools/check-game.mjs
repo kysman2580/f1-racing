@@ -29,8 +29,12 @@ function inspect({ reach, seconds }) {
     // 차가 갈 수 있는 칸을 모두 채운다
     const { cells, full, farthest, has } = window.flood(SIZE);
 
+    // 코스 안쪽의 공원과 마당(js/park.js)이 차가 갈 수 있는 곳까지 나오지 않았는지
+    const astray = new Set();
+    window.trackRoot.traverse(m => { if (m.name !== 'park') return; const { position } = m.geometry.attributes; for (let i = 0; i < position.count; i++) if (has(position.getX(i), position.getZ(i))) astray.add(Math.round(line.locate(position.getX(i), position.getZ(i)).s / 20) * 20); });
+
     // 나무와 판이 방호벽을 뚫거나 차가 갈 수 있는 곳에 서지 않았는지. 멀리 관중석 사이의 나무는 보지 않는다
-    const { trees, signs, pokes, meets, blocked } = window.rulers(), stray = [], where = (x, z) => line.locate(x, z);
+    const { trees, signs, pokes, meets, blocked } = window.rulers(), stray = [...astray].map(s => `공원의 물건이 코스 쪽으로 나왔다: s=${s}`), where = (x, z) => line.locate(x, z);
     for (const t of trees) { const at = where(t.x, t.z), out = Math.abs(at.lateral); if (out > 50) continue; const why = [-1, 1].every(a => has(t.x + a, t.z) && has(t.x, t.z + a)) ? '갈 수 있는 곳의 나무' : pokes(t) ? '방호벽을 뚫은 나무' : !t.out && meets(t) ? '물건과 겹친 나무' : ''; if (why) stray.push(`${why} s=${Math.round(at.s)}`); }
     for (const q of signs) { const why = blocked(q); if (why) stray.push(`${why} s=${Math.round(where(q[0][0], q[0][2]).s)}`); }
 

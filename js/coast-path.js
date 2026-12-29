@@ -78,6 +78,23 @@ export function pitRoad(line) {
     return { path, entry: sAt(2120), exit: sAt(-1300), dir: -1, limit: [760, 20], gate: { x: [1580, 1660], z: [-64, -20] }, boxes: [525, 442, 359, 276, 193, 110], entryPace: 130, exitPace: 110, release: 830 };
 }
 
+export const GAP = 27;       // 방호벽까지의 기본 거리
+/** 방호벽까지의 거리. 코너 바깥은 넓게 비워 미끄러져 나갈 자리를 둔다 */
+export function wallDistance(centre) {
+    const clamp = v => Math.max(0, Math.min(1, v)), mix = (a, b, t) => a + (b - a) * t, over = (a, b, v) => ease((v - a) / (b - a));
+    const n = centre.length, raw = [-1, 1].map(side => centre.map(c => 40 * clamp((-side * c.bend - 0.0028) / 0.006)));
+    return raw.map((list, k) => {
+        let wide = list.map((_, i) => { let most = 0; for (let d = -20; d <= 7; d++) most = Math.max(most, list[mod(i + d, n)] * (d < 0 ? 1 - Math.max(0, -d - 8) / 13 : 1)); return most; });
+        for (let r = 0; r < 3; r++) wide = wide.map((_, i) => { let s = 0; for (let d = -5; d <= 5; d++) s += wide[mod(i + d, n)]; return s / 11; });
+        return wide.map((w, i) => {
+            const { x, z } = centre[i];
+            if (z > -6 && k === 0) return mix(GAP + w, 19, over(-1950, -1650, x) * over(2950, 2650, x));    // 바닷가 직선: 가까운 콘크리트 벽
+            if (z > -6 && k === 1 && x <= PIT_WALL[0] && x >= PIT_WALL[1]) return 18;                        // 피트 벽
+            return GAP + w;
+        });
+    });
+}
+
 export function coastPath() {
     const line = centreLine(), n = line.length, centre = [];
     line.forEach((p, i) => { const a = line[mod(i - 1, n)], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[2] - a[2]); centre.push({ x: p[0], y: p[1], z: p[2], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }); });
