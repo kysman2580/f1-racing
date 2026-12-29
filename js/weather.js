@@ -178,9 +178,9 @@ export class Weather {
         const scene = new THREE.Scene(), material = this.dome.material.clone();
         material.uniforms.uAmount.value = 1;
         material.uniforms.uNight.value = night;
-        // 차체에 비칠 조명탑 불빛
+        // 멀리 둘러선 조명탑의 은은한 빛. 가까운 등은 지나가는 대로 따로 비춘다(js/floodlit.js). 여기를 밝게 하면 차에 붙어 움직이지 않는 얼룩이 된다
         if (night) for (let i = 0; i < 10; i++) {
-            const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.6, 10) }));
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.53, 0.57) }));
             lamp.position.setFromSphericalCoords(40, 0.75 + (i % 3) * 0.2, i * 0.63);
             scene.add(lamp);
         }

@@ -14,7 +14,7 @@ export const LAMP_LIGHT = `
         reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * vec3(2.9, 3.05, 3.25) * saturate(dot(geometry.normal, to)) * power;
         // 겉칠에 비친 투광등: 또렷한 심과 엷게 번진 둘레
         float facing = saturate(dot(geometry.normal, geometry.viewDir)), away = 1.0 - dot(reflect(-geometry.viewDir, geometry.normal), to);
-        reflectedLight.directSpecular += vec3(0.93, 0.97, 1.0) * (vInfo.g < 0.0137 ? 1.0 : 0.22) * (0.09 + 0.91 * pow(1.0 - facing, 5.0)) * carCoat * power * (75.0 * exp(-away * 420.0) + 5.0 * exp(-away * 34.0));
+        reflectedLight.directSpecular += vec3(0.93, 0.97, 1.0) * (vInfo.g < 0.0137 ? 1.0 : 0.22) * (0.09 + 0.91 * pow(1.0 - facing, 5.0)) * carCoat * power * (20.0 * exp(-away * 260.0) + 5.0 * exp(-away * 34.0));
     }`;
 
 /** 등마다 하나씩, 차에서 뻗어 나가는 그림자. 차를 높이별로 얇게 썬 모양을 빛의 반대쪽으로 밀어 겹친다. half: 차의 반폭 */

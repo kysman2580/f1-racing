@@ -33,7 +33,7 @@ export class Smoke {
                     gl_FragColor = vec4(vTint * light * mix(1.0, 0.95, uNight), a);
                 }`,
         }));
-        this.mesh.name = 'tyre smoke'; this.mesh.frustumCulled = this.mesh.visible = false; this.mesh.renderOrder = 4;
+        this.mesh.name = 'tyre smoke'; this.mesh.frustumCulled = this.mesh.visible = false; this.mesh.renderOrder = 7; // 등불과 신호등(6)까지 그린 뒤에 덮는다
         scene.add(this.mesh);
     }
 
