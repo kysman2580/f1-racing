@@ -1199,6 +1199,7 @@
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
     import { VIEWS, glance, glide, nextView, reach } from './js/views.js';
     import { wearRoad } from './js/road-wear.js';
+    import { Pace } from './js/pace.js';
     import { KEEP_CLEAR } from './js/smoke.js';
     import { wheelspin } from './js/launch.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
@@ -2556,11 +2557,12 @@
         }
         const boxPose = (run, out = {}) => pitLane.sample(run.box, 16, out);
         // 중계 헬리콥터는 플레이어(첫 화면에서는 비추고 있는 차) 앞쪽 하늘을 난다. 코스가 굽어 있으면 멀리 가는 방향을 따른다
+        let settled = false; // 첫 화면 뒤에서 하는 준비가 끝났는가
         const helicopter = new Helicopter(), _ahead = {}, _below = {}, _right = new THREE.Vector3();
         helicopter.group.visible = false;
         scene.add(helicopter.group);
         function updateHelicopter(dt, seconds, driving) {
-            const s = driving ? playerLoc.s : menuMode === 'start' ? menuScene.broadcast.shot?.car.progress : undefined;
+            const s = driving ? playerLoc.s : menuMode === 'start' && settled ? menuScene.broadcast.shot?.car.progress : undefined; // 준비되기 전에 날아들면 그 자리에서 만드느라 멈춘다
             helicopter.group.visible = s !== undefined;
             if (s === undefined) return engineAudio.chopper(Infinity, 0);
             trackLine.sample(s, 0, _below); trackLine.sample(s + 260, 0, _ahead);
@@ -3180,7 +3182,7 @@
             const kinds = new Map();
             for (const top of objects) top.traverse(o => { if (o === scene || !o.material) return; const key = [[o.material].flat().map(m => m.uuid), !!o.isInstancedMesh, !!o.instanceColor, !!o.castShadow].join(); if (!kinds.has(key)) kinds.set(key, o); });
             const list = [...kinds.values()];
-            while (list.length) { await quiet(); await warm(list.splice(0, hurry ? 40 : 3).map(o => ({ traverse: visit => visit(o) })), true); await nextFrame(); }
+            while (list.length) { await quiet(); await warm(list.splice(0, hurry ? 40 : menuMode === 'start' ? 1 : 3).map(o => ({ traverse: visit => visit(o) })), true); await nextFrame(); }
         }
         /** 달리는 동안에는 뒷일을 쉰다. until: 그래도 해야 하는 때 */
         const restWhileRacing = async (until = () => false) => { while (!menuMode && !until()) await new Promise(done => setTimeout(done, 250)); };
@@ -3217,9 +3219,11 @@
             document.body.classList.remove('racing', 'dress'); lamps.classList.add('hidden');
             shadersReady = true;
             // 헬리콥터, 비, 불꽃처럼 나중에 나올 것은 첫 화면이 도는 동안 준비한다
-            loadRivals().catch(() => {}).then(() => warmGently([scene])).then(() => rehearse(scene)).then(() => weather.prepare(warmShaders, nextFrame)).then(() => { if (!IS_TOUCH && !gameStarted && !navigator.connection?.saveData) ambience.prepare(); }).catch(error => console.warn('later things not ready', error));
-            loadScreen.open();
+            loadRivals().catch(() => {}).then(() => warmGently([scene])).then(() => rehearse(scene)).then(() => { settled = true; }).then(() => weather.prepare(warmShaders, nextFrame)).then(() => { if (!IS_TOUCH && !gameStarted && !navigator.connection?.saveData) ambience.prepare(); }).catch(error => console.warn('later things not ready', error));
             showNicknameScreen();
+            // 처음 몇 장은 그래픽 쪽이 자리를 잡느라 멈칫한다. 로딩 화면 뒤에서 그리고, 고르게 나오기 시작하면 연다
+            for (let even = 0, last = performance.now(), since = last; even < 5 && last - since < 1200;) { const at = await new Promise(done => { requestAnimationFrame(done); setTimeout(() => done(performance.now()), 200); }); even = at - last < 26 ? even + 1 : 0; last = at; }
+            loadScreen.open();
             // 서킷을 바꾸느라 다시 연 것이면 바로 차고로
             try { if (sessionStorage.getItem('f1_to_garage')) { sessionStorage.removeItem('f1_to_garage'); document.getElementById('nicknamePlayBtn').click(); } } catch (e) {}
         }).catch(function (err) {
@@ -4492,7 +4496,7 @@
                 menuScene.spin = true;
             }
             menuMode = mode;
-            resolution.hold(mode === 'garage' ? (IS_TOUCH ? 1 : 2) : 3);
+            if (mode === 'garage') resolution.hold(IS_TOUCH ? 1 : 2); else resolution.hold(3, IS_TOUCH ? 0 : 2); // 첫 화면은 글자 뒤에서 빠르게 흐르는 배경이라 매끄러움이 먼저다
             fitScreen();
             if (mode === 'garage' && (!IS_TOUCH || CAMERA_MODES[cameraMode] === 'Cockpit')) needSeat();
             loadRivals().then(startShow, () => {});
@@ -4646,14 +4650,15 @@
             }));
         }
 
+        const pace = new Pace();
         let lastFrameTime = performance.now();
         let minimapTime = 0;
         function animate(now = performance.now()) {
             requestAnimationFrame(animate);
-            const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+            const gone = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000)), dt = pace.step(gone);
             lastFrameTime = now;
             if (document.hidden || !shadersReady) return;
-            rehearsal.step(hurry ? 30 : menuMode ? 6 : 1);
+            rehearsal.step(hurry ? 30 : menuMode === 'garage' ? 6 : 1, menuMode === 'start' && !hurry ? 2 : undefined);
             if (!gameOver && gameStarted && !paused) {
                 runSimulation(dt);
                 if (playerLook) {
@@ -4678,7 +4683,7 @@
                 }
             }
 
-            if (!paused && !director.scene) resolution.frame(dt); // 차고에서부터 재서 출발할 때는 이미 이 기기에 맞는 화질이 되게 한다
+            if (!paused && !director.scene) resolution.frame(gone); // 차고에서부터 재서 출발할 때는 이미 이 기기에 맞는 화질이 되게 한다
             if (!gameStarted) updateMenu(dt);
             const driving = gameStarted && !menuMode, inCockpit = driving && !director.scene && insideNow();
             if (driving && !director.scene) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow, resolution.tier.blur);
@@ -4740,8 +4745,9 @@
             }
             if (!film) cinema.show();
             else {
-                const still = feel.calm || paused || !driving || director.scene || !resolution.tier.blur;
-                cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null, weather.night > 0.5 ? 2.4 : 0);
+                const still = feel.calm || paused || !driving || director.scene || !resolution.tier.blur, show = menuMode === 'start' && !feel.calm && resolution.tier.blur && filming(dt);
+                if (show) cinema.travel(camera, _motion, onScreen(), weather.night < 0.5 ? SUN_DIRECTION : null, { fan: weather.night > 0.5 ? 2.4 : 0, pan: _pan, far: 520 });
+                else cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null, { fan: weather.night > 0.5 ? 2.4 : 0 });
                 cinema.end({ night: weather.night, fair: 1 - weather.wet, time: now / 1000 });
             }
             if (inCockpit && !lookingBack) {
@@ -4753,7 +4759,18 @@
             if (driving && cameraMode >= 2 && !lookingBack) weather.renderLens(paused ? 0 : dt, Math.abs(playerPhysics.speed * 60), renderer.domElement.height);
         }
 
-        const _motion = new THREE.Vector3();
+        const _motion = new THREE.Vector3(), _pan = new THREE.Vector2(), _was = new THREE.Vector3(), _faced = new THREE.Vector3(), _turned = new THREE.Vector3();
+        /** 첫 화면을 찍는 카메라의 움직임을 앞 화면과 견주어 잰다: 나아간 만큼은 _motion, 고개를 돌린 만큼은 _pan (한 스텝). 장면이 막 바뀌었으면 false */
+        function filming(dt) {
+            const scale = dt > 0 ? SIM_STEP / dt : 0, { elements: e } = camera.projectionMatrix;
+            _motion.subVectors(camera.position, _was).multiplyScalar(scale); _turned.copy(_faced).transformDirection(camera.matrixWorldInverse);
+            _pan.set(_turned.x * e[0], _turned.y * e[5]).multiplyScalar(scale / 2 / Math.max(0.2, -_turned.z));
+            _was.copy(camera.position); camera.getWorldDirection(_faced);
+            return !menuScene.cut && scale > 0 && _motion.length() < 8;
+        }
+        const boxOf = id => [halfWidthOf(id) + 0.15, 2.2, 4.4, 0.1 - PLAYER_HEIGHT_ABOVE_TRACK]; // 차를 감싸는 상자
+        /** 첫 화면에 보이는 차들. 카메라가 따라가므로 또렷하다 */
+        const onScreen = () => rivalCars.map((body, i) => ({ body, size: boxOf(AI_CARS[i]), far: body.position.distanceTo(camera.position) })).filter(c => c.body.visible).sort((a, b) => a.far - b.far).slice(0, 3);
         /** 오르막과 내리막까지 담은 내 차의 속도 */
         function heading3d() {
             const { velocity, speed } = playerPhysics, climb = _motion.set(0, 0, 1).applyQuaternion(player.quaternion).y * speed;
@@ -4762,9 +4779,9 @@
 
         /** 나와 비슷한 빠르기로 가까이 달리는 차들. 배경이 흘러도 이 차들은 또렷하다 */
         function alongside() {
-            const box = id => [halfWidthOf(id) + 0.15, 2.2, 4.4, 0.1 - PLAYER_HEIGHT_ABOVE_TRACK], from = camera.position, mine = Math.abs(playerPhysics.speed) * 60;
-            const near = (racers ? racers.cars : []).map((c, i) => ({ body: rivalCars[i], size: box(AI_CARS[i]), far: rivalCars[i] ? rivalCars[i].position.distanceTo(from) : Infinity, apart: Math.abs(c.speed - mine) })).filter(c => c.far < 70 && c.apart < mine * 0.5).sort((a, b) => a.far - b.far);
-            return insideNow() ? near : [{ body: player, size: box(selectedVehicleId) }, ...near];
+            const from = camera.position, mine = Math.abs(playerPhysics.speed) * 60;
+            const near = (racers ? racers.cars : []).map((c, i) => ({ body: rivalCars[i], size: boxOf(AI_CARS[i]), far: rivalCars[i] ? rivalCars[i].position.distanceTo(from) : Infinity, apart: Math.abs(c.speed - mine) })).filter(c => c.far < 70 && c.apart < mine * 0.5).sort((a, b) => a.far - b.far);
+            return insideNow() ? near : [{ body: player, size: boxOf(selectedVehicleId) }, ...near];
         }
 
         let wasAloft = false;

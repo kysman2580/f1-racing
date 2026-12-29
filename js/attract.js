@@ -94,7 +94,7 @@ export class Broadcast {
         if (kind === 'front') return { from: this.along(car, mix(46, 36, k), side * 2, mix(11, 6, k)), to: at(1, -6), fov: 34 };
         if (kind === 'chase') return { from: this.along(car, -mix(13, 16, k), side * mix(3.4, 1, k), mix(2.3, 4.2, k)), to: at(1.2, 7), fov: 52 };
         if (kind === 'heli') return { from: this.along(car, -mix(40, 30, k), side * mix(5, 1, k), mix(21, 16, k)), to: at(0.5, 9), fov: 40 };
-        if (kind === 'onboard') { const eye = at(2.75, -1.1); return { from: eye, to: at(1.7, 14), fov: 64 }; }
+        if (kind === 'onboard') { const eye = at(3.1, -1.1); return { from: eye, to: at(1.7, 14), fov: 64 }; }
         // 길가의 카메라: 멀리 있을 때는 당기고, 지나갈 때는 넓게 잡는다
         const { from } = shot, to = at(0.9), far = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z), wide = kind === 'kerb' ? 11 : kind === 'crane' ? 15 : 12;
         return { from, to, fov: clamp(2 * Math.atan(wide / far) * DEGREES, 5.5, kind === 'kerb' ? 62 : 48) };

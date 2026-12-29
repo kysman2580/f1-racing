@@ -26,7 +26,7 @@ export class MenuScene {
 
     /** shown: 준비된 차의 수. 카메라는 그 차들만 찍는다 */
     reset(shown = this.broadcast?.shown) {
-        this.time = 0;
+        this.time = 0; this.cut = true; // 장면이 바뀐 프레임인가
         this.racers = new ShowRace(this.line);
         this.broadcast = new Broadcast(this.line, this.track()); this.broadcast.shown = shown ?? Infinity;
         this.broadcast.begin(this.racers);
@@ -38,7 +38,7 @@ export class MenuScene {
         const { camera } = this;
         if (!this.ready) { // 차가 준비되기 전에는 높은 곳에서 코스를 훑는다
             const { line } = this, s = this.broadcast.openings[0] + (this.time += dt) * 9, a = line.sample(s, 0, {}), b = line.sample(s + 170, 0, {});
-            this.setFov(48); camera.position.set(a.x, a.y + 15, a.z); camera.lookAt(b.x, b.y + 9, b.z); this.offset(-0.12, 0);
+            this.cut = false; this.setFov(48); camera.position.set(a.x, a.y + 15, a.z); camera.lookAt(b.x, b.y + 9, b.z); this.offset(-0.12, 0);
             return a;
         }
         this.racers.run(dt);
@@ -47,7 +47,7 @@ export class MenuScene {
             this.setFov(42); camera.position.set(from.x, from.y, from.z); camera.lookAt(car.pose.x, car.pose.y + 1, car.pose.z); this.offset(-0.18, 0.12);
             return car.pose;
         }
-        const { from, to, fov, car } = this.broadcast.step(dt, this.racers);
+        const { from, to, fov, car, cut } = this.broadcast.step(dt, this.racers); this.cut = cut;
         this.setFov(fov);
         camera.position.set(from.x, from.y, from.z);
         camera.lookAt(to.x, to.y, to.z);

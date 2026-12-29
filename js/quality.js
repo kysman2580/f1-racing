@@ -27,17 +27,18 @@ export class Quality {
         this.tiers = touch ? TOUCH_TIERS : TIERS;
         this.level = 0;        // 이 기기에 맞는다고 잰 단계
         this.worst = Infinity; // 지금 화면에서 이보다 낮추지 않는다
+        this.best = 0;         // 지금 화면에서 이보다 높이지 않는다
         // 아주 낮은 단계는 다음 접속 때 이어 쓰지 않는다. 그날만 기기가 뜨거웠을 수 있다
         try { this.level = Math.max(0, Math.min(REMEMBER, Number(localStorage.getItem(KEY)) || 0)); } catch (e) {}
         this.ceiling = 0;      // 이보다 좋은 화질은 버거웠다
         this.raised = Infinity; // 화질을 올린 뒤 지난 시간
         this.restart();
     }
-    get shown() { return Math.min(this.level, this.worst); }
+    get shown() { return Math.max(this.best, Math.min(this.level, this.worst)); }
     get tier() { return this.tiers[this.shown]; }
-    /** 차고처럼 매끄러움보다 또렷함이 중요한 화면에서 화질의 바닥을 정한다. 잰 단계는 그대로 둔다 */
-    hold(worst = Infinity) {
-        const before = this.shown; this.worst = worst;
+    /** 차고처럼 매끄러움보다 또렷함이 중요한 화면에서 화질의 바닥을 정한다. best: 글자 뒤의 배경처럼 매끄러움이 먼저인 화면의 천장. 잰 단계는 그대로 둔다 */
+    hold(worst = Infinity, best = 0) {
+        const before = this.shown; this.worst = worst; this.best = best;
         if (this.shown !== before) this.apply(this.tier);
         this.restart(2.5);
     }
@@ -64,10 +65,10 @@ export class Quality {
             if (this.level >= Math.min(this.worst, this.tiers.length - 1)) return;
             if (++this.strained < 2) return; // 한 번 버벅인 것은 무언가를 준비하느라 그랬을 수 있다
             if (this.raised < 12) this.ceiling = this.level + 1; // 올렸더니 버거웠다. 다시 시도하지 않는다
-            this.set(Math.min(this.worst, this.tiers.length - 1, this.level + (average > 0.0235 ? 2 : 1)));
+            this.set(Math.min(this.worst, this.tiers.length - 1, this.shown + (average > 0.0235 ? 2 : 1)));
         } else if (average < FAST) {
             this.strained = 0; this.calm += WINDOW;
-            if (this.calm < 9 || this.level <= this.ceiling) return;
+            if (this.calm < 9 || this.level <= this.ceiling || this.level <= this.best) return;
             this.raised = 0;
             this.set(this.level - 1);
         } else this.calm = 0;

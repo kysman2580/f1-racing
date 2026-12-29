@@ -15,11 +15,11 @@ export class Rehearsal {
         return list.length ? new Promise(done => this.jobs.push({ scene, camera, target, list, done })) : Promise.resolve();
     }
 
-    /** 한 묶음은 꼭 하고, ms가 남아 있으면 더 한다 */
-    step(ms) {
+    /** 한 묶음은 꼭 하고, ms가 남아 있으면 더 한다. few: 한 묶음의 수. 그래픽 쪽이 처음 그리는 일은 여기서 잰 시간에 들지 않으니, 매끄러워야 하는 화면에서는 적게 한다 */
+    step(ms, few = FEW) {
         const until = performance.now() + ms;
         while (this.jobs.length) {
-            const [job] = this.jobs, batch = this.take(job.list).filter(o => inside(o, job.scene));
+            const [job] = this.jobs, batch = this.take(job.list, few).filter(o => inside(o, job.scene));
             try { if (batch.length) this.play(job, batch); } catch (error) { console.warn('rehearsal skipped', error); }
             if (!job.list.length) { this.jobs.shift(); job.done(); }
             if (performance.now() > until) return;
@@ -28,9 +28,9 @@ export class Rehearsal {
     /** 화면을 가려 둔 동안 끝까지 한다 */
     async finish() { while (this.jobs.length) { this.step(30); await new Promise(done => setTimeout(done)); } }
 
-    take(list) {
+    take(list, few) {
         const batch = []; let bytes = 0;
-        while (list.length && batch.length < FEW && bytes < BYTES) {
+        while (list.length && batch.length < few && bytes < BYTES) {
             const o = list.shift(), { attributes, index } = o.geometry; batch.push(o);
             for (const a of [...Object.values(attributes), index, o.instanceMatrix, o.instanceColor]) { const { array } = a?.data || a || {}; if (array && !this.sent.has(array)) { this.sent.add(array); bytes += array.byteLength; } }
         }

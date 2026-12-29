@@ -8,21 +8,23 @@ const BLUR = 4, STEPS = 6; // 또렷하게 둘 차의 수, 번질 때 읽는 점
 
 /** 카메라가 앞으로 나아간 만큼, 화면의 점은 나아가는 곳(uGoal)에서 멀어진다. 멀수록 덜 움직이므로 거리로 나누면 실제 번짐이 된다. */
 const MOVING = `
-    uniform sampler2D uDepth; uniform vec4 uLens; uniform vec3 uGoal; uniform mat4 uCars[${BLUR}]; uniform vec3 uSize[${BLUR}]; uniform vec2 uCast[${BLUR}]; uniform float uMany, uFan;
+    uniform sampler2D uDepth; uniform vec4 uLens; uniform vec3 uGoal; uniform mat4 uCars[${BLUR}]; uniform vec3 uSize[${BLUR}]; uniform vec2 uCast[${BLUR}]; uniform float uMany, uFan, uFar; uniform vec2 uPan, uShift;
     const float MOST = 0.085;
     float lit(vec2 at) { return max(texture2D(map, min(at * uPart, uLast)).a, 0.2); }
     float away(vec2 at) { float d = texture2D(uDepth, min(at * uPart, uLast)).r; return uLens.x * uLens.y / (uLens.y - d * (uLens.y - uLens.x)); }
+    /** 화면의 점 → 카메라 앞 z만큼 떨어진 자리. uShift: 화면을 옆으로 밀어 그린 만큼 */
+    vec4 place(vec2 at, float z) { return vec4((at * 2.0 - 1.0 + uShift) * uLens.zw * z, -z, 1.0); }
     /** 나와 나란히 달리는 차인가. 화면의 점을 그 차의 자리로 옮겨, 차를 감싼 상자 안인지 본다 */
     float riding(vec2 at, float z) {
-        if (z > 70.0) return 0.0;
-        vec4 p = vec4((at * 2.0 - 1.0) * uLens.zw * z, -z, 1.0); float on = 0.0;
-        for (int i = 0; i < ${BLUR}; i++) { if (float(i) >= uMany) break; vec3 q = abs((uCars[i] * p).xyz) / uSize[i]; on = max(on, 1.0 - smoothstep(0.94, 1.06, max(q.x, max(q.y, q.z)))); }
+        if (z > uFar) return 0.0;
+        vec4 p = place(at, z); float on = 0.0, loose = 1.0 + max(0.0, z - 70.0) * 0.0016; // 멀수록 깊이가 성글다
+        for (int i = 0; i < ${BLUR}; i++) { if (float(i) >= uMany) break; vec3 q = abs((uCars[i] * p).xyz) / uSize[i] / loose; on = max(on, 1.0 - smoothstep(0.94, 1.06, max(q.x, max(q.y, q.z)))); }
         return on;
     }
     /** 차의 그림자가 떨어지는 바닥인가. 낮에는 해의 반대쪽으로 치우쳐 있고, 밤에는 등마다 하나씩 사방으로 뻗는다(uFan) */
     float shaded(vec2 at, float z) {
         if (z > 70.0) return 0.0;
-        vec4 p = vec4((at * 2.0 - 1.0) * uLens.zw * z, -z, 1.0); float on = 0.0;
+        vec4 p = place(at, z); float on = 0.0;
         for (int i = 0; i < ${BLUR}; i++) {
             if (float(i) >= uMany) break;
             vec3 q = (uCars[i] * p).xyz; vec2 off = abs(q.xz - uCast[i]) / (uSize[i].xz + abs(uCast[i]) + 0.4 + uFan);
@@ -31,17 +33,18 @@ const MOVING = `
         return on;
     }
     vec3 moving(vec2 at, vec3 sharp, float noise) {
-        vec2 way = at - uGoal.xy; float z = away(at), still = riding(at, z), mine = min(uGoal.z / z, MOST) * (1.0 - still), reach = mine;
+        vec2 way = at - uGoal.xy; float z = away(at), still = riding(at, z), mine = min(uGoal.z / z, MOST) * (1.0 - still), reach = mine, turn = 1.0 - still, span = length(way), push = length(uPan);
         // 바로 옆의 가까운 물건이 이 점까지 번져 올 수 있다
         for (int i = 0; i < 4; i++) { vec2 near = at + way * MOST * (i < 2 ? 0.44 : 0.18) * (i == 0 || i == 2 ? 1.0 : -1.0); float d = away(near); if (d < z) reach = max(reach, min(uGoal.z / d, MOST)); }
-        if (reach * length(way) < 0.0012) return sharp;
+        vec2 flow = way * reach + uPan * turn; float total = length(flow); // 나아가서 생긴 흐름과, 카메라가 고개를 돌려 생긴 흐름
+        if (total < 0.0012) return sharp;
         // 차 밑의 그림자는 차와 함께 간다. 그림자가 덮은 만큼(알파)을 걷어 낸 노면만 흘려보내고, 다 번진 뒤에 제자리에 다시 입힌다
         float dark = shaded(at, z), veil = mix(1.0, lit(at), dark); sharp /= veil;
         vec3 sum = sharp;
         for (int i = 0; i < ${STEPS}; i++) {
-            float t = (float(i) + noise) / ${STEPS}.0 - 0.5; vec2 from = at + way * reach * t;
-            float d = away(from), rides = riding(from, d), theirs = min(uGoal.z / d, MOST) * (1.0 - rides), cover = max(mine * (1.0 - rides), d < z ? theirs : 0.0);
-            float w = clamp((cover * 0.5 - abs(t) * reach) / (MOST * 0.08) + 1.0, 0.0, 1.0);
+            float t = (float(i) + noise) / ${STEPS}.0 - 0.5; vec2 from = at + flow * t;
+            float d = away(from), rides = riding(from, d), theirs = (min(uGoal.z / d, MOST) * span + push) * (1.0 - rides), cover = max((mine * span + push * turn) * (1.0 - rides), d < z ? theirs : 0.0);
+            float w = clamp((cover * 0.5 - abs(t) * total) / (max(MOST * span, total) * 0.08) + 1.0, 0.0, 1.0);
             sum += mix(sharp, shot(from) / mix(1.0, lit(from), dark), w); // 번져 오지 않는 자리는 제 색으로 채워야 경계가 비쳐 보인다
         }
         sum /= ${STEPS + 1}.0;
@@ -78,13 +81,13 @@ export class Cinema {
                 c += (texture2D(map, vUv + uStep * 3.231).rgb + texture2D(map, vUv - uStep * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`);
         this.plain = pass({ ...part, map: { value: null } }, `varying vec2 vUv; uniform sampler2D map; ${PART} void main() { gl_FragColor = vec4(shot(vUv), 1.0); }`);
         this.finish = pass({ ...part, map: { value: null }, uGlow: { value: null }, uWide: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uFair: { value: 0 },
-            ...(lite ? {} : { uDepth: { value: null }, uLens: { value: new THREE.Vector4(1, 2, 1, 1) }, uGoal: { value: new THREE.Vector3() }, uCars: { value: Array.from({ length: BLUR }, () => new THREE.Matrix4()) }, uSize: { value: Array.from({ length: BLUR }, () => new THREE.Vector3(1, 1, 1)) }, uMany: { value: 0 }, uFan: { value: 0 }, uCast: { value: Array.from({ length: BLUR }, () => new THREE.Vector2()) } }) }, `
+            ...(lite ? {} : { uDepth: { value: null }, uLens: { value: new THREE.Vector4(1, 2, 1, 1) }, uGoal: { value: new THREE.Vector3() }, uCars: { value: Array.from({ length: BLUR }, () => new THREE.Matrix4()) }, uSize: { value: Array.from({ length: BLUR }, () => new THREE.Vector3(1, 1, 1)) }, uMany: { value: 0 }, uFan: { value: 0 }, uFar: { value: 70 }, uPan: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uCast: { value: Array.from({ length: BLUR }, () => new THREE.Vector2()) } }) }, `
             varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uTime, uNight, uFair; ${PART}
             float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }${lite ? '' : MOVING}
             void main() {
                 vec2 out2 = vUv - vec2(0.5, 0.54);
                 vec3 c = shot(vUv);
-                ${lite ? '' : 'if (uGoal.z > 0.0) c = moving(vUv, c, hash(gl_FragCoord.xy));'}
+                ${lite ? '' : 'if (uGoal.z > 0.0 || uPan != vec2(0.0)) c = moving(vUv, c, hash(gl_FragCoord.xy));'}
                 vec3 glow = texture2D(uGlow, vUv).rgb, wide = texture2D(uWide, vUv).rgb;
                 c = 1.0 - (1.0 - c) * (1.0 - glow * mix(0.35, 0.75, uNight) * (1.0 - 0.45 * uFair)) * (1.0 - wide * mix(0.3, 0.9, uNight));
                 float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -157,14 +160,17 @@ export class Cinema {
 
     /**
      * 이번 화면의 움직임. eye: 카메라, velocity: 나아가는 속도(단위/스텝), cars: 나란히 달려 또렷할 차 [{ body, size }]. sun: 그림자를 만드는 빛의 방향(없으면 null), fan: 밤에 조명탑의 그림자가 차 밖으로 뻗는 길이
+     * pan: 카메라가 고개를 돌려 화면이 움직인 만큼(화면 크기 대비, 한 스텝), far: 이보다 먼 차는 또렷하게 두지 않는다
      */
-    travel(eye, velocity, cars, sun, fan = 0) {
-        const u = this.finish.uniforms, speed = velocity.length(), depth = this.target.depthTexture; u.uGoal?.value.set(0.5, 0.5, 0);
-        if (!u.uGoal || !depth || speed < 0.15) return;
-        _goal.copy(velocity).transformDirection(eye.matrixWorldInverse); if (Math.abs(_goal.z) < 0.3) return; // 옆으로 갈 때. 뒤돌아볼 때는 같은 점으로 모여든다
-        const { elements: e } = eye.projectionMatrix, ahead = -_goal.z;
+    travel(eye, velocity, cars, sun, { fan = 0, pan = null, far = 70 } = {}) {
+        const u = this.finish.uniforms, speed = velocity.length(), depth = this.target.depthTexture; u.uGoal?.value.set(0.5, 0.5, 0); u.uPan?.value.set(0, 0);
+        if (!u.uGoal || !depth || speed < 0.15 && !pan) return;
+        const { elements: e } = eye.projectionMatrix;
+        if (speed >= 0.15) _goal.copy(velocity).transformDirection(eye.matrixWorldInverse);
+        if (speed >= 0.15 && Math.abs(_goal.z) >= 0.3) { const ahead = -_goal.z; u.uGoal.value.set(0.5 + (_goal.x / ahead * e[0] - e[8]) / 2, 0.5 + (_goal.y / ahead * e[5] - e[9]) / 2, speed * Math.abs(ahead) * SHUTTER); } // 옆으로 갈 때는 없다. 뒤돌아볼 때는 같은 점으로 모여든다
+        if (pan) u.uPan.value.copy(pan).multiplyScalar(SHUTTER).clampLength(0, 0.07);
+        u.uFar.value = far; u.uShift.value.set(e[8], e[9]);
         u.uDepth.value = depth; u.uLens.value.set(eye.near, eye.far, 1 / e[0], 1 / e[5]);
-        u.uGoal.value.set(0.5 + _goal.x / ahead * e[0] / 2, 0.5 + _goal.y / ahead * e[5] / 2, speed * Math.abs(ahead) * SHUTTER);
         u.uMany.value = Math.min(BLUR, cars.length); u.uFan.value = fan;
         for (let i = 0; i < u.uMany.value; i++) {
             const car = cars[i], [wide, tall, long, low] = car.size; u.uSize.value[i].set(wide, tall / 2, long);
