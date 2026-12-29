@@ -814,7 +814,7 @@
                     <p>Only Time Attack laps can be submitted to the leaderboard.</p>
                     <p class="help-sector-caption">Sector layout (S1, S2, S3)</p>
                     <div class="help-sector-map-wrap">
-                        <img loading="lazy" src="assets/sector-map.png" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
+                        <img loading="lazy" src="assets/sector-map.webp" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
                     </div>
                 </div>
                 <div class="help-section">
@@ -1057,8 +1057,8 @@
 
     <div id="resultModal" class="modal-overlay hidden">
         <div class="modal-box">
-            <div class="modal-title" id="resultTitle"></div>
-            <div class="modal-desc" id="resultDesc"></div>
+            <div class="result-head"><b id="resultPlace"></b><div class="modal-title" id="resultTitle"></div></div>
+            <dl id="resultStats"></dl>
             <table class="result-table"><tbody id="resultRows"></tbody></table>
             <div class="menu-actions">
                 <button type="button" class="main" id="resultAgainBtn">Race again</button>
@@ -1116,7 +1116,7 @@
     </div>
 
     <audio id="bgmCrowd" loop preload="none">
-        <source src="assets/Sound/200809__webbfilmsuk__f1-crowd-air-horns.wav" type="audio/wav">
+        <source src="assets/Sound/crowd.mp3" type="audio/mpeg">
     </audio>
     <audio id="bgmRace" loop preload="auto"></audio>
     <!-- Three.js (ES module) -->
@@ -1262,8 +1262,8 @@
         const PLAYER_HEIGHT_ABOVE_TRACK = 0.5; // 트랙 바닥(y=0) 기준 차량 높이 (공중에 뜨면 줄이기)
 
         const ambience = new Ambience(document.getElementById('bgmCrowd'), document.getElementById('bgmRace'), [
-            'assets/Sound/freesound_community-f1practice3melbgp2012dr066-23465.mp3',
-            'assets/Sound/freesound_community-long-beach-indy-car-2014-04-13-20067.mp3'
+            'assets/Sound/practice.mp3',
+            'assets/Sound/street.mp3'
         ]);
 
         // ========== Three.js 기본 세팅 ==========
@@ -2266,6 +2266,7 @@
                     setAllF1Lights(false);
                     lightsOutHappened = true; // 이 시점부터 출발 허용
                     document.body.classList.remove('waiting');
+                    startPlace = racers ? 1 + racers.cars.filter(c => c.progress > playerProgress).length : 0;
                     if (quali) showToast(t('QUALIFYING  One lap sets your grid position'), '', 4000);
                 }
                 lights.step++;
@@ -2636,7 +2637,7 @@
             if (director.scene) director.stop();
             finale = null;
             party.stop();
-            document.body.classList.remove('intro', 'finale');
+            document.body.classList.remove('intro', 'finale', 'result');
         }
 
         function showFlag(kind) {
@@ -2741,22 +2742,28 @@
             grid = rows.map(r => r.me ? 'me' : r.name);
             const place = grid.indexOf('me') + 1;
             showResult({
-                title: place === 1 ? t('Pole position!') : t('You start P{place}', { place }),
-                desc: t('Your lap {time}', { time: formatTime(time) }) + (place === 1 ? '' : ' · ' + t('Pole {name} {time}', { name: rows[0].name, time: formatTime(rows[0].time) })),
-                rows: rows.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(r.time) : '+' + (r.time - rows[0].time).toFixed(2) + 's'] })),
+                place, title: place === 1 ? t('Pole position!') : t('You start P{place}', { place }),
+                stats: [[t('My lap'), formatTime(time)], place > 1 && [t('Pole'), formatTime(rows[0].time), rows[0].name]],
+                rows: rows.map((r, i) => ({ me: r.me, colour: RIVAL_COLORS[AI_NAMES.indexOf(r.name)], cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(r.time) : '+' + (r.time - rows[0].time).toFixed(2) + 's'] })),
                 next: t('Start race'),
             });
         }
 
-        function showResult({ title, desc, rows, next }) {
+        /** 결과 창. stats: [[이름, 값, 덧붙임?]], rows: [{ me, colour, best, cells }] */
+        function showResult({ place, title, stats, rows, next }) {
+            const make = (tag, text, name) => { const el = document.createElement(tag); el.textContent = text; if (name) el.className = name; return el; };
+            document.getElementById('resultPlace').textContent = 'P' + place;
             document.getElementById('resultTitle').textContent = title;
-            document.getElementById('resultDesc').textContent = desc;
+            document.getElementById('resultStats').replaceChildren(...stats.filter(Boolean).map(([name, value, note]) => { const box = document.createElement('div'), dd = make('dd', value); if (note) dd.append(make('small', note)); box.append(make('dt', name), dd); return box; }));
+            document.body.classList.add('result');
+            if (!feel.calm) director.play({ kind: 'result', side: Math.sign(playerLoc.lateral) || 1, shift: IS_TOUCH ? 4.3 : 3.2 });
             document.getElementById('resultAgainBtn').textContent = next;
             document.getElementById('resultRetryBtn').hidden = !quali;
             document.getElementById('split').className = '';
-            document.getElementById('resultRows').replaceChildren(...rows.map(({ me, cells }) => {
+            document.getElementById('resultRows').replaceChildren(...rows.map(({ me, colour, best, cells }) => {
                 const tr = document.createElement('tr');
                 if (me) tr.className = 'me';
+                tr.style.setProperty('--team', me ? '#ff3a2f' : colour); if (best) tr.classList.add('best');
                 tr.append(...cells.map(text => {
                     const td = document.createElement('td');
                     td.textContent = text;
@@ -2968,6 +2975,7 @@
         let roughness = 0;          // 연석 0.6, 잔디 1
         let lastGear = 1;
         const passing = new Map();  // 상대 차 → 직전 앞뒤 거리
+        let startPlace = 0; // 출발할 때의 순위
         let burning = 0, launchedAt = null; // 내 뒷바퀴가 헛도는 정도, 신호가 꺼진 뒤 내가 출발한 시각
         /** 출발: 뒷바퀴가 헛돌며 연기와 자국을 남기고, 직접 밟았으면 반응 시간을 알린다 */
         function stepLaunch(ground) {
@@ -3063,9 +3071,12 @@
             const winner = timeOf(standings[0]);
             radio.reset();
             startFinale({
-                title: playerPosition === 1 ? t('🏆 You win!') : t('Finished P{place}', { place: playerPosition }),
-                desc: t('Your best lap {time}', { time: formatTime(control.myBestLap) }) + (overtakes ? ' · ' + t('Overtakes {n}', { n: overtakes }) : '') + (control.fastest ? ' · ' + t('Fastest {name} {time}', { name: control.fastest.name, time: formatTime(control.fastest.time) }) : '') + (penalty ? ' · ' + t('Includes a {n}s penalty', { n: penalty }) : ''),
-                rows: standings.map((r, i) => ({ me: r.me, cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
+                place: playerPosition, title: playerPosition === 1 ? t('You win!') : t('Finished P{place}', { place: playerPosition }),
+                stats: [
+                    [t('My best lap'), formatTime(control.myBestLap)], control.fastest && [t('Fastest lap'), formatTime(control.fastest.time), control.fastest.name],
+                    [t('Overtakes'), String(overtakes)], startPlace && [t('Places'), startPlace === playerPosition ? '–' : (startPlace > playerPosition ? '▲ ' : '▼ ') + Math.abs(startPlace - playerPosition)], penalty && [t('Penalty'), t('+{n}s', { n: penalty })],
+                ],
+                rows: standings.map((r, i) => ({ me: r.me, colour: RIVAL_COLORS[racers.cars.indexOf(r)], best: control.fastest?.key === control.key(r), cells: ['P' + (i + 1), r.name, i === 0 ? formatTime(winner) : '+' + (timeOf(r) - winner).toFixed(2) + 's'] })),
                 next: t('Race again'),
             });
         }

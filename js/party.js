@@ -80,8 +80,8 @@ export class Party {
                     vec4 v = viewMatrix * vec4(p, 1.0);
                     gl_Position = age < 0.0 || life >= 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * v;
                     float twinkle = 0.65 + 0.35 * sin(uTime * 30.0 + aDir.x * 90.0);
-                    vColour = mix(vec3(1.0, 0.95, 0.85), uColour[k], smoothstep(0.0, 0.18, life)) * pow(1.0 - life, 1.4) * mix(1.0, twinkle, life) * 1.5;
-                    gl_PointSize = clamp(1.7 * uScale / max(1.0, -v.z), 1.5, 16.0);
+                    vColour = mix(vec3(1.0, 0.95, 0.85), uColour[k], smoothstep(0.0, 0.18, life)) * pow(1.0 - life, 1.4) * mix(1.0, twinkle, life) * 2.1;
+                    gl_PointSize = clamp(2.7 * uScale / max(1.0, -v.z), 2.0, 18.0);
                 }`,
             fragmentShader: 'varying vec3 vColour; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); gl_FragColor = vec4(vColour * exp(-r * r * 4.0), 1.0); }',
         }));

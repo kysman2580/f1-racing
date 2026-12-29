@@ -53,7 +53,30 @@ button { font-weight: 600; }
 .btn-primary:hover, .menu-actions button.main:hover { background: #ff5a4f; }
 .menu-actions button, .race-options button { border-radius: 4px; }
 .race-options button[aria-pressed="true"], #recordsModal .records-tabs button.active { background: #fff; border-color: #fff; color: #0b0d11; }
-.result-table tr.me td, #recordsModal .record-row.me { background: rgba(255, 58, 47, 0.18); color: #fff; }
+#recordsModal .record-row.me { background: rgba(255, 58, 47, 0.18); color: #fff; }
+/* ----- 결과: 왼쪽에 순위표, 오른쪽에는 달리고 온 내 차가 보인다 ----- */
+#resultModal { justify-content: flex-start; align-items: stretch; padding: 0; backdrop-filter: none; background: linear-gradient(90deg, rgba(8, 9, 12, 0.95) 0, rgba(8, 9, 12, 0.88) min(38vw, 500px), rgba(8, 9, 12, 0) min(62vw, 860px)); }
+#resultModal .modal-box { display: flex; flex-direction: column; justify-content: center; width: min(46vw, 560px); max-width: none; max-height: none; overflow-y: auto; color: var(--text); padding: clamp(10px, 3.4vh, 40px) 0 clamp(10px, 3.4vh, 40px) max(var(--edge), env(safe-area-inset-left)); background: none; border: 0; border-radius: 0; box-shadow: none; }
+.result-head { display: flex; align-items: baseline; gap: 14px; }
+#resultPlace { font-size: clamp(38px, 10vh, 84px); font-weight: 900; font-style: italic; line-height: 0.95; letter-spacing: -0.02em; }
+#resultModal .modal-title { margin: 0; font-size: clamp(17px, 3.4vh, 26px); }
+#resultStats { display: flex; flex-wrap: wrap; gap: 6px clamp(14px, 2vw, 30px); margin: clamp(5px, 2vh, 18px) 0 clamp(4px, 1.6vh, 14px); }
+#resultStats dt { font-size: 13px; color: var(--muted); }
+#resultStats dd { font-size: clamp(15px, 2.7vh, 20px); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#resultStats small { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+#resultModal .result-table { margin: 0; font-size: clamp(13px, 2.3vh, 16px); }
+#resultModal .result-table td { padding: clamp(1px, 0.72vh, 8px) 10px; border-bottom-color: rgba(255, 255, 255, 0.08); font-weight: 600; }
+#resultModal .result-table td:first-child { width: 3.4em; font-weight: 700; color: var(--muted); box-shadow: inset 3px 0 0 var(--team, transparent); }
+#resultModal .result-table tr.me td { background: #fff; color: #0b0d11; font-weight: 700; }
+#resultModal .result-table tr.best td:last-child { color: #d08bff; }
+#resultModal .result-table tr.me.best td:last-child { color: #8a22d6; }
+#resultModal .menu-actions { grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: clamp(7px, 2.6vh, 24px); }
+#resultModal .menu-actions button { min-height: 44px; padding: 8px 10px; }
+body.result :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, #touchControls, #split, #raceToast) { opacity: 0 !important; pointer-events: none; }
+body.touch #resultModal { background: linear-gradient(90deg, rgba(8, 9, 12, 0.95) 0, rgba(8, 9, 12, 0.88) 48vw, rgba(8, 9, 12, 0) 72vw); }
+body.touch #resultModal .modal-box { width: min(52vw, 520px); }
+@media (max-height: 460px) { #resultStats dt { font-size: 12px; } #resultStats > div { display: flex; align-items: baseline; gap: 6px; } }
+@media (orientation: portrait) { #resultModal { background: rgba(8, 9, 12, 0.9); } #resultModal .modal-box, body.touch #resultModal .modal-box { width: 100%; padding-right: var(--edge); } }
 #recordsModal .record-row.me .record-nickname, #recordsModal .record-row.me .record-vehicle { color: #fff; }
 #endRaceModal .end-race-times .row span:last-child { color: #fff; }
 

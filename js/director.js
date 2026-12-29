@@ -54,6 +54,13 @@ export class Director {
         return [0, beside(box, mix(-7.5, -6.2, k), mix(3.4, 2.7, k), mix(9.5, 7.4, k)), beside(box, 0, low ? 0.1 : 1.9, 0), low ? 54 : 50];
     }
 
+    /** 결과 창이 떠 있는 동안. 창이 왼쪽을 쓰므로 차는 오른쪽에 두고 앞을 천천히 오간다. side: 차가 길의 어느 쪽에 있나. 넓은 쪽에 카메라를 둔다. shift: 차를 오른쪽으로 미는 만큼 */
+    result({ side, shift }, me, t) {
+        const a = -side * (0.62 + 0.2 * Math.sin(t * 0.16)), from = beside(me, Math.sin(a) * 11.5, 1.5, Math.cos(a) * 11.5);
+        const dx = me.x - from[0], dz = me.z - from[2], far = Math.hypot(dx, dz);
+        return [2, from, [me.x + dz / far * shift, me.y + 1.25, me.z - dx / far * shift], 40];
+    }
+
     /** 결승선을 넘는 차를 길가에서 잡고, 이어서 차 앞에서 함께 달린다 */
     finale({ line, s }, me, t) {
         if (t < 1.5) {

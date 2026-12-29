@@ -3,7 +3,7 @@
 // 예전 버전의 폴더도 몇 개 남겨, 옛 페이지를 열어 둔 사람도 계속 달릴 수 있게 한다.
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2], KEEP = 4;
-const SOURCES = /assets\/(CarThumbnail\/.+\.png|Cars\/kysman|map\/(scene\.bin|scene\.gltf|textures))/; // 게임이 쓰지 않는 원본
+const SOURCES = /assets\/(CarThumbnail\/.+\.png|Cars\/kysman|map\/(scene\.bin|scene\.gltf|textures)|Sound\/(200809__|freesound_)|sky\/skybox\.glb|sector-map\.png)/; // 게임이 쓰지 않는 원본
 if (!out) { console.error('출력 폴더를 적어 주세요'); process.exit(1); }
 const files = fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js')).sort(), hash = createHash('sha256');
 for (const f of files) hash.update(f).update(fs.readFileSync(path.join(root, 'js', f)));

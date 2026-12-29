@@ -115,8 +115,8 @@ const KO = {
     'We lost a place. P{place}.': '순위를 내줬어요. {place}위.', 'Final lap. Push!': '마지막 랩이에요. 힘내요!', 'Battery is empty. Braking recharges it.': '배터리가 비었어요. 브레이크를 밟으면 충전돼요.',
     // 일시정지, 결과
     'Paused': '일시정지', 'Resume': '계속하기', 'Restart': '다시 시작', 'Skip qualifying': '예선 건너뛰기', 'Change view': '시점 바꾸기', 'Submit best lap': '최고 랩 등록', 'Change vehicle / mode': '차량 / 모드 변경',
-    'Race again': '다시 레이스', 'Qualify again': '예선 다시', 'Pole position!': '폴 포지션!', 'You start P{place}': '{place}번째로 출발해요', 'Your lap {time}': '내 기록 {time}', 'Pole {name} {time}': '1위 {name} {time}',
-    '🏆 You win!': '🏆 우승!', 'Finished P{place}': '{place}위로 완주', 'Your best lap {time}': '내 최고 랩 {time}', 'Fastest {name} {time}': '가장 빠른 랩 {name} {time}',
+    'My best lap': '내 최고 랩', 'Fastest lap': '가장 빠른 랩', 'Overtakes': '추월', 'Places': '순위 변화', 'Penalty': '페널티', 'My lap': '내 기록', 'Pole': '1위', '+{n}s': '+{n}초', 'Race again': '다시 레이스', 'Qualify again': '예선 다시', 'Pole position!': '폴 포지션!', 'You start P{place}': '{place}번째로 출발해요', 'Your lap {time}': '내 기록 {time}', 'Pole {name} {time}': '1위 {name} {time}',
+    'You win!': '우승!', 'Finished P{place}': '{place}위로 완주', 'Your best lap {time}': '내 최고 랩 {time}', 'Fastest {name} {time}': '가장 빠른 랩 {name} {time}',
     'Race Over': '주행 종료', 'Submit your best lap to the server?': '최고 랩을 리더보드에 등록할까요?', 'End': '종료', 'Best lap': '최고 랩', 'Only Time Attack laps count for the leaderboard.': '리더보드에는 타임어택 기록만 올릴 수 있어요.',
     'Record submitted.': '기록을 등록했어요.', 'Failed to submit record.': '기록을 등록하지 못했어요.', 'Could not connect to server.': '서버에 연결하지 못했어요.',
     // 리더보드

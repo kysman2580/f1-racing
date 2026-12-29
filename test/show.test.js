@@ -26,3 +26,11 @@ test('소개가 끝나면 한 번만 알린다', () => {
     assert.equal(done, 1);
     assert.equal(director.scene, null);
 });
+
+test('결과 창이 떠 있는 동안 카메라는 끝나지 않고 내 차를 가까이에서 본다', () => {
+    const camera = { position: { set(...at) { this.at = at; } }, lookAt() {}, fov: 60, updateProjectionMatrix() {} }, director = new Director(camera), me = { x: 10, y: 2, z: -5, heading: 0.7 };
+    for (const side of [1, -1]) {
+        director.play({ kind: 'result', side, shift: 3 });
+        for (let i = 0; i < 6000; i++) { assert.ok(director.step(1 / 60, me)); const [x, y, z] = camera.position.at, far = Math.hypot(x - me.x, z - me.z); assert.ok(far > 10 && far < 13 && y > me.y); }
+    }
+});

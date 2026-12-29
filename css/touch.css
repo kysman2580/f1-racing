@@ -126,12 +126,8 @@ body.touch .f1-light { width: 21px; height: 21px; }
     body.touch .vehicle-card .vehicle-price { display: none; }
     body.touch .modal-box { padding: 16px 20px; }
     body.touch .menu-actions { grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 12px; }
-    body.touch #resultModal .menu-actions { position: sticky; bottom: 0; background: #12161d; padding: 8px 0; margin-top: 4px; }
-    body.touch #resultModal .modal-box { padding-bottom: 4px; }
-    body.touch #resultModal .modal-desc { margin: 2px 0; }
     body.touch .menu-actions button { padding: 12px 6px; font-size: 14px; }
-    body.touch .result-table td { padding: 3px 8px; font-size: 14px; }
-    body.touch #pauseModal .modal-box, body.touch #resultModal .modal-box { width: min(94vw, 600px); }
+    body.touch #pauseModal .modal-box { width: min(94vw, 600px); }
 }
 
 #installHint { background: none; border: 0; padding: 6px 0; color: #fff; font-size: 14px; text-decoration: underline; }
@@ -159,9 +155,6 @@ body.touch .f1-light { width: 21px; height: 21px; }
     body.touch #tower li { padding: 0 8px; }
     body.touch .race-info-panel:not(.sector-dashboard) { top: 6px; }
     body.touch .modal-box { padding: 10px 18px; }
-    body.touch .result-table { margin-top: 2px; }
-    body.touch .result-table td { padding: 1px 8px; font-size: 13px; }
-    body.touch #resultModal .menu-actions button { padding: 9px 6px; }
     body.touch .modal-title { font-size: 20px; margin-bottom: 4px; }
     .install-steps { margin: 2px 0 6px 20px; font-size: 14px; line-height: 1.55; }
     body.touch #installModal .modal-desc { font-size: 12px; margin: 0; }
