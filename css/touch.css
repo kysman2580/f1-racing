@@ -102,22 +102,27 @@ body.touch .f1-light { width: 21px; height: 21px; }
     body.touch .start-board li:nth-child(n+4), body.touch .start-board .who small { display: none; }
     body.touch .start-foot { font-size: 11px; }
     body.touch #vehicleSelectScreen { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 300px; }
-    body.touch .garage-info { display: grid; grid-template-columns: auto auto 1fr; gap: 0 12px; align-items: center; }
-    body.touch #garageBackBtn { margin: 0; }
+    body.touch .garage-info { width: 400px; box-shadow: 0 0 26px 24px var(--shade); display: grid; grid-template-columns: auto auto 1fr; gap: 0 12px; align-items: center; }
+    body.touch #garageBackBtn { margin: 0; min-height: 44px; }
     body.touch .garage-info h2 { font-size: 26px; }
     body.touch .garage-info p { margin: 0; font-size: 14px; }
     body.touch .stat { grid-column: 1 / -1; grid-template-columns: 82px 110px 66px; gap: 8px; font-size: 13px; padding: 0; justify-content: start; }
-    body.touch #garageTrait { grid-column: 1 / -1; font-size: 12px; margin-top: 6px; }
+    body.touch #garageTrait { grid-column: 1 / -1; font-size: 13px; margin-top: 6px; }
     body.touch .stat:first-of-type { margin-top: 6px; }
     body.touch .garage-side { padding: 10px 12px; align-self: stretch; display: flex; flex-direction: column; }
     body.touch .garage-side .race-options { gap: 7px; margin-bottom: 10px; }
     body.touch .garage-side .race-options .label { width: 72px; font-size: 13px; }
-    body.touch .garage-side .race-options button { padding: 8px 2px; font-size: 13px; }
-    body.touch .garage-side .btn-primary { padding: 12px; font-size: 17px; margin-top: auto; bottom: 0; box-shadow: 0 14px 0 #0f1116; }
+    body.touch .garage-side .race-options button { min-width: 44px; min-height: 44px; padding: 4px 2px; font-size: 13px; }
+    /* 영어는 날씨 이름이 길어 한 줄에 누를 만한 크기로 들어가지 않는다 */
+    body.touch [data-option="weather"]:lang(en) { display: grid; grid-template-columns: 72px 1fr 1fr; }
+    body.touch [data-option="weather"]:lang(en) .label { grid-row: 1 / 3; }
+    body.touch .garage-side .btn-primary { padding: 11px; font-size: 19px; margin-top: auto; bottom: 0; box-shadow: 0 14px 0 #0f1116; }
+    /* 아래에 선택지가 더 있으면 단추 위에서 흐려진다 */
+    body.touch .garage-side .btn-primary::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; background: linear-gradient(0deg, #0f1116, rgba(15, 17, 22, 0)); pointer-events: none; }
     body.touch #vehicleList { gap: 5px; grid-auto-columns: minmax(92px, 1fr); }
     body.touch .vehicle-card { padding: 6px 7px; gap: 0; }
     body.touch .vehicle-card .vehicle-img-wrap { height: 34px; }
-    body.touch .vehicle-card .name { font-size: 12px; }
+    body.touch .vehicle-card .name { font-size: 13px; }
     body.touch .vehicle-card .vehicle-price { display: none; }
     body.touch .modal-box { padding: 16px 20px; }
     body.touch .menu-actions { grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 12px; }
@@ -148,7 +153,7 @@ body.touch .f1-light { width: 21px; height: 21px; }
     body.touch #garageBackBtn { padding: 6px 12px; }
     body.touch .vehicle-card .vehicle-img-wrap { height: 24px; }
     body.touch .garage-side .race-options { gap: 5px; }
-    body.touch .garage-side .race-options button { padding: 6px 2px; }
+    body.touch .garage-side .race-options button, body.touch #garageBackBtn { min-height: 40px; }
     body.touch .garage-side .btn-primary { padding: 9px; }
     body.touch #tower { font-size: 11px; }
     body.touch #tower li { padding: 0 8px; }
