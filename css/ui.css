@@ -13,11 +13,29 @@ button { font-weight: 600; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ----- 로딩 ----- */
-#loading { background: var(--ink); align-items: flex-start; justify-content: flex-end; padding: var(--edge); }
-#loading .wordmark { font-size: clamp(48px, 9vw, 120px); }
-.load-track { width: 100%; height: 4px; background: rgba(255, 255, 255, 0.12); margin: 24px 0 12px; }
-#loadBar { height: 100%; width: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
-#loadingText { font-size: 15px; font-weight: 400; color: var(--muted); text-shadow: none; }
+#loading { overflow: hidden; background: var(--ink); align-items: flex-start; justify-content: flex-end; padding: var(--edge); padding-left: max(var(--edge), env(safe-area-inset-left)); transition: opacity 0.55s 0.12s; }
+#loading > :not(#loadPhoto) { position: relative; }
+#loading .wordmark { font-size: clamp(44px, 6vw, 92px); text-shadow: 0 2px 30px rgba(0, 0, 0, 0.45); }
+/* 게임에서 찍은 출발 장면. 아주 천천히 다가간다. 크기 변화만 쓰므로 로딩으로 바쁜 동안에도 끊기지 않는다 */
+#loadPhoto { position: absolute; inset: 0; background: center / cover; opacity: 0; transition: opacity 0.7s; animation: approach 16s cubic-bezier(0.2, 0.5, 0.4, 1) both; transform-origin: 68% 60%; }
+#loadPhoto.ready { opacity: 1; }
+#loadPhoto::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 9, 12, 0.93), rgba(8, 9, 12, 0.55) 30%, rgba(8, 9, 12, 0.05) 62%), linear-gradient(to right, rgba(8, 9, 12, 0.5), rgba(8, 9, 12, 0) 55%); }
+@keyframes approach { from { transform: scale(1); } to { transform: scale(1.09); } }
+#loadLights { display: flex; gap: 9px; margin: clamp(14px, 2.6vh, 26px) 0 14px; }
+#loadLights i { display: grid; gap: 5px; padding: 6px; border-radius: 8px; background: linear-gradient(160deg, #23272e, #0c0e12 60%); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+#loadLights i::before, #loadLights i::after { content: ''; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #4a3034, #1b1114 62%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6); }
+#loadLights i.on::before, #loadLights i.on::after { background: radial-gradient(circle at 42% 36%, #ffd9cf, #ff3b2b 34%, #d20d06 78%); box-shadow: 0 0 12px rgba(255, 40, 20, 0.8), 0 0 30px rgba(255, 30, 10, 0.4); }
+#loadingText { font-size: 16px; font-weight: 600; color: #dfe3e8; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); font-variant-numeric: tabular-nums; }
+#loading.done { opacity: 0; pointer-events: none; }
+/* 서킷을 바꾸는 동안: 갈 서킷의 이름과 모양 */
+#travel { display: none; align-items: center; gap: 18px; }
+#travel svg { height: min(15vh, 110px); max-width: 32vw; overflow: visible; }
+#travel path { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#travel b { font-size: clamp(24px, 5vw, 40px); font-weight: 700; line-height: 1.2; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6); }
+#loading.travel #travel { display: flex; }
+#loading.travel .wordmark { display: none; }
+@media (max-height: 460px) { #loadLights i { padding: 5px; } #loadLights i::before, #loadLights i::after { width: 17px; height: 17px; } }
+@media (prefers-reduced-motion: reduce) { #loadPhoto { animation: none; } #loading { transition: none; } }
 
 .wordmark { font-weight: 900; font-style: italic; line-height: 0.95; letter-spacing: -0.02em; color: var(--text); }
 .wordmark span { color: var(--accent); }

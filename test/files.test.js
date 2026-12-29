@@ -40,6 +40,6 @@ test('화면 문구에 한국어가 있다', () => {
 test('화면과 코드가 부르는 그림·모델 파일이 있다', () => {
     const all = html + Object.values(js).join('\n');
     for (const [, file] of all.matchAll(/['"(]((?:assets|css)\/[\w./-]+\.\w{2,5})['")]/g)) assert.ok(fs.existsSync(path.join(root, file)), file);
-    for (const id of ['spa', 'coast']) assert.ok(fs.existsSync(path.join(root, `assets/circuits/${id}.webp`)));
+    for (const id of ['spa', 'coast']) for (const size of ['', '-m']) assert.ok(fs.existsSync(path.join(root, `assets/circuits/${id}${size}.webp`)));
 });
 test('modulepreload를 쓰지 않는다 (import map보다 먼저 읽히면 게임이 열리지 않는다)', () => assert.doesNotMatch(html, /rel="modulepreload"/));

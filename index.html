@@ -108,23 +108,6 @@
             z-index: 2000;
             color: white;
         }
-        /* 서킷을 바꾸는 동안: 갈 서킷의 사진 위에 이름과 모양 */
-        #travel { display: none; flex-direction: column; align-items: flex-start; margin-bottom: 22px; }
-        #travel svg { height: min(17vh, 130px); max-width: 40vw; overflow: visible; }
-        #travel path { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-        #travel b { margin-top: 14px; text-shadow: 0 1px 12px rgba(0,0,0,0.6); font: 700 clamp(22px, 5vw, 34px)/1.2 "Titillium Web", sans-serif; }
-        #loading .load-track { flex-shrink: 0; }
-        @media (max-height: 320px) { #travel { margin-bottom: 0; } #travel b { margin-top: 10px; font-size: 20px; } }
-        #loading.travel { background: linear-gradient(to top, rgba(8,9,12,0.94), rgba(8,9,12,0.35) 36%, rgba(8,9,12,0) 62%), var(--photo) right center / cover #0b0d10; }
-        #loading.travel #travel { display: flex; }
-        #loading.travel .wordmark { display: none; }
-        #loading.travel #loadingText { font-size: 16px; }
-        #loadingText {
-            font-size: 22px;
-            margin-bottom: 0;
-            text-shadow: 0 0 16px rgba(0,212,170,0.4);
-            color: rgba(255,255,255,0.9);
-        }
         
         #hud { z-index: 100; }
         .race-info-panel {
@@ -708,25 +691,48 @@
 
     <!-- 진입 시 먼저 표시: 차량·트랙 로드 후 닉네임 창으로 전환 -->
     <div id="loading">
+        <div id="loadPhoto" aria-hidden="true"></div>
         <div class="wordmark">RACE<span>.</span>KYSMAN</div>
         <div id="travel"><svg aria-hidden="true"><path></path></svg><b></b></div>
-        <div class="load-track"><div id="loadBar"></div></div>
+        <div id="loadLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div id="loadingText" role="status">Loading the circuit…</div>
     </div>
     <script>
-    // 휴대폰에서 서킷을 바꾸면 페이지를 새로 연다. 열리기 전과 후에 같은 화면을 보여 이어지게 한다
-    function showTravel({ id, title, text, shape, box }) {
-        const el = document.getElementById('loading');
-        el.style.setProperty('--photo', 'url(assets/circuits/' + id + '.webp)');
-        el.querySelector('#travel b').textContent = title;
-        el.querySelector('#travel svg').setAttribute('viewBox', box);
-        el.querySelector('#travel path').setAttribute('d', shape);
-        document.getElementById('loadingText').textContent = text;
-        document.getElementById('loadBar').style.transform = 'scaleX(0)';
-        el.classList.add('travel');
-        el.style.display = '';
-    }
-    try { const to = JSON.parse(sessionStorage.getItem('f1_to_garage')); if (to) showTravel(to); } catch (e) {}
+    // 출발 신호처럼 진행에 따라 등이 하나씩 켜지고, 다 되면 모두 꺼지며 게임이 열린다
+    const loadScreen = {
+        el: document.getElementById('loading'), at: 0,
+        /** 서킷의 사진. 다 받은 뒤에 서서히 나타난다 */
+        photo(id) {
+            const url = 'assets/circuits/' + id + (document.body.classList.contains('touch') ? '-m' : '') + '.webp', image = new Image(), at = document.getElementById('loadPhoto');
+            image.fetchPriority = 'high'; image.src = url;
+            return image.decode().then(() => { at.style.backgroundImage = 'url(' + url + ')'; at.classList.add('ready'); }).catch(() => {});
+        },
+        /** share: 전체에서 끝난 몫 0~1. 뒤로 가지 않는다 */
+        show(share, text) {
+            this.at = Math.max(this.at, share);
+            document.querySelectorAll('#loadLights i').forEach((light, i) => light.classList.toggle('on', this.at >= [0.04, 0.24, 0.44, 0.66, 0.86][i]));
+            const el = document.getElementById('loadingText'); if (text && el.textContent !== text) el.textContent = text;
+        },
+        /** 등이 모두 꺼지고 화면이 걷힌다 */
+        open() {
+            document.querySelectorAll('#loadLights i').forEach(light => light.classList.remove('on'));
+            this.el.classList.add('done'); setTimeout(() => { this.el.style.display = 'none'; }, 700);
+        },
+        /** 휴대폰에서 서킷을 바꾸면 페이지를 새로 연다. 열리기 전과 후에 같은 화면을 보여 이어지게 한다 */
+        travel({ id, title, text, shape, box }) {
+            this.el.querySelector('#travel b').textContent = title;
+            this.el.querySelector('#travel svg').setAttribute('viewBox', box);
+            this.el.querySelector('#travel path').setAttribute('d', shape);
+            this.at = 0; this.show(0, text);
+            this.el.classList.remove('done'); this.el.classList.add('travel'); this.el.style.display = '';
+            return this.photo(id);
+        }
+    };
+    try {
+        if ((localStorage.getItem('race_lang') || navigator.language).startsWith('ko')) document.getElementById('loadingText').textContent = '서킷 불러오는 중…';
+        const to = JSON.parse(sessionStorage.getItem('f1_to_garage')), id = new URLSearchParams(location.search).get('circuit') || localStorage.getItem('f1_circuit');
+        if (to) loadScreen.travel(to); else loadScreen.photo(id === 'coast' ? 'coast' : 'spa');
+    } catch (e) { loadScreen.photo('spa'); }
     </script>
 
     <!-- 첫 화면: 뒤에서는 실제 서킷에서 AI가 달린다 -->
@@ -1849,8 +1855,7 @@
             const total = part === 'track' ? (IS_TOUCH ? 6e6 : 8.5e6) : 1.3e6;
             loadProgress[part] = Math.min(1, e.loaded / (e.lengthComputable && e.total ? e.total : total));
             const all = loadProgress.track > 0.99 ? 1 : loadProgress.track * 0.86 + loadProgress.car * 0.14; // 지형을 다 받으면 준비 단계다. 차는 미리 받아 둔 경우 알려 오지 않는다
-            document.getElementById('loadBar').style.transform = 'scaleX(' + all.toFixed(3) + ')';
-            document.getElementById('loadingText').textContent = all < 0.99 ? t('Loading the circuit… {percent}%', { percent: Math.round(all * 100) }) : t('Preparing the circuit…');
+            loadScreen.show(all * 0.55, all < 0.99 ? t('Loading the circuit… {percent}%', { percent: Math.round(all * 100) }) : t('Preparing the circuit…')); // 절반은 받는 일, 나머지는 준비하는 일이다
         }
 
         // ─── 차량 모델 (id → assets/Cars/opt/ 안의 파일 이름). tools/build-car.mjs로 만든다 ───
@@ -3156,7 +3161,7 @@
         // 트랙 + 기본 차량 미리 로드. 완료 시 로딩 화면 숨기고 닉네임 창 표시
         setTimeout(() => engineAudio.prepare()); // 서킷을 내려받는 동안
         const trackLoadPromise = loadTrackMap().catch((e) => { return null; });
-        const warm = (objects, hidden = false) => warmShaders(renderer, scene, camera, objects, { target: cinema.target, hidden, progress: v => { loadProgress.shaders = v; } });
+        const warm = (objects, hidden = false) => warmShaders(renderer, scene, camera, objects, { target: cinema.target, hidden, progress: v => { if (!shadersReady) loadScreen.show(0.66 + 0.24 * v); } });
         let hurry = false; // 차고에서 출발 버튼이 켜지기를 기다리는 사람이 있으면 매끄러움보다 빨리 끝내는 것이 먼저다
         const nextFrame = () => new Promise(done => setTimeout(done, hurry ? 0 : 24));
         /** 화면이 도는 동안에는 셰이더를 두세 개씩 나눠 준비한다. 한꺼번에 걸면 그래픽 쪽이 밀려 화면이 멈칫한다 */
@@ -3183,6 +3188,7 @@
             trackLoadPromise
         ]).then(async function () {
             loadedVehicleId = selectedVehicleId;
+            loadScreen.show(0.6, t('Preparing the circuit…'));
             // 하늘이 준비된 뒤에 셰이더를 만든다. 먼저 만들면 하늘이 비치기 시작할 때 전부 다시 만들게 된다
             if (!circuit.clearNight) await needSky();
             setWeather(0, circuit.clearNight);
@@ -3191,6 +3197,7 @@
             cinema.resize();
             const warming = Promise.all([warm([scene, ...(verge ? [verge.group] : [])]), cinema.warm(warmShaders)]).catch(() => {});
             await warming;
+            loadScreen.show(0.92);
             const shown = []; scene.traverseVisible(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) shown.push(o); });
             const lamps = document.getElementById('f1LightsOverlay');
             document.body.classList.add('racing', 'dress'); lamps.classList.remove('hidden'); buildF1LightsGrid(); minimap.draw([]); writeIntro(1);
@@ -3200,7 +3207,7 @@
             shadersReady = true;
             // 헬리콥터, 비, 불꽃처럼 나중에 나올 것은 첫 화면이 도는 동안 준비한다
             loadRivals().catch(() => {}).then(() => warmGently([scene])).then(() => rehearse(scene)).then(() => weather.prepare(warmShaders, nextFrame)).then(() => { if (!IS_TOUCH && !gameStarted && !navigator.connection?.saveData) ambience.prepare(); }).catch(error => console.warn('later things not ready', error));
-            if (loadingEl) loadingEl.style.display = 'none';
+            loadScreen.open();
             showNicknameScreen();
             // 서킷을 바꾸느라 다시 연 것이면 바로 차고로
             try { if (sessionStorage.getItem('f1_to_garage')) { sessionStorage.removeItem('f1_to_garage'); document.getElementById('nicknamePlayBtn').click(); } } catch (e) {}
@@ -4433,10 +4440,8 @@
                 const { points } = buildCircuit(id).line, xs = points.map(p => p[0]), zs = points.map(p => p[2]), x = Math.min(...xs), z = Math.min(...zs);
                 const travel = { id, title: t(id === 'spa' ? 'Heading to Spa' : 'Heading to the Coast'), text: t('Loading the circuit… {percent}%', { percent: 0 }), box: [x, z, Math.max(...xs) - x, Math.max(...zs) - z].map(Math.round).join(' '), shape: 'M' + points.filter((_, i) => i % 6 === 0).map(p => Math.round(p[0]) + ' ' + Math.round(p[2])).join('L') + 'Z' };
                 try { sessionStorage.setItem('f1_to_garage', JSON.stringify(travel)); } catch (e) {}
-                showTravel(travel);
                 // 사진을 받아 둔 뒤, 이동 화면이 그려지고 나서 새로 연다. 느린 통신에서는 기다리지 않는다
-                const photo = new Image(); photo.src = 'assets/circuits/' + id + '.webp';
-                return Promise.race([photo.decode().catch(() => {}), new Promise(done => setTimeout(done, 1500))]).then(() => setTimeout(() => location.reload(), 250));
+                return Promise.race([loadScreen.travel(travel), new Promise(done => setTimeout(done, 1500))]).then(() => setTimeout(() => location.reload(), 250));
             }
             worlds.set(circuit.id, keepWorld());
             changingTo = id;
