@@ -33,7 +33,7 @@ function rubberTexture(anisotropy) {
 }
 
 /** 자국 그림 모음 [u 시작, u 끝]. 세로로 이어진다. */
-const ART = { skid: [0.02, 0.23], solid: [0.27, 0.3], patch: [0.34, 0.62], crumbs: [0.66, 0.98] };
+const ART = { skid: [0.02, 0.23], tar: [0.3, 0.42], joint: [0.48, 0.6], crumbs: [0.66, 0.98] };
 function marksTexture(anisotropy) {
     const canvas = document.createElement('canvas'), W = 512, H = 512;
     canvas.width = W; canvas.height = H;
@@ -48,17 +48,18 @@ function marksTexture(anisotropy) {
     for (let i = 0; i < 240; i++) { // 노면의 굵은 알갱이 사이는 비어 있다
         g.clearRect(x + random() * w, random() * H, 1 + random() * 2, 2 + random() * 9);
     }
-    [x, w] = box([0.25, 0.32]);
-    g.fillStyle = '#000';
-    g.fillRect(x, 0, w, H);
-    [x, w] = box(ART.patch);
-    g.fillStyle = 'rgba(0,0,0,0.24)';
-    g.fillRect(x, 0, w, H);
-    g.strokeStyle = 'rgba(0,0,0,0.5)'; // 가장자리를 메운 타르
-    g.lineWidth = 4;
-    g.beginPath();
-    for (const side of [x + 2, x + w - 2]) { g.moveTo(side, 0); for (let y = 0; y <= H; y += 16) g.lineTo(side + (random() - 0.5) * 3, y); }
-    g.stroke();
+    // 틈을 메운 타르: 굵기가 들쭉날쭉하고 군데군데 닳아 끊긴다. joint는 메우지 않은 가는 이음매
+    for (const [art, thick, worn] of [[ART.tar, 0.5, 70], [ART.joint, 0.16, 150]]) {
+        [x, w] = box(art);
+        const phase = random() * 6;
+        for (let y = 0; y < H; y++) {
+            const turn = y / H * Math.PI * 2, half = w * thick / 2 * (1 + 0.22 * Math.sin(turn * 5 + phase) + 0.16 * Math.sin(turn * 13) + (random() - 0.5) * 0.3);
+            const mid = x + w / 2 + w * 0.07 * Math.sin(turn * 3 + phase);
+            g.fillStyle = `rgba(0,0,0,${0.72 + random() * 0.2})`;
+            g.fillRect(mid - half, y, half * 2, 1);
+        }
+        for (let i = 0; i < worn; i++) g.clearRect(x + random() * w, random() * H, 1 + random() * 3, 1 + random() * 5);
+    }
     [x, w] = box(ART.crumbs);
     for (let i = 0; i < 1500; i++) {
         const at = (random() + random() + random()) / 3;
@@ -66,6 +67,23 @@ function marksTexture(anisotropy) {
         g.fillRect(x + at * w, random() * H, 1 + random() * 2.4, 1 + random() * 3);
     }
     return textureOf(canvas, anisotropy);
+}
+
+/** 새로 깐 아스팔트의 알갱이. 사방으로 이어지는 TILE 크기의 그림이라 가까이에서도 뭉개지지 않는다 */
+const TILE = 7;
+function pavingTexture(anisotropy, size) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d'), random = randomFrom(17), image = g.createImageData(size, size), { data } = image, unit = size / 512;
+    for (let k = 3; k < data.length; k += 4) data[k] = 255 * (0.2 + random() * 0.16);
+    const dot = (x, y, r, alpha) => {
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 0.5) data[(((y + dy + size) % size) * size + (x + dx + size) % size) * 4 + 3] = 255 * alpha;
+    };
+    for (let i = 0; i < 9000 * unit * unit; i++) dot(Math.floor(random() * size), Math.floor(random() * size), random() < 0.3 * unit ? 2 : 1, random() < 0.42 ? random() * 0.12 : 0.36 + random() * 0.3);
+    g.putImageData(image, 0, 0);
+    const map = textureOf(canvas, anisotropy);
+    map.wrapS = THREE.RepeatWrapping;
+    return map;
 }
 
 /** 노면에 붙는 띠들을 모아 메시 하나로 만든다. */
@@ -101,16 +119,91 @@ class Strips {
         this.add(rows);
     }
 
-    mesh(map, order) {
+    /** 길 위의 점 [s, lateral, alpha]을 차례로 잇는 가는 띠. 가로지르거나 비스듬해도 된다 */
+    ribbon(path, width, art, repeat, v = 0) {
+        const rows = path.map(([s, lateral, alpha], i) => {
+            const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+            const ds = -(b[1] - a[1]) / long * width / 2, dl = (b[0] - a[0]) / long * width / 2;
+            if (i) v += Math.hypot(s - path[i - 1][0], lateral - path[i - 1][1]) / repeat;
+            return [this.point(s - ds, lateral - dl, art[0], v, alpha), this.point(s + ds, lateral + dl, art[1], v, alpha)];
+        });
+        for (let i = 1; i < rows.length; i++) { const [a, b] = rows[i - 1], [c, d] = rows[i]; this.index.push(a, b, c, b, d, c); }
+    }
+
+    /** near: 노면과 겹쳐 깜빡이지 않게 앞으로 당겨 그리는 정도 */
+    mesh(map, order, near = order) {
         const geometry = new THREE.BufferGeometry();
         for (const [name, size] of [['position', 3], ['uv', 2], ['color', 4]]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(this[name], size));
         geometry.setIndex(this.index);
         const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
             map, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-            polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order,
+            polygonOffset: true, polygonOffsetFactor: -near, polygonOffsetUnits: -near,
         }));
         mesh.renderOrder = order;
         return mesh;
+    }
+}
+
+/** 노면의 왼쪽 끝(0)에서 오른쪽 끝(1)까지의 옆 위치. 끝이 뚝뚝 바뀌는 곳은 고르게 펴서 이음매가 꺾이지 않게 한다 */
+export function acrossRoad(line) {
+    const n = line.count, SPAN = 4, smooth = side => line.points.map((_, i) => { let sum = 0; for (let k = -SPAN; k <= SPAN; k++) sum += line.points[(i + k + n) % n][side]; return sum / (SPAN * 2 + 1); });
+    const lefts = smooth(3), rights = smooth(4);
+    return (s, f) => {
+        s = line.wrap(s);
+        const i = line.indexAt(s), j = (i + 1) % n, t = (s - line.dist[i]) / (line.dist[i + 1] - line.dist[i]);
+        const left = lefts[i] + (lefts[j] - lefts[i]) * t, right = rights[i] + (rights[j] - rights[i]) * t;
+        return f * (left + right) - left;
+    };
+}
+
+/** 고쳐 깐 자리 하나: s부터 long만큼, 노면 너비의 f0~f1. skew: 끝이 비스듬한 정도 */
+export function repairs(length, random) {
+    const jobs = [];
+    for (let s = 70; s < length - 330; s += 60 + random() * 190) {
+        const kind = random(), skew = (random() - 0.5) * 2.4;
+        if (kind < 0.24) { jobs.push({ s, long: 90 + random() * 170, f0: 0, f1: 1, tone: 0.6 + random() * 0.4, skew }); s += 200; } // 길 전체를 새로 깐 구간
+        else if (kind < 0.7) { const f = random() < 0.5 ? 0 : 1 / 3, two = random() < 0.4; jobs.push({ s, long: 50 + random() * 120, f0: f, f1: f + (two ? 2 : 1) / 3, tone: 0.55 + random() * 0.45, skew: skew * 0.5 }); s += 80; } // 포장 폭 하나나 둘
+        else { const f = 0.08 + random() * 0.66; jobs.push({ s, long: 7 + random() * 15, f0: f, f1: f + 0.1 + random() * 0.12, tone: 0.7 + random() * 0.35, skew: 0 }); } // 작은 보수
+    }
+    return jobs;
+}
+
+/** 새로 깐 아스팔트, 포장 폭 사이의 이음매, 타르로 메운 금 */
+function pave(line, paving, marks, { random, lite }) {
+    const across = acrossRoad(line), wear = (a, b) => a + random() * (b - a);
+    for (const { s, long, f0, f1, tone, skew } of repairs(line.length, random)) {
+        const rows = [], n = Math.ceil(long / (lite ? 14 : 8)), wide = f1 - f0, cols = Math.max(2, Math.round(wide * (lite ? 4 : 8)));
+        const end = (f, t) => s + long * t + skew * (f - f0) / wide;
+        for (let i = 0; i <= n; i++) for (let c = 0; c <= cols; c++) {
+            const f = f0 + wide * c / cols, at = end(f, i / n), lat = across(at, f);
+            rows.push(paving.point(at, lat, lat / TILE, at / TILE, tone * wear(0.68, 1)));
+            if (i && c) { const here = rows.length - 1, back = here - cols - 1, [p, q, u, v] = [rows[back - 1], rows[back], rows[here - 1], rows[here]]; paving.index.push(p, q, u, q, v, u); }
+        }
+        const seam = Math.min(0.5, tone * 0.6);
+        for (const t of [0, 1]) marks.ribbon(Array.from({ length: cols + 1 }, (_, c) => { const f = f0 + wide * c / cols, at = end(f, t); return [at, across(at, f), seam * wear(0.6, 1)]; }), 0.36, ART.tar, 9, random());
+        for (const f of [f0, f1]) if (f > 0.02 && f < 0.98) marks.ribbon(Array.from({ length: n + 1 }, (_, i) => { const at = end(f, i / n); return [at, across(at, f), seam * wear(0.45, 0.95)]; }), 0.32, ART.tar, 9, random());
+    }
+    // 포장 폭 사이의 이음매는 한 바퀴 내내 이어지고, 군데군데 옅어진다
+    for (const f of [1 / 3, 2 / 3]) {
+        const path = [], step = lite ? 18 : 10, n = Math.ceil(line.length / step);
+        let tone = 0.4;
+        for (let i = 0; i <= n; i++) { tone = Math.max(0.12, Math.min(0.75, tone + (random() - 0.5) * 0.22)); const s = Math.min(line.length - 0.01, i * step); path.push([s, across(s, f), tone]); }
+        marks.ribbon(path, 0.6, ART.joint, 12);
+    }
+    // 금을 따라 구불구불 메운 타르. 몇 줄씩 모여 있다
+    for (let s = 150; s < line.length - 150; s += 130 + random() * (lite ? 520 : 330)) {
+        for (let k = 1 + Math.floor(random() * 2.6); k > 0; k--) {
+            const path = [], cross = random() < 0.3, dark = wear(0.25, 0.5), step = 1.5, n = Math.round(cross ? wear(5, 12) : wear(8, 24));
+            let at = s + random() * 60, f = wear(0.08, 0.92), lat = across(at, f), turn = cross ? (random() < 0.5 ? -1.4 : 1.4) : (random() - 0.5) * 0.5;
+            const home = turn;
+            for (let i = 0; i <= n; i++) {
+                if (lat < across(at, 0.03) || lat > across(at, 0.97)) break;
+                path.push([at, lat, dark * Math.min(1, i / 3, (n - i) / 3)]);
+                turn += (random() - 0.5) * 0.42 + (home - turn) * 0.2;
+                at += Math.cos(turn) * step; lat += Math.sin(turn) * step;
+            }
+            if (path.length > 2) marks.ribbon(path, 0.2, ART.tar, 6, random());
+        }
     }
 }
 
@@ -161,15 +254,9 @@ export function wearRoad(line, heightAt, { anisotropy, lite }) {
             run = null;
         }
     }
-    // 덧댄 아스팔트와 포장 이음매
-    for (let s = 60; s < line.length - 60; s += 110 + random() * 260) {
-        const { 3: left, 4: right } = line.points[line.indexAt(s)];
-        const width = 3 + random() * 5, long = 9 + random() * 34, lat = -left + width / 2 + random() * Math.max(0, left + right - width), dark = 0.55 + random() * 0.45;
-        marks.strip(s, long, width, ART.patch, { lateral: () => lat, alpha: () => dark });
-        for (const at of [s, s + long]) marks.strip(at - 0.09, 0.18, width, ART.solid, { lateral: () => lat, alpha: () => dark * 0.5 });
-        if (random() < 0.45) marks.strip(s + long + 25, 0.13, left + right, ART.solid, { lateral: () => (right - left) / 2, alpha: () => 0.3 });
-    }
+    const paving = new Strips(line, heightAt, 0.05);
+    pave(line, paving, marks, { random, lite });
     const group = new THREE.Group();
-    group.add(rubber.mesh(rubberTexture(anisotropy), 1), marks.mesh(marksTexture(anisotropy), 2));
+    group.add(paving.mesh(pavingTexture(anisotropy, lite ? 256 : 512), 1, 2), rubber.mesh(rubberTexture(anisotropy), 1), marks.mesh(marksTexture(anisotropy), 2));
     return group;
 }
