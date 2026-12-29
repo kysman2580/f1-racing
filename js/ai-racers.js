@@ -100,6 +100,8 @@ export class AIRacers {
                 spin: null,  // 스핀 중이면 { time, dir, out }
                 yaw: 0,      // 스핀으로 돌아간 각도
                 dodging: null, // 비켜 가고 있는 앞차
+                aim: 0,      // 비켜 가려고 정한 자리
+                doubt: 0,    // 다른 자리가 나아 보인 지 지난 시간(초)
                 side: 0,     // 옆으로 움직이는 속도
                 view: null,  // 화면에 보일 자세(관성이 있는 값)
             };
@@ -164,14 +166,19 @@ export class AIRacers {
                 }
                 if (gap <= 0 || gap > 14 + car.speed * 0.8) continue;
                 const side = car.lateral - o.lateral;
-                if (plan !== 'mistake' && (!yellow || o.spin) && gap < nearest && o.speed < car.speed + 6 && Math.abs(side) < width + (car.dodging === o ? 4 : 2)) { // 비키기 시작했으면 지나갈 때까지 비켜 있다. 거리가 벌어졌다고 바로 돌아오면 좌우로 흔들린다
-                    nearest = gap; dodging = o;
-                    const goRight = o.lateral + width + 2.5, goLeft = o.lateral - width - 2.5;
-                    const canRight = goRight <= right, canLeft = goLeft >= -left;
-                    // 코너가 다가오면 안쪽을 노리고, 아니면 가까운 쪽으로 비킨다.
-                    const preferRight = inside && !inCorner ? inside > 0 : side >= 0;
-                    if (canRight && (preferRight || !canLeft)) wanted = goRight;
-                    else if (canLeft) wanted = goLeft;
+                if (plan !== 'mistake' && (!yellow || o.spin) && o.speed < car.speed + 6) {
+                    // 비켜 가려고 정한 자리를 지킨다. 앞차가 조금 흔들리거나 거리가 벌어질 때마다 다시 정하면 좌우로 흔들린다
+                    const keep = Math.max(-left, Math.min(right, car.aim)), spare = Math.abs(keep - o.lateral) - width, settled = car.dodging === o && spare > 0.9 && spare < 6 && Math.sign(keep - o.lateral) === Math.sign(side);
+                    if (gap < nearest && Math.abs(side) < width + 2) {
+                        nearest = gap; dodging = o;
+                        const goRight = o.lateral + width + 2.5, goLeft = o.lateral - width - 2.5;
+                        const canRight = goRight <= right, canLeft = goLeft >= -left;
+                        // 코너가 다가오면 안쪽을 노리고, 아니면 가까운 쪽으로 비킨다.
+                        const preferRight = inside && !inCorner ? inside > 0 : side >= 0;
+                        if (settled) wanted = keep;
+                        else if (canRight && (preferRight || !canLeft)) wanted = goRight;
+                        else if (canLeft) wanted = goLeft;
+                    } else if (settled && nearest === Infinity) { wanted = keep; dodging = o; } // 이미 비켜선 차보다 지금 막고 있는 차가 먼저다
                 }
                 if (Math.abs(side) < width) {
                     // 앞차에 닿기 전에 속도를 맞출 수 있을 만큼만 낸다.
@@ -179,7 +186,11 @@ export class AIRacers {
                     target = Math.min(target, room > 0 ? Math.sqrt(o.speed ** 2 + 2 * BRAKE * 0.7 * room) : o.speed * 0.95);
                 }
             }
-            car.dodging = dodging;
+            // 앞이 막히지 않았으면, 다른 자리가 잠깐이 아니라 계속 나을 때만 옮긴다
+            if (Math.abs(wanted - car.aim) < (dodging ? 0.9 : 0.2)) { wanted = car.aim; car.doubt = 0; }
+            else if (nearest > 25 && (car.doubt += dt) < 0.3) { wanted = car.aim; dodging = car.dodging; }
+            else car.doubt = 0;
+            car.dodging = dodging; car.aim = wanted;
             // 옆 차가 비켜 주기 전에는 연석을 밟더라도 안으로 밀고 들어가지 않는다.
             const lo = Math.min(-left, Math.max(car.lateral, laneMax)), hi = Math.max(right, Math.min(car.lateral, laneMin));
             car.lane += (Math.max(lo, Math.min(hi, Math.max(laneMin, Math.min(laneMax, wanted)))) - car.lane) * Math.min(1, dt * (beside ? 6 : 2));

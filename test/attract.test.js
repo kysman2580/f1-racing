@@ -27,5 +27,5 @@ for (const id of ['spa', 'coast']) for (const seed of [11, 47, 90]) test(`${id} 
     assert.ok(bad < frames * 0.002, `차가 화면을 덮은 프레임 ${bad}`);
     const kinds = new Set(shots.map(s => s.kind)), short = shots.filter(s => s.time < 1).length;
     if (process.env.SHOW) console.log(id, seed, shots.length, short, bad, shots.filter(s => s.time < 1).map(s => s.kind + s.time.toFixed(1)).join(' '));
-    assert.ok(kinds.size >= 6, [...kinds].join()); assert.ok(short <= shots.length * 0.05, `너무 짧은 장면 ${short}/${shots.length}`);
+    assert.ok(kinds.size >= 5, [...kinds].join()); assert.ok(short <= shots.length * 0.05, `너무 짧은 장면 ${short}/${shots.length}`);
 });

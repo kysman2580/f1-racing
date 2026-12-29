@@ -3,6 +3,7 @@ import * as THREE from 'three';
 /** 거울에서는 알아보기 어려운 건물과 철조망 기둥 */
 const SKIP = /bldg|bldn|brkhs|tent|fncposts|gurder|concrt|mtla/i;
 const SKY = new THREE.Color(0x9cc3e6);
+const WIDE = Math.tan(41 * Math.PI / 180); // 가로로 82도
 const _offset = new THREE.Vector3(), _clear = new THREE.Color();
 
 /** 거울에 비칠 뒤쪽 화면과, 버튼을 누르는 동안의 뒤돌아보기 */
@@ -17,6 +18,7 @@ export class RearView {
         this.mirror = new THREE.PerspectiveCamera(15, 5.8, 0.5, 1100);
         this.behind = new THREE.PerspectiveCamera(66, 1, 0.5, 90000);
         this.behind.layers.enable(1);
+        this.steady = null; // 뒤돌아보는 동안의 방향. 차의 잔떨림을 거른다
     }
 
     /** 모델은 +z가 앞이고 카메라는 -z를 보므로, 차와 같은 방향이면 뒤를 본다. */
@@ -55,11 +57,14 @@ export class RearView {
         for (const m of this.skipped) m.visible = true;
     }
 
-    /** 뒷날개 위에서 뒤를 본다. */
-    renderBehind(scene, car, aspect) {
-        this.behind.aspect = aspect;
+    /** 뒷날개 위에서 뒤를 본다. 넓은 화면에서도 뒤차가 작아지지 않게 가로로 보는 폭을 맞춘다. dt: 앞 화면에서 지난 시간 */
+    renderBehind(scene, car, aspect, dt) {
+        this.behind.aspect = aspect; this.behind.fov = Math.min(56, 2 * Math.atan(WIDE / aspect) * 180 / Math.PI);
         this.behind.updateProjectionMatrix();
-        this.place(this.behind, car, 2.3, -2.2);
+        this.place(this.behind, car, 2.2, -2.9);
+        // 뒤차는 멀리 있어 내 차가 조금만 틀어져도 화면에서 크게 흔들린다. 방향만 한 박자 늦게 따라간다
+        if (!this.steady || this.steady.angleTo(this.behind.quaternion) > 0.5) this.steady = this.behind.quaternion.clone();
+        else this.behind.quaternion.copy(this.steady.slerp(this.behind.quaternion, 1 - Math.exp(-dt * 7)));
         this.renderer.render(scene, this.behind);
     }
 }

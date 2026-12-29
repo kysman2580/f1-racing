@@ -713,13 +713,14 @@
         /** 등이 모두 꺼지고 화면이 걷힌다 */
         open() {
             document.querySelectorAll('#loadLights i').forEach(light => light.classList.remove('on'));
-            this.el.classList.add('done'); setTimeout(() => { this.el.style.display = 'none'; }, 700);
+            this.el.classList.add('done'); this.closing = setTimeout(() => { this.el.style.display = 'none'; }, 700);
         },
-        /** 휴대폰에서 서킷을 바꾸면 페이지를 새로 연다. 열리기 전과 후에 같은 화면을 보여 이어지게 한다 */
+        /** 휴대폰에서 서킷을 처음 바꿀 때. 페이지를 새로 여는 기기에서는 열리기 전과 후에 같은 화면을 보여 이어지게 한다 */
         travel({ id, title, text, shape, box }) {
             this.el.querySelector('#travel b').textContent = title;
             this.el.querySelector('#travel svg').setAttribute('viewBox', box);
             this.el.querySelector('#travel path').setAttribute('d', shape);
+            clearTimeout(this.closing); document.getElementById('loadPhoto').classList.remove('ready');
             this.at = 0; this.show(0, text);
             this.el.classList.remove('done'); this.el.classList.add('travel'); this.el.style.display = '';
             return this.photo(id);
@@ -1211,6 +1212,7 @@
     import { bareGrip, COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
     import { RoadMap } from './js/road-map.js';
+    import { WorldKeeper } from './js/world-keeper.js';
     import { drawSectors } from './js/sector-map.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
@@ -1312,7 +1314,11 @@
         renderer.toneMappingExposure = 1.1;
         document.body.appendChild(renderer.domElement);
         // 휴대폰은 메모리가 모자라거나 다른 앱에 오래 다녀오면 그래픽을 꺼 버린다. 그대로 두면 빈 화면만 남으므로, 다시 보일 때 새로 연다
+        const keeper = new WorldKeeper(localStorage, IS_TOUCH);
+        window.addEventListener('pagehide', () => keeper.leave());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) keeper.leave(); else keeper.back(); });
         renderer.domElement.addEventListener('webglcontextlost', () => {
+            keeper.refuse();
             const reopen = () => {
                 if (document.hidden) return;
                 try { if (Date.now() - Number(sessionStorage.getItem('f1_reopened')) < 30000) return; sessionStorage.setItem('f1_reopened', Date.now()); } catch (e) { return; } // 열자마자 또 꺼지면 되풀이하지 않는다
@@ -2024,10 +2030,10 @@
         let playerLook = null, driverHelmet = null, playerDetail = null, playerModel = null, onboard = null; // onboard: 머리 위 카메라에서 보이는 드라이버
         const carDetails = new WeakMap(), detailOf = model => carDetails.get(model) || carDetails.set(model, new CarDetail(model, rehearse)).get(model);
         /** 차마다 화면에 보이는 크기에 맞는 모형을 쓴다. 차고와 중계 장면에서는 더 곱게 */
-        function matchCarDetail(close) {
+        function matchCarDetail(close, eye) {
             const pixels = cinema.view.y;
-            playerDetail?.update(camera, pixels, close ? 0.9 : 2);
-            rivalDetails.forEach((d, i) => rivalCars[i].visible && d.update(camera, pixels, close ? 1.5 : 3));
+            playerDetail?.update(eye, pixels, close ? 0.9 : 2);
+            rivalDetails.forEach((d, i) => rivalCars[i].visible && d.update(eye, pixels, close ? 1.5 : 3));
         }
         let carLoadToken = 0;
         const readyCars = new Map(); // id → 셰이더까지 준비된 차. 한 번 만들면 다시 쓴다
@@ -4509,14 +4515,17 @@
             if (id === circuit.id || changingTo) return;
             chooseCircuit(id);
             history.replaceState(null, '', location.pathname);
-            // 휴대폰은 메모리가 적어 두 서킷을 함께 두지 않고 새로 연다
-            if (IS_TOUCH) {
+            // 휴대폰에서 처음 가는 서킷은 만드는 동안 이동 화면을 보여 준다. 두 서킷을 함께 들 메모리가 없는 기기는 페이지를 새로 연다
+            const moving = IS_TOUCH && !worlds.has(id);
+            if (moving) {
                 changingTo = id;
                 const { points } = buildCircuit(id).line, xs = points.map(p => p[0]), zs = points.map(p => p[2]), x = Math.min(...xs), z = Math.min(...zs);
                 const travel = { id, title: t(id === 'spa' ? 'Heading to Spa' : 'Heading to the Coast'), text: t('Loading the circuit… {percent}%', { percent: 0 }), box: [x, z, Math.max(...xs) - x, Math.max(...zs) - z].map(Math.round).join(' '), shape: 'M' + points.filter((_, i) => i % 6 === 0).map(p => Math.round(p[0]) + ' ' + Math.round(p[2])).join('L') + 'Z' };
-                try { sessionStorage.setItem('f1_to_garage', JSON.stringify(travel)); } catch (e) {}
-                // 사진을 받아 둔 뒤, 이동 화면이 그려지고 나서 새로 연다. 느린 통신에서는 기다리지 않는다
-                return Promise.race([loadScreen.travel(travel), new Promise(done => setTimeout(done, 1500))]).then(() => setTimeout(() => location.reload(), 250));
+                try { sessionStorage.setItem('f1_to_garage', JSON.stringify(travel)); } catch (e) {} // 만들다가 페이지가 닫혀도 고른 서킷의 차고로 이어진다
+                // 사진을 받아 둔 뒤, 이동 화면이 그려지고 나서 시작한다. 느린 통신에서는 기다리지 않는다
+                await Promise.race([loadScreen.travel(travel), new Promise(done => setTimeout(done, 1500))]);
+                await new Promise(done => setTimeout(done, 250));
+                if (!keeper.allowed) return location.reload();
             }
             worlds.set(circuit.id, keepWorld());
             changingTo = id;
@@ -4524,16 +4533,19 @@
             try {
                 if (!worlds.has(id)) {
                     await new Promise(done => setTimeout(done, 60)); // 버튼이 눌린 모습부터 보여준다
+                    keeper.hold();
                     worlds.set(id, await raiseWorld(id));
                 }
                 showWorld(worlds.get(id));
             } catch (err) {
+                if (moving) { keeper.refuse(); return location.reload(); }
                 console.error('circuit change failed', err);
                 chooseCircuit(circuit.id);
                 showToast(t('Load failed. Refresh (F5) to retry.'));
             }
             changingTo = null;
             markCircuit(); updateGarage();
+            if (moving) { try { sessionStorage.removeItem('f1_to_garage'); } catch (e) {} loadScreen.show(1); await new Promise(done => setTimeout(done, 120)); loadScreen.open(); }
         }
         markCircuit();
         for (const b of document.querySelectorAll('#circuitOption button')) {
@@ -4790,9 +4802,10 @@
             wasAloft = aloft;
             const near = driving && !inCockpit && (seenView === 'T-cam' || flight.time !== Infinity) ? 0.62 : 1;
             if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
-            matchCarDetail(!driving || !!director.scene);
-            if (lookingBack) rearView.renderBehind(scene, player, camera.aspect);
+            matchCarDetail(!driving || !!director.scene || lookingBack, lookingBack ? rearView.behind : camera);
+            if (lookingBack) rearView.renderBehind(scene, player, camera.aspect, dt);
             else {
+                rearView.steady = null;
                 if (inCockpit) rearView.renderMirror(scene, player, resolution.shown > 2);
                 renderer.render(scene, camera);
             }
@@ -4800,7 +4813,7 @@
             else {
                 const still = feel.calm || paused || !driving || director.scene || !resolution.tier.blur, show = menuMode === 'start' && !feel.calm && resolution.tier.blur && filming(dt);
                 if (show) cinema.travel(camera, _motion, onScreen(), weather.night < 0.5 ? SUN_DIRECTION : null, { fan: weather.night > 0.5 ? 2.4 : 0, pan: _pan, far: 520 });
-                else cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null, { fan: weather.night > 0.5 ? 2.4 : 0 });
+                else cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(lookingBack ? 170 : 70), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null, { fan: weather.night > 0.5 ? 2.4 : 0, far: lookingBack ? 170 : 70 });
                 cinema.end({ night: weather.night, fair: 1 - weather.wet, time: now / 1000 });
             }
             if (inCockpit && !lookingBack) {
@@ -4831,9 +4844,9 @@
         }
 
         /** 나와 비슷한 빠르기로 가까이 달리는 차들. 배경이 흘러도 이 차들은 또렷하다 */
-        function alongside() {
+        function alongside(reach) {
             const from = camera.position, mine = Math.abs(playerPhysics.speed) * 60;
-            const near = (racers ? racers.cars : []).map((c, i) => ({ body: rivalCars[i], size: boxOf(AI_CARS[i]), far: rivalCars[i] ? rivalCars[i].position.distanceTo(from) : Infinity, apart: Math.abs(c.speed - mine) })).filter(c => c.far < 70 && c.apart < mine * 0.5).sort((a, b) => a.far - b.far);
+            const near = (racers ? racers.cars : []).map((c, i) => ({ body: rivalCars[i], size: boxOf(AI_CARS[i]), far: rivalCars[i] ? rivalCars[i].position.distanceTo(from) : Infinity, apart: Math.abs(c.speed - mine) })).filter(c => c.far < reach && c.apart < mine * 0.5).sort((a, b) => a.far - b.far);
             return insideNow() ? near : [{ body: player, size: boxOf(selectedVehicleId) }, ...near];
         }
 
