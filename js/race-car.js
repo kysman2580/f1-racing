@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createDecals } from './livery.js';
 import { contactShadow } from './car-look.js';
 import { LIVERIES } from './car-liveries.js';
+import { FEW } from './nearest-lamps.js';
+import { LAMP_HEAD, LAMP_LIGHT, floodlight, lampShadows } from './floodlit.js';
 import { useShade } from './shade.js';
 import { NIGHT, WET } from './track-look.js';
 
@@ -101,6 +103,7 @@ uniform sampler2D uDecal, uWeave, uSidewall;
 varying vec3 vAt, vWay;
 varying vec4 vInfo;
 varying float vSky;
+${LAMP_HEAD}
 float carOpen, carCoat, carGlow = 0.0;
 float past(float d) { float w = fwidth(d) * 0.75 + 0.00005; return smoothstep(-w, w, d); }
 /** 글자 그림에서 box(왼쪽, 위, 오른쪽, 아래) 안의 at 자리를 읽는다. down: 그림에서 이 칸이 시작하는 높이 */
@@ -216,7 +219,7 @@ function materialFor(kind, uniforms, lite, id) {
                 reflectedLight.indirectSpecular *= shine * (0.3 + 0.7 * vSky) * (1.0 - mix(0.05, 0.5, smoothstep(0.15, 0.75, saturate(dot(geometry.normal, geometry.viewDir)))) * step(vInfo.g, 0.0137) * (1.0 - uNight) * (1.0 - uStudio)); // 한낮의 흰 구름이 도장 색을 덮지 않게 마주 보는 면만 누른다. 비스듬한 면에는 하늘과 숲이 또렷이 비친다
                 reflectedLight.indirectDiffuse *= 0.62 + 0.38 * vSky;
                 reflectedLight.directSpecular *= vSky; reflectedLight.directDiffuse *= 0.15 + 0.85 * vSky;
-                reflectedLight.directDiffuse *= smoothstep(-0.15, 0.6, carOpen);`);
+                reflectedLight.directDiffuse *= smoothstep(-0.15, 0.6, carOpen);${LAMP_LIGHT}`);
     };
     material.defines = { ...material.defines, ...(wheel ? { CAR_WHEEL: '' } : {}) };
     material.customProgramCacheKey = () => 'race-car-' + kind + lite + (wheel ? '' : id);
@@ -253,7 +256,7 @@ export function dressRaceCar(car, id, { lite }) {
     const decals = createDecals(id);
     const uniforms = {
         uBase: colour(paint.base), uWave: colour(paint.wave), uLine: colour(paint.line), uAccent: colour(paint.accent), uRim: colour(paint.rim), uBand: colour(paint.band), uPlate: colour(paint.plate), uGround: { value: ground },
-        uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSideBox: { value: decals.side }, uTopBox: { value: decals.top }, uDecalScale: { value: decals.scale }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall },
+        uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSideBox: { value: decals.side }, uTopBox: { value: decals.top }, uDecalScale: { value: decals.scale }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall }, uLamps: { value: Array.from({ length: FEW }, () => new THREE.Vector4()) },
     };
     shell.material = fittings.material = materialFor('body', uniforms, lite, id);
     const roll = new THREE.Vector2(), whirl = { value: 0 };
@@ -263,9 +266,16 @@ export function dressRaceCar(car, id, { lite }) {
         screen.renderOrder = 2;
     }
     const discs = whirlDiscs(wheels, seats, radius, uniforms.uRim.value.toArray()); car.add(...discs);
-    let spin = 0, turn = 0;
+    const shadow = contactShadow(); let spin = 0, turn = 0, cast = null;
     return {
-        shadow: contactShadow(),
+        shadow,
+        /** 그림자를 차의 크기(폭, 길이)에 맞춘다 */
+        fit(wide, long) {
+            shadow.scale.set(wide * 1.25, long * 1.12, 1);
+            cast = lampShadows(wide / 2); cast.mesh.scale.set(1 / shadow.scale.x, 1 / shadow.scale.y, 1); shadow.add(cast.mesh);
+        },
+        /** 밤의 조명탑이 비추는 모습. car: 차를 담은 그룹 */
+        floodlight(car, weather, near) { floodlight(car, weather, uniforms.uLamps.value, cast, near); },
         update(dt, { speed, steer = 0, heat = 0, size = 8, near = true }) {
             const rate = speed / (radius[0] / LENGTH * size);
             spin = (spin + Math.sign(rate) * Math.min(38, Math.abs(rate)) * dt) % (Math.PI * 2);

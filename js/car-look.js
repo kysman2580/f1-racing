@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/** 그림자가 어둡게 한 만큼을 버퍼의 알파에 적어 둔다. 움직임의 흐림이 그림자와 노면을 나누어 본다(js/cinema.js의 lit) */
+export const NOTED = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+
 let shadowTexture = null;
 /** 해 그림자를 해의 반대쪽으로 옮긴다. sun이 없으면 끈다 */
 export function sunShadow(shadow, heading, sun) {
@@ -33,7 +36,7 @@ export function contactShadow() {
         shadowTexture = new THREE.CanvasTexture(canvas);
     }
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
-        map: shadowTexture, transparent: true, depthWrite: false, toneMapped: false,
+        ...NOTED, map: shadowTexture, transparent: true, depthWrite: false, toneMapped: false,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     mesh.rotation.x = -Math.PI / 2;

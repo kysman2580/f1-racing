@@ -1423,8 +1423,8 @@
                     }
                 }
             });
-            const { shadow } = gltfScene.userData.look;
-            shadow.scale.set(size.z * scale * 1.25, targetSize * 1.12, 1);
+            const { look } = gltfScene.userData, { shadow } = look;
+            look.fit(size.z * scale, targetSize);
             shadow.position.y = -PLAYER_HEIGHT_ABOVE_TRACK + 0.06;
             return gltfScene;
         }
@@ -4652,6 +4652,8 @@
             const lowSun = !resolution.tier.shadow && weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null;
             if (playerLook?.shadow) sunShadow(playerLook.shadow, player.rotation.y, lowSun);
             rivalLooks.forEach((look, i) => rivalCars[i] && sunShadow(look.shadow, rivalCars[i].rotation.y, lowSun));
+            playerLook?.floodlight(player, weather, true);
+            rivalLooks.forEach((look, i) => rivalCars[i]?.visible && look.floodlight(rivalCars[i], weather, rivalCars[i].position.distanceTo(camera.position) < 110));
             coast?.update(now / 1000, scene.fog, directionalLight, ambientLight, camera.position);
             trackside?.update(now / 1000, screenRows, screenNote, camera.position);
             trackside?.start?.show(lights && !lightsOutHappened ? Math.min(F1_LIGHTS_COLS, lights.step) : 0);
@@ -4685,7 +4687,7 @@
             if (!film) cinema.show();
             else {
                 const still = feel.calm || paused || !driving || director.scene || !resolution.tier.blur;
-                cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null);
+                cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null, weather.night > 0.5 ? 2.4 : 0);
                 cinema.end({ night: weather.night, fair: 1 - weather.wet, time: now / 1000 });
             }
             if (inCockpit && !lookingBack) {
