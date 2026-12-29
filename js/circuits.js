@@ -2,12 +2,12 @@ import { TRACK_PATH } from './track-path.js';
 import { coastPath, pitRoad } from './coast-path.js';
 import { PIT_ENTRY_S, PIT_EXIT_S, PIT_PATH } from './pit-path.js';
 import { SPA_EDGES } from './spa-edges.js';
-import { TrackLine } from './track-line.js';
+import { TrackLine, unround } from './track-line.js';
 
 // 서킷 목록. 차고에서 바꾸면 PC는 그 자리에서 갈아 끼우고, 휴대폰은 메모리를 아끼려고 페이지를 새로 연다.
 
 function spa() {
-    const line = new TrackLine(TRACK_PATH), start = { x: 1909.4692459009184, z: 1835.2055302532408 };
+    const line = new TrackLine(unround(TRACK_PATH)), start = { x: 1909.4692459009184, z: 1835.2055302532408 };
     return {
         id: 'spa', name: 'Spa-Francorchamps', line,
         start: { x: 1908.6024632831025, z: 1844.1873402258923, rotation: -1.57 + Math.PI },

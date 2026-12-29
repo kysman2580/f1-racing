@@ -1,5 +1,16 @@
 // 레이싱 라인 위의 위치 계산과 AI 속도 프로필. 렌더링과 무관하다.
 
+/** 반올림해 적어 둔 점들을 반올림한 오차 안에서만 옮겨 매끄럽게 잇는다. 그대로 두면 점을 지날 때마다 차와 카메라가 좌우로 떨린다. error: 값마다의 오차 */
+export function unround(points, error = [0.05, 0.005, 0.05]) {
+    const n = points.length; let now = points.map(p => [...p]);
+    for (let round = 0; round < 80; round++) now = now.map((p, i) => {
+        const a = now[(i - 2 + n) % n], b = now[(i - 1 + n) % n], c = now[(i + 1) % n], d = now[(i + 2) % n], next = [...p];
+        for (let k = 0; k < 3; k++) { const smooth = (4 * (b[k] + c[k]) - a[k] - d[k]) / 6, was = points[i][k]; next[k] = Math.max(was - error[k], Math.min(was + error[k], (p[k] + smooth) / 2)); }
+        return next;
+    });
+    return now;
+}
+
 export class TrackLine {
     constructor(points) {
         this.points = points;

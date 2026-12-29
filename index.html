@@ -1311,6 +1311,15 @@
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.1;
         document.body.appendChild(renderer.domElement);
+        // 휴대폰은 메모리가 모자라거나 다른 앱에 오래 다녀오면 그래픽을 꺼 버린다. 그대로 두면 빈 화면만 남으므로, 다시 보일 때 새로 연다
+        renderer.domElement.addEventListener('webglcontextlost', () => {
+            const reopen = () => {
+                if (document.hidden) return;
+                try { if (Date.now() - Number(sessionStorage.getItem('f1_reopened')) < 30000) return; sessionStorage.setItem('f1_reopened', Date.now()); } catch (e) { return; } // 열자마자 또 꺼지면 되풀이하지 않는다
+                location.reload();
+            };
+            reopen(); document.addEventListener('visibilitychange', reopen);
+        });
         const rehearsal = new Rehearsal(renderer);
 
         // PBR 환경맵 (차량에만 적용). scene.environment 쓰면 스카이박스/배경까지 바뀌므로 차량 머티리얼에만 envMap 지정
