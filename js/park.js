@@ -1,5 +1,7 @@
+import * as THREE from 'three';
+import { drawHedge, growHedge } from './hedge.js';
 import { follow, SITES } from './park-plan.js';
-import { Pile, paint, randomFrom } from './pile.js';
+import { Pile, canvasMap, paint, randomFrom } from './pile.js';
 
 // 해안 서킷 안쪽의 공원과 마당: 산책로와 등, 구난 차고지, 중계차 마당, 주차장, 의료 대기소. 자리는 js/park-plan.js.
 // 곳마다 메시 두세 개로 합쳐 그리고, 불빛은 미리 굽는 지도(pool)와 점(lamp)이라 켜진 등이 늘어도 매 프레임의 일은 같다.
@@ -8,8 +10,8 @@ const STEEL = [0.2, 0.215, 0.235], DARK = [0.03, 0.032, 0.038], PALE = [0.6, 0.6
 const LIT = [4, 3.3, 2.2], LIT_COOL = [3.4, 3.8, 4.2]; // 불 켜진 창. 바로 앞을 비추는 등이 함께 있어 밝게 보인다
 const PAINTS = [[0.55, 0.56, 0.58], [0.72, 0.73, 0.74], [0.05, 0.055, 0.06], [0.16, 0.17, 0.19], [0.35, 0.04, 0.04], [0.04, 0.1, 0.26], [0.3, 0.31, 0.32], [0.06, 0.16, 0.12], [0.45, 0.36, 0.2]];
 
-export function buildPark({ at, walls, ground, lamp, pool, lite }) {
-    const random = randomFrom(4243), meshes = [], people = [], spots = [], lay = 0.14;
+export function buildPark({ at, walls, ground, lamp, pool, lite, anisotropy }) {
+    const random = randomFrom(4243), leaf = randomFrom(977), meshes = [], people = [], spots = [], lay = 0.14;
 
     /** (x, z)에 서서 turn을 보는 자리. (오른쪽 a, 위 b, 앞 e)로 쌓는다 */
     const stand = (pile, x, z, turn, y = ground(x, z)) => {
@@ -105,12 +107,7 @@ export function buildPark({ at, walls, ground, lamp, pool, lite }) {
     const drape = (into, rows, up, shade) => { const width = rows[0].length, ids = rows.map((row, r) => row.map(([x, z], k) => into.point(x, ground(x, z) + up, z, k, r, shade?.(r, k)))); for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < width - 1; k++) into.quad(ids[r][k], ids[r][k + 1], ids[r + 1][k], ids[r + 1][k + 1]); };
     const across = (points, lats) => points.map(p => lats.map(d => [p.x - p.fz * d, p.z + p.fx * d]));
 
-    /** 다듬은 생울타리. row를 따라 옆으로 d만큼 떨어져 선다 */
-    const hedge = (row, d, high = 1) => {
-        const last = row.length - 1, tops = row.map((p, r) => { const end = high * (r && r < last ? 1 : 0.8); return [[-1.05, -0.6], [-1.1, 1.75 * end], [-0.6, 2.25 * end], [0.6, 2.25 * end], [1.1, 1.75 * end], [1.05, -0.6]].map(([o, up]) => { const e = d + o + (random() - 0.5) * 0.4, x = p.x - p.fz * e, z = p.z + p.fx * e, v = (up < 0 ? 0.45 : up > 2 * end ? 1.25 : 0.85) * (0.45 + random() * 1.1); return pile.point(x, ground(x, z) + up + (random() - 0.5) * 0.3, z, 0, 0, [0.075 * v, 0.135 * v, 0.035 * v]); }); });
-        for (let r = 0; r < last; r++) for (let k = 0; k < 5; k++) pile.quad(tops[r][k], tops[r][k + 1], tops[r + 1][k], tops[r + 1][k + 1]);
-        for (const [t, q] of [[tops[0], 1], [tops[last], -1]]) for (let k = 1; k < 5; k++) q > 0 ? pile.i.push(t[0], t[k + 1], t[k]) : pile.i.push(t[0], t[k], t[k + 1]);
-    };
+    let green = null; const hedge = (row, d, high = 1) => growHedge(green, row.map(p => ({ x: p.x - p.fz * d, z: p.z + p.fx * d, ox: -p.fz, oz: p.fx })), ground, high, leaf, lite);
     // 방호벽 바로 뒤를 따라 늘어서는 것: 생울타리, 낮은 등, 깃발
     const edges = {
         hedge(spot, from, to) { for (let s = from; s + 24 < to; s += 34) hedge(Array.from({ length: 21 }, (_, k) => spot(s + k * 1.4)), 0, 1.25); for (let s = from + 29; s < to; s += 34) edges.lights(spot, s, s + 1); },
@@ -126,7 +123,7 @@ export function buildPark({ at, walls, ground, lamp, pool, lite }) {
     };
 
     for (const site of SITES) {
-        pile = new Pile(); for (const [kind, from, to, side, out] of site.edges || []) edges[kind](s => { const i = Math.floor(s / 8), a = walls(side)[i], b = walls(side)[i + 1]; return at(s, side * (a + (b - a) * (s / 8 - i) + out)); }, from, to);
+        pile = new Pile(); green = new Pile(); for (const [kind, from, to, side, out] of site.edges || []) edges[kind](s => { const i = Math.floor(s / 8), a = walls(side)[i], b = walls(side)[i + 1]; return at(s, side * (a + (b - a) * (s / 8 - i) + out)); }, from, to);
         const road = new Pile(), walk = new Pile(), lawn = new Pile();
         for (const w of site.roads || []) {
             const line = follow(w.at, 6), h = w.wide / 2; drape(road, across(line, [-h, 0, h]), lay);
@@ -170,12 +167,13 @@ export function buildPark({ at, walls, ground, lamp, pool, lite }) {
             for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.3, b = stand(pile, x + Math.cos(a) * 11, z + Math.sin(a) * 11, Math.atan2(-Math.cos(a), -Math.sin(a))); for (const e of [-0.45, 0, 0.45]) b.box(0, 0.95, e, 3.6, 0.1, 0.36, [0.3, 0.18, 0.09]); for (const q of [-1.4, 1.4]) b.box(q, 0, 0, 0.14, 1, 1.2, DARK); people.push([...b.at(3 + random(), 0.15, 0.6), 1.5]); }
         }
         for (const [kind, x, z, turn, extra] of site.things || []) things[kind](stand(pile, x, z, turn, ground(x, z) + lay), extra);
-        spots.push([pile, road, walk, lawn]);
+        spots.push([pile, road, walk, lawn, green]);
     }
 
     // 재질 이름은 다른 노면과 같은 규칙이라 이미 쓰는 셰이더를 함께 쓴다
-    const flat = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, looks = [paint('coastpark', { vertexColors: true }), paint('coastroadpitservice', { color: 0x54565a, ...flat }), paint('coastgrasssandwalk', { color: 0x9a8c72, ...flat }), paint('coastgrasslandlawn', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })];
-    for (const piles of spots) piles.forEach((p, k) => { if (!p.i.length) return; const m = p.mesh(looks[k]); m.name = 'park'; m.geometry.computeBoundingSphere(); m.userData.reach = k ? 420 : 900; meshes.push(m); });
+    const flat = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, looks = [paint('coastpark', { vertexColors: true }), paint('coastroadpitservice', { color: 0x54565a, ...flat }), paint('coastgrasssandwalk', { color: 0x9a8c72, ...flat }), paint('coastgrasslandlawn', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+        paint('coasttreehedge', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.4, map: canvasMap(lite ? 512 : 1024, lite ? 256 : 512, drawHedge, anisotropy) })];
+    for (const piles of spots) piles.forEach((p, k) => { if (!p.i.length) return; const m = p.mesh(looks[k]); m.name = 'park'; m.geometry.computeBoundingSphere(); m.userData.reach = k && k < 4 ? 420 : 900; meshes.push(m); });
     return {
         meshes, people,
         /** 먼 곳의 것은 그리지 않는다. 바닥에 깔린 것은 납작해서 더 일찍 사라져도 보이지 않는다 */

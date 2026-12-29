@@ -293,7 +293,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     const clearOf = (x, z, far) => !few.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < far ** 2), built = q => q.z > -58 || q.z > -125 && q.x > -560 && q.x < 1300;
     const outfield = lightOutfield({ centre, walls: side => side < 0 ? left : right, at, height, clearOf, taken: built, seated, lamp: (x, y, z, ...look) => { if (!onPark(x, z)) lamp(x, y, z, ...look); }, pool, lite }), shaded = q => built(q) || outfield.decks.some(d => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < 28 ** 2);
     outfield.meshes.forEach(m => { m.name = 'outfield'; }); add(...outfield.meshes);
-    const park = buildPark({ at, walls: side => side < 0 ? left : right, ground, lamp, pool, lite }); add(...park.meshes);
+    const park = buildPark({ at, walls: side => side < 0 ? left : right, ground, lamp, pool, lite, anisotropy }); add(...park.meshes);
     const seatMesh = seats.mesh(paint('coastbldgpf', { vertexColors: true, side: THREE.DoubleSide })); add(seatMesh, under.mesh(paint('coastbldunder', { vertexColors: true, color: 0xb7b9ba })), roofs.mesh(paint('coastbldroof', { vertexColors: true, color: 0xeef1f3 })));
 
     // 결승선 위의 전광판

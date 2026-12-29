@@ -46,6 +46,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/views.js`: 시점의 순서와, 시점 사이를 옮겨 가는 카메라의 움직임. 떠난 자리를 차 기준으로 기억해 잇는 일은 index.html의 `flyFrom`과 `followFlight`
 - `js/outfield.js` · `js/seating.js`: 해안 서킷 방호벽 너머의 관람 데크·정원 조명·빛줄기와, 줄을 맞춘 관중 자리
 - `js/park-plan.js`, `js/park.js`: 해안 서킷 코너 안쪽의 공원, 구난 차고지, 중계차 마당, 주차장, 의료 대기소. 앞의 것은 자리, 뒤의 것은 모양이다. 코스를 바꾸면 `test/park.test.js`가 방호벽을 넘는 곳을 알려 준다
+- `js/hedge.js`: 공원과 방호벽 뒤의 생울타리(잎 그림과 모양)
 - `js/pit-wall.js`: 두 서킷의 팀 지휘석과, 해안 서킷 차고 위층의 불 켜진 라운지
 - `js/start-lights.js`: 그리드 앞 코스 위의 출발 신호등
 - `js/attract.js`, `js/menu-scene.js`: 첫 화면의 경주 중계와 차고의 카메라. 중계를 시작할 자리는 `js/circuits.js`의 `openings`
