@@ -70,8 +70,11 @@ body.touch #ersLabel { display: none; }
 body.touch #ersWrap { margin-top: 5px; height: 5px; }
 body.touch .f1-dashboard-footer { display: none; }
 body.touch .f1-dashboard-footer span { font-size: 12px; }
-body.touch #minimapWrap { left: auto; right: calc(12px + env(safe-area-inset-right)); top: 48px; bottom: auto; opacity: 0.85; }
-body.touch #minimap { width: 88px; height: 71px; }
+body.touch #minimapWrap { left: auto; right: calc(10px + env(safe-area-inset-right)); top: 50px; bottom: auto; background: rgba(9, 11, 15, 0.5); }
+body.touch #minimap { width: min(150px, 38vh); height: min(125px, 31.6vh); }
+body.touch #nextTurn { height: 30px; padding: 0 8px; gap: 6px; }
+body.touch #nextTurn svg { width: 24px; height: 24px; }
+body.touch #nextTurn b { font-size: 20px; }
 body.touch #raceToast { top: 32%; font-size: 18px; padding: 7px 16px; }
 body.touch.tyred .race-info-panel .race-info-row:nth-child(3) { display: none; }
 body.touch.pitting #tSteer, body.touch.pitting #tPedals { visibility: hidden; }

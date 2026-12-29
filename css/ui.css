@@ -303,7 +303,16 @@ body:not(.touch) .f1-rpm-strip { height: 9px; gap: 3px; background: none; border
 body:not(.touch) #ersWrap { margin-top: 5px; height: 6px; border-radius: 0; transform: skewX(-18deg); }
 .f1-dashboard-footer { font-size: 15px; }
 .f1-dashboard-footer span { font-size: 15px; }
-#minimapWrap { right: auto; left: 20px; bottom: 20px; background: none; display: block; padding: 0; }
+#minimapWrap { right: auto; left: 20px; bottom: 20px; background: rgba(9, 11, 15, 0.62); display: block; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer; }
+#minimap { width: 252px; height: 210px; }
+/* 다음 코너의 방향과 거리. 줄여야 할수록 노랑, 빨강이 된다 */
+#nextTurn { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; background: rgba(9, 11, 15, 0.55); color: #fff; font-variant-numeric: tabular-nums; }
+#nextTurn svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#nextTurn.left svg { transform: scaleX(-1); }
+#nextTurn b { font-size: 26px; font-weight: 700; line-height: 1; }
+#nextTurn[data-need="1"] { background: #ffc21a; color: #0b0d11; }
+#nextTurn[data-need="2"] { background: #e8301f; }
+@media (max-height: 640px) { body:not(.touch) #minimap { width: 180px; height: 150px; } body:not(.touch) #nextTurn { height: 34px; } body:not(.touch) #nextTurn b { font-size: 20px; } }
 /* 구간 기록: 한 번이라도 재면 오른쪽 위에 세 칸으로 나온다 */
 body:not(.touch) .sector-dashboard { top: 20px; min-width: 0; padding: 0; background: none; }
 .sector-dashboard .sector-title { display: none; }
