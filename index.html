@@ -1144,6 +1144,7 @@
     import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/libs/meshopt_decoder.module.js';
 
     import { buildCircuit, chooseCircuit, currentCircuit } from './js/circuits.js';
+    import { Ambience } from './js/ambience.js';
     import { buildCoast } from './js/coast.js';
     import { Stewards, YELLOW_BEFORE } from './js/stewards.js';
     import { Director, FINALE_SECONDS } from './js/director.js';
@@ -1248,12 +1249,10 @@
         const RACING_API_BASE = isLocal ? LOCAL_API_BASE : PRODUCTION_API_BASE;
         const PLAYER_HEIGHT_ABOVE_TRACK = 0.5; // 트랙 바닥(y=0) 기준 차량 높이 (공중에 뜨면 줄이기)
 
-        const bgmCrowd = document.getElementById('bgmCrowd');
-        const bgmRace = document.getElementById('bgmRace');
-        const BGM_RACE_TRACKS = [
+        const ambience = new Ambience(document.getElementById('bgmCrowd'), document.getElementById('bgmRace'), [
             'assets/Sound/freesound_community-f1practice3melbgp2012dr066-23465.mp3',
             'assets/Sound/freesound_community-long-beach-indy-car-2014-04-13-20067.mp3'
-        ];
+        ]);
 
         // ========== Three.js 기본 세팅 ==========
         const scene = new THREE.Scene();
@@ -2344,7 +2343,7 @@
         function setMuted(value) {
             muted = value;
             engineAudio.setMuted(value);
-            bgmCrowd.muted = bgmRace.muted = value;
+            ambience.mute(value);
             try { localStorage.setItem('f1_muted', value ? '1' : '0'); } catch (e) {}
             if (gameStarted) showToast(t(value ? 'Sound off' : 'Sound on'));
         }
@@ -2564,11 +2563,13 @@
             chequered.mesh.visible = !!last || !!finale;
             if (chequered.mesh.visible) chequered.update(seconds, scene.fog);
         }
-        function startIntro() {
-            const place = racers.cars.filter(c => c.progress > 0).length + 1;
+        function writeIntro(place) {
             document.getElementById('introSkip').textContent = t(IS_TOUCH ? 'Tap to skip' : 'Press any key to skip');
             document.getElementById('introCircuit').textContent = circuit.name;
             document.getElementById('introNote').textContent = [t('{n} laps', { n: raceOptions.laps }), t({ clear: circuit.clearNight ? 'Clear night' : 'Clear', rain: 'Rain', night: 'Rainy night', mixed: 'Changeable' }[raceOptions.weather]), t('You start P{place}', { place })].join('  ·  ');
+        }
+        function startIntro() {
+            writeIntro(racers.cars.filter(c => c.progress > 0).length + 1);
             document.body.classList.add('intro');
             director.play({ kind: 'intro', line: trackLine, front: Math.max(0, ...racers.cars.map(c => c.progress)), done: endIntro });
         }
@@ -2679,12 +2680,10 @@
             if (gameStarted && !paused && !document.hidden) {
                 engineAudio.start();
                 if (IS_TOUCH) return; // 휴대폰에서는 데이터를 아끼려고 엔진음만 쓴다
-                bgmCrowd.play().catch(() => {});
-                bgmRace.play().catch(() => {});
+                ambience.play();
             } else {
                 engineAudio.stop();
-                bgmCrowd.pause();
-                bgmRace.pause();
+                ambience.pause();
             }
         }
         function setPaused(value) {
@@ -3116,10 +3115,7 @@
             var raceEndWrap = document.getElementById('raceEndBtnWrap');
             if (raceEndWrap) raceEndWrap.classList.add('visible');
             document.body.classList.add('racing');
-            bgmCrowd.loop = bgmRace.loop = true;
-            bgmCrowd.volume = 0.3;
-            bgmRace.volume = 0.12; // 실제 경기장 녹음은 멀리서 들리는 배경으로만
-            if (!IS_TOUCH) bgmRace.src = BGM_RACE_TRACKS[Math.floor(Math.random() * BGM_RACE_TRACKS.length)];
+            if (!IS_TOUCH) ambience.begin();
             matchSound();
         }
 
@@ -3167,13 +3163,13 @@
             await warming;
             const shown = []; scene.traverseVisible(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) shown.push(o); });
             const lamps = document.getElementById('f1LightsOverlay');
-            document.body.classList.add('racing', 'dress'); lamps.classList.remove('hidden'); buildF1LightsGrid(); minimap.draw([]);
+            document.body.classList.add('racing', 'dress'); lamps.classList.remove('hidden'); buildF1LightsGrid(); minimap.draw([]); writeIntro(1);
             rehearse(...shown); await rehearsal.finish();
             await new Promise(done => setTimeout(done, 150));
             document.body.classList.remove('racing', 'dress'); lamps.classList.add('hidden');
             shadersReady = true;
             // 헬리콥터, 비, 불꽃처럼 나중에 나올 것은 첫 화면이 도는 동안 준비한다
-            loadRivals().catch(() => {}).then(() => warmGently([scene])).then(() => rehearse(scene)).then(() => weather.prepare(warmShaders, nextFrame)).catch(error => console.warn('later things not ready', error));
+            loadRivals().catch(() => {}).then(() => warmGently([scene])).then(() => rehearse(scene)).then(() => weather.prepare(warmShaders, nextFrame)).then(() => { if (!IS_TOUCH && !gameStarted && !navigator.connection?.saveData) ambience.prepare(); }).catch(error => console.warn('later things not ready', error));
             if (loadingEl) loadingEl.style.display = 'none';
             showNicknameScreen();
             // 서킷을 바꾸느라 다시 연 것이면 바로 차고로

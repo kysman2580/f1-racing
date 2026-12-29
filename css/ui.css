@@ -298,7 +298,8 @@ body.intro #introTitle { display: grid; gap: 4px; }
 body.intro :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, .sector-dashboard, #f1LightsOverlay, #touchControls),
 body.finale :is(.race-info-panel, #hud, #minimapWrap, #raceEndBtnWrap, #keyHint, .sector-dashboard, #touchControls) { opacity: 0.012 !important; pointer-events: none; }
 /* 로딩 화면이 떠 있는 동안 계기판을 그 위에 거의 투명하게 한 번 그려 본다. 레이스에서 처음 그리면 0.2초쯤 멈춘다 */
-body.dress :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, .sector-dashboard, #f1LightsOverlay, #touchControls) { opacity: 0.012 !important; z-index: 2001 !important; pointer-events: none; }
+body.dress #introTitle { display: grid; }
+body.dress :is(.race-info-panel, #hud, #minimapWrap, #tower, #raceEndBtnWrap, #keyHint, .sector-dashboard, #f1LightsOverlay, #touchControls, #introTitle) { opacity: 0.012 !important; z-index: 2001 !important; pointer-events: none; }
 body.touch #introTitle { bottom: 14vh; }
 /* 시점을 바꿀 때만 잠깐 뜨는 작은 목록과, 조종석에 드나들 때의 눈 깜빡임. 달리는 데 방해되지 않게 누를 수 없고, 앞길을 가리지 않는 맨 아래에 둔다 */
 #viewBar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 101; display: flex; gap: 2px; pointer-events: none; opacity: 0; transition: opacity 0.2s; }

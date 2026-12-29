@@ -79,6 +79,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/ghost.js`, `js/minimap.js`, `js/effects.js`: 고스트, 미니맵, 연기·스키드 마크
 - `js/cockpit.js`, `js/driver-arms.js`: 1인칭 조종석, 핸들, 장갑 낀 손과 팔. 손 모델 `assets/cockpit/driver.bin`은 `node tools/bake-driver.mjs`로 다시 굽는다
 - `js/road-wear.js`, `js/crowd.js`: 노면의 고무·제동 자국·덧댄 자리, 관중과 광고판
+- `js/ambience.js`: 관중과 멀리서 달리는 차의 녹음(PC만). 재생 장치를 준비하는 데 2초쯤 걸려 메뉴에 있을 때 `prepare`로 미리 받아 둔다
 - `js/engine-voice.js`, `js/engine-audio.js`: V6 터보 엔진음 합성(오디오 스레드), 바람·타이어·상대 차·울림 섞기
 - `assets/Cars/opt/`, `assets/map/scene.glb`: 실제로 불러오는 경량 모델. `assets/Cars/kysman/`과 `assets/map/scene.gltf`·`textures/`는 원본 보관용
 
