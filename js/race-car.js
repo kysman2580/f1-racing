@@ -6,7 +6,7 @@ import { useShade } from './shade.js';
 import { NIGHT, WET } from './track-look.js';
 
 // tools/build-car.mjs가 만든 차. 도색은 그림이 아니라 차 위의 좌표로 계산해 가까이서 봐도 경계가 또렷하다.
-const SCALE = 0.00004, LENGTH = 1.9;
+const SCALE = 0.00004, LENGTH = 1.9, SHUTTER = 0.62 / 60; // 한 장을 찍는 동안 셔터가 열린 시간(초). js/cinema.js와 같다
 
 /** 바퀴 넷을 제자리에 놓아 한 덩어리로 묶는다. 구르고 꺾이는 것은 WHEEL_TURN이 그릴 때 계산한다. 순서: 앞 좌우, 뒤 좌우 */
 function joinWheels(front, rear, seats) {
@@ -95,6 +95,7 @@ uniform vec4 uSideBox, uTopBox; uniform vec2 uDecalScale;
 varying vec2 vWheel;
 #define uRadius vWheel.x
 #define uSide vWheel.y
+uniform float uWhirl;
 #endif
 uniform sampler2D uDecal, uWeave, uSidewall;
 varying vec3 vAt, vWay;
@@ -129,9 +130,14 @@ vec3 colour = carbonColour; float rough = 0.36 + 0.14 * (1.0 - carbon), metal = 
         colour = mix(vec3(0.0165), vec3(0.0245, 0.024, 0.0235), smoothstep(0.93, 0.99, r)); rough = mix(0.93, 0.74, side); carCoat = 0.0;
         vec2 at = vec2(atan(vAt.y, vAt.x) / 6.2831853 * uSide, (r - 0.68) / 0.27);
         if (at.y > 0.02 && at.y < 0.98 && way.z > 0.2) {
-            vec4 mark = textureGrad(uSidewall, at, dFdx(vAt.xy) * 1.3, dFdy(vAt.xy) * 1.3);
-            colour = mix(colour, uBand, smoothstep(0.35, 0.65, mark.r) * 0.95);
-            colour = mix(colour, vec3(0.62), smoothstep(0.35, 0.65, mark.g) * 0.9);
+            vec2 nearX = dFdx(vAt.xy) * 1.3, nearY = dFdy(vAt.xy) * 1.3; vec4 mark = textureGrad(uSidewall, at, nearX, nearY);
+            if (uWhirl > 0.02) { // 빨리 구르면 글자와 띠가 둘레를 따라 번져 고리가 된다
+                for (int i = 1; i < 6; i++) mark += textureGrad(uSidewall, at + vec2((float(i) - 2.5) / 5.0 * uWhirl / 6.2831853, 0.0), nearX, nearY);
+                mark = mix(mark / 6.0, vec4(0.8 * (1.0 - smoothstep(0.07, 0.11, abs(at.y - 0.523))), 0.1 * (1.0 - smoothstep(0.1, 0.23, abs(at.y - 0.516))), 0.0, 1.0), smoothstep(0.5, 1.7, uWhirl));
+            }
+            vec2 seen = mix(smoothstep(0.35, 0.65, mark.rg), mark.rg, smoothstep(0.02, 0.2, uWhirl));
+            colour = mix(colour, uBand, seen.r * 0.95);
+            colour = mix(colour, vec3(0.62), seen.g * 0.9);
         }
         colour *= 1.0 - 0.35 * (seam(r - 0.7) + seam(r - 0.955));
     } else if (tag < 1.5) { colour = vec3(0.012) * (0.7 + 0.5 * carbon); rough = 0.42; carCoat = 0.3; }
@@ -218,6 +224,27 @@ function materialFor(kind, uniforms, lite, id) {
     return material;
 }
 
+/** 빨리 구르는 바퀴의 살은 낱낱이 보이지 않고 비쳐 보이는 원판이 된다. 가운데 너트는 비워 둔다 */
+function whirlTexture(rim) {
+    const N = 128, canvas = document.createElement('canvas'); canvas.width = canvas.height = N;
+    const g = canvas.getContext('2d'), f = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2), tone = (v, a) => `rgba(${rim.map(c => Math.round(255 * Math.min(1, v * (0.35 + 0.65 * c)))).join()},${a})`;
+    for (const [at, v, a] of [[0, 0.2, 0], [0.15, 0.2, 0], [0.24, 0.26, 0.9], [0.4, 0.2, 0.86], [0.62, 0.17, 0.8], [0.8, 0.2, 0.8], [0.9, 0.42, 0.88], [0.95, 0.3, 0.9], [1, 0.1, 0]]) f.addColorStop(at, tone(v, a));
+    g.fillStyle = f; g.fillRect(0, 0, N, N);
+    const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding; return map;
+}
+const RIM = 0.665; // 타이어를 뺀 바퀴의 반지름
+/** 바퀴 넷의 바깥 면에 붙는 원판. 순서와 자리는 seats와 같다 */
+function whirlDiscs(wheels, seats, radius, colour) {
+    const { position, aWheel } = wheels.geometry.attributes, out = [0, 0, 0, 0];
+    for (let k = 0; k < position.count; k++) { const w = aWheel.getX(k), q = seats[w], r = Math.hypot(position.getX(k) - q.x, position.getY(k) - q.y) / radius[w >> 1]; if (r > 0.2 && r < 0.6) out[w] = Math.max(out[w], (position.getZ(k) - q.z) * q.side); }
+    const material = new THREE.MeshStandardMaterial({ map: whirlTexture(colour), transparent: true, opacity: 0, depthWrite: false, roughness: 0.38, metalness: 0.35 });
+    return seats.map((q, i) => {
+        const disc = new THREE.Mesh(shared.disc ||= new THREE.CircleGeometry(1, 40), material), hub = new THREE.Group();
+        disc.scale.setScalar(radius[i >> 1] * RIM); disc.position.z = (out[i] + 0.0015) * q.side; if (q.side < 0) disc.rotation.y = Math.PI;
+        hub.position.set(q.x, q.y, q.z); hub.add(disc); hub.visible = false; disc.renderOrder = 2; return hub;
+    });
+}
+
 let shared = null;
 /** 재질을 입히고 바퀴를 움직이는 조종기를 돌려준다. dressCar와 쓰는 법이 같다. */
 export function dressRaceCar(car, id, { lite }) {
@@ -229,20 +256,24 @@ export function dressRaceCar(car, id, { lite }) {
         uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSideBox: { value: decals.side }, uTopBox: { value: decals.top }, uDecalScale: { value: decals.scale }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall },
     };
     shell.material = fittings.material = materialFor('body', uniforms, lite, id);
-    const roll = new THREE.Vector2();
-    wheels.material = materialFor('wheel', { ...uniforms, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
+    const roll = new THREE.Vector2(), whirl = { value: 0 };
+    wheels.material = materialFor('wheel', { ...uniforms, uWhirl: whirl, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
     if (screen) {
         screen.material = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.6 });
         screen.renderOrder = 2;
     }
+    const discs = whirlDiscs(wheels, seats, radius, uniforms.uRim.value.toArray()); car.add(...discs);
     let spin = 0, turn = 0;
     return {
         shadow: contactShadow(),
-        update(dt, { speed, steer = 0, heat = 0, size = 8 }) {
+        update(dt, { speed, steer = 0, heat = 0, size = 8, near = true }) {
             const rate = speed / (radius[0] / LENGTH * size);
             spin = (spin + Math.sign(rate) * Math.min(38, Math.abs(rate)) * dt) % (Math.PI * 2);
             turn += (-steer * 0.38 - turn) * Math.min(1, dt * 14);
             roll.set(spin, turn);
+            whirl.value = Math.min(6.28, Math.abs(rate) * SHUTTER);
+            const seen = Math.max(0, Math.min(1, (whirl.value - 0.35) / 1.1)); discs[0].children[0].material.opacity = seen;
+            discs.forEach((d, i) => { d.visible = near && seen > 0.01; if (i < 2) d.rotation.y = turn; });
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
         set band(value) { uniforms.uBand.value.set(value ?? paint.band).convertSRGBToLinear(); },

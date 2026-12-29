@@ -4608,7 +4608,7 @@
                     playerLook.studio = 0;
                     playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0 });
                 }
-                if (racers) racers.cars.forEach((c, i) => rivalLooks[i]?.update(dt, { speed: c.speed, steer: c.pose.steer }));
+                if (racers) racers.cars.forEach((c, i) => rivalLooks[i]?.update(dt, { speed: c.speed, steer: c.pose.steer, near: rivalCars[i]?.userData.near })); // 먼 차의 바퀴 살은 어차피 보이지 않는다
                 if (director.scene) guide.mesh.visible = false; // 중계 화면에는 주행 라인이 없다
                 tyreEffects.render(dt);
                 updateHUD();
@@ -4685,7 +4685,7 @@
             if (!film) cinema.show();
             else {
                 const still = feel.calm || paused || !driving || director.scene || !resolution.tier.blur;
-                cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside());
+                cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside(), weather.wet < 0.5 && weather.night < 0.5 ? SUN_DIRECTION : null);
                 cinema.end({ night: weather.night, fair: 1 - weather.wet, time: now / 1000 });
             }
             if (inCockpit && !lookingBack) {
