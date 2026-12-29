@@ -4,8 +4,37 @@ const QUAD = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 
 const PART = 'uniform vec2 uPart, uLast; vec3 shot(vec2 at) { return texture2D(map, min(at * uPart, uLast)).rgb; }'; // 버퍼에서 그림이 그려진 부분만 읽는다
 
+const BLUR = 4, STEPS = 8; // 또렷하게 둘 차의 수, 번질 때 읽는 점의 수
+
+/** 카메라가 앞으로 나아간 만큼, 화면의 점은 나아가는 곳(uGoal)에서 멀어진다. 멀수록 덜 움직이므로 거리로 나누면 실제 번짐이 된다. */
+const MOVING = `
+    uniform sampler2D uDepth; uniform vec4 uLens; uniform vec3 uGoal; uniform mat4 uCars[${BLUR}]; uniform vec3 uSize[${BLUR}];
+    const float MOST = 0.085;
+    float away(vec2 at) { float d = texture2D(uDepth, min(at * uPart, uLast)).r; return uLens.x * uLens.y / (uLens.y - d * (uLens.y - uLens.x)); }
+    /** 나와 나란히 달리는 차인가. 화면의 점을 그 차의 자리로 옮겨, 차를 감싼 상자 안인지 본다 */
+    float riding(vec2 at, float z) {
+        if (z > 70.0) return 0.0;
+        vec4 p = vec4((at * 2.0 - 1.0) * uLens.zw * z, -z, 1.0); float on = 0.0;
+        for (int i = 0; i < ${BLUR}; i++) { vec3 q = abs((uCars[i] * p).xyz) / uSize[i]; on = max(on, 1.0 - smoothstep(0.94, 1.06, max(q.x, max(q.y, q.z)))); }
+        return on;
+    }
+    vec3 moving(vec2 at, vec3 sharp, float noise) {
+        vec2 way = at - uGoal.xy; float z = away(at), still = riding(at, z), mine = min(uGoal.z / z, MOST) * (1.0 - still), reach = mine;
+        // 바로 옆의 가까운 물건이 이 점까지 번져 올 수 있다
+        for (int i = 0; i < 4; i++) { vec2 near = at + way * MOST * (i < 2 ? 0.44 : 0.18) * (i == 0 || i == 2 ? 1.0 : -1.0); float d = away(near); if (d < z) reach = max(reach, min(uGoal.z / d, MOST)); }
+        if (reach * length(way) < 0.0012) return sharp;
+        vec3 sum = sharp;
+        for (int i = 0; i < ${STEPS}; i++) {
+            float t = (float(i) + noise) / ${STEPS}.0 - 0.5; vec2 from = at + way * reach * t;
+            float d = away(from), rides = riding(from, d), theirs = min(uGoal.z / d, MOST) * (1.0 - rides), cover = max(mine * (1.0 - rides), d < z ? theirs : 0.0);
+            float w = clamp((cover * 0.5 - abs(t) * reach) / (MOST * 0.08) + 1.0, 0.0, 1.0);
+            sum += mix(sharp, shot(from), w); // 번져 오지 않는 자리는 제 색으로 채워야 경계가 비쳐 보인다
+        }
+        return sum / ${STEPS + 1}.0;
+    }`;
+
 /**
- * 영화 같은 마무리: 빛 번짐, 빠를 때 가장자리 흐림, 색 보정, 비네트, 필름 입자.
+ * 영화 같은 마무리: 빛 번짐, 움직임의 흐림, 색 보정, 비네트, 필름 입자.
  * 화면과 버퍼는 가장 좋은 화질의 크기로 한 번만 만든다. 화질을 낮출 때는 버퍼의 일부에만 그려 늘려 보인다. 크기를 바꿔 다시 만들면 그때마다 화면이 멈칫한다
  */
 export class Cinema {
@@ -29,20 +58,14 @@ export class Cinema {
                 c += (texture2D(map, vUv + uStep * 1.385).rgb + texture2D(map, vUv - uStep * 1.385).rgb) * 0.316;
                 c += (texture2D(map, vUv + uStep * 3.231).rgb + texture2D(map, vUv - uStep * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`);
         this.plain = pass({ ...part, map: { value: null } }, `varying vec2 vUv; uniform sampler2D map; ${PART} void main() { gl_FragColor = vec4(shot(vUv), 1.0); }`);
-        this.finish = pass({ ...part, map: { value: null }, uGlow: { value: null }, uWide: { value: null }, uSpeed: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uKeep: { value: 0 }, uFair: { value: 0 } }, `
-            varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uSpeed, uTime, uNight, uKeep, uFair; ${PART}
-            float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        this.finish = pass({ ...part, map: { value: null }, uGlow: { value: null }, uWide: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uFair: { value: 0 },
+            ...(lite ? {} : { uDepth: { value: null }, uLens: { value: new THREE.Vector4(1, 2, 1, 1) }, uGoal: { value: new THREE.Vector3() }, uCars: { value: Array.from({ length: BLUR }, () => new THREE.Matrix4()) }, uSize: { value: Array.from({ length: BLUR }, () => new THREE.Vector3(1, 1, 1)) } }) }, `
+            varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uTime, uNight, uFair; ${PART}
+            float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }${lite ? '' : MOVING}
             void main() {
                 vec2 out2 = vUv - vec2(0.5, 0.54);
                 vec3 c = shot(vUv);
-                ${lite ? '' : `// 화면 한가운데와 내 차(아래 가운데)는 또렷하게, 바깥일수록 달리는 방향으로 흐리게
-                float own = smoothstep(0.62, 0.2, length((vUv - vec2(0.5, 0.0)) * vec2(1.15, 0.95))) * uKeep;
-                float amount = uSpeed * smoothstep(0.16, 0.75, length(out2 * vec2(1.0, 1.25))) * (1.0 - own);
-                if (amount > 0.01) {
-                    float jitter = hash(gl_FragCoord.xy) - 0.5; vec3 sum = c;
-                    for (int i = 1; i <= 7; i++) sum += shot(vUv - out2 * amount * 0.085 * (float(i) + jitter) / 7.0);
-                    c = sum / 8.0;
-                }`}
+                ${lite ? '' : 'if (uGoal.z > 0.0) c = moving(vUv, c, hash(gl_FragCoord.xy));'}
                 vec3 glow = texture2D(uGlow, vUv).rgb, wide = texture2D(uWide, vUv).rgb;
                 c = 1.0 - (1.0 - c) * (1.0 - glow * mix(0.35, 0.75, uNight) * (1.0 - 0.45 * uFair)) * (1.0 - wide * mix(0.3, 0.9, uNight));
                 float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -66,6 +89,8 @@ export class Cinema {
         this.target = this.renderer.capabilities.isWebGL2 ? new THREE.WebGLMultisampleRenderTarget(x, y, { ...options, format: THREE.RGBAFormat }) : new THREE.WebGLRenderTarget(x, y, options);
         if ('samples' in this.target) this.target.samples = this.samples;
         const small = n => [0, 1].map(() => new THREE.WebGLRenderTarget(Math.max(8, x / n | 0), Math.max(8, y / n | 0), { ...options, encoding: THREE.LinearEncoding, depthBuffer: false }));
+        // 거리를 읽을 수 있게 둔다. 정밀도는 그림을 그리는 깊이와 같다
+        if (!this.lite && this.renderer.capabilities.isWebGL2) this.target.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedShortType);
         this.near = small(this.lite ? 6 : 4);
         this.wide = small(this.lite ? 20 : 14);
         this.stale = true;
@@ -111,8 +136,25 @@ export class Cinema {
     /** 꾸미지 않고 그대로 내보낸다 */
     show() { this.plain.uniforms.map.value = this.target.texture; this.draw(this.plain, null); }
 
-    /** speed: 0~1, night: 0~1, keep: 아래쪽에 내 차가 보이는 시점이면 1 */
-    end({ speed, night, fair, keep, time }) {
+    /**
+     * 이번 화면의 움직임. eye: 카메라, velocity: 나아가는 속도(단위/스텝), cars: 나란히 달려 또렷할 차 [{ body, size }]. 부르지 않으면 번지지 않는다
+     */
+    travel(eye, velocity, cars) {
+        const u = this.finish.uniforms, speed = velocity.length(), depth = this.target.depthTexture; u.uGoal?.value.set(0.5, 0.5, 0);
+        if (!u.uGoal || !depth || speed < 0.15) return;
+        _goal.copy(velocity).transformDirection(eye.matrixWorldInverse); if (Math.abs(_goal.z) < 0.3) return; // 옆으로 갈 때. 뒤돌아볼 때는 같은 점으로 모여든다
+        const { elements: e } = eye.projectionMatrix, ahead = -_goal.z;
+        u.uDepth.value = depth; u.uLens.value.set(eye.near, eye.far, 1 / e[0], 1 / e[5]);
+        u.uGoal.value.set(0.5 + _goal.x / ahead * e[0] / 2, 0.5 + _goal.y / ahead * e[5] / 2, speed * Math.abs(ahead) * SHUTTER);
+        for (let i = 0; i < BLUR; i++) {
+            const car = cars[i]; if (!car) { u.uCars.value[i].makeTranslation(1e6, 0, 0); continue; }
+            const [wide, tall, long, low] = car.size; u.uSize.value[i].set(wide, tall / 2, long);
+            u.uCars.value[i].makeTranslation(0, -low - tall / 2, 0).multiply(_into.copy(car.body.matrixWorld).invert()).multiply(eye.matrixWorld);
+        }
+    }
+
+    /** night: 0~1, fair: 맑은 정도 0~1 */
+    end({ night, fair, time }) {
         const { near, wide, bright, blur, finish } = this;
         bright.uniforms.map.value = this.target.texture;
         bright.uniforms.uCut.value = 0.6 + 0.27 * fair;
@@ -133,12 +175,11 @@ export class Cinema {
         u.map.value = this.target.texture;
         u.uGlow.value = near[0].texture;
         u.uWide.value = wide[0].texture;
-        u.uSpeed.value = speed;
         u.uNight.value = night;
         u.uFair.value = fair;
-        u.uKeep.value = keep;
         u.uTime.value = time;
         this.draw(finish, null);
     }
 }
-const _size = new THREE.Vector2();
+const _size = new THREE.Vector2(), _goal = new THREE.Vector3(), _into = new THREE.Matrix4();
+const SHUTTER = 0.62; // 한 장을 찍는 동안 셔터가 열린 시간(스텝)

@@ -15,7 +15,8 @@ const _view = new THREE.Vector4(); // 지금 그리는 화면의 크기
 // 해안 야간 서킷의 모습. 재질 이름은 원본 서킷과 같은 규칙을 쓴다(road, rmbl, grass, grdrl, bld…): track-look.js가 이름을 보고 질감을 입히고, 물리도 이름으로 노면을 가린다.
 
 const KERB = 2.4, ROWS = 460;                     // 연석 폭, 한 덩어리의 줄 수
-const MOWN = 0x2a3b18;                            // 깎은 풀밭의 밝은 줄
+const MOWER = 3.7, STRIPES = 6;                   // 풀 깎는 기계의 폭, 풀밭에 담는 줄 수
+const LIGHT_CUT = [1.5, 1.42, 1.3], DARK_CUT = [0.96, 1, 0.98];
 const SHORE = 96, SEA = -3.2;                     // 바다가 시작되는 z, 해수면
 const mod = (i, n) => ((i % n) + n) % n, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const tone = (a, b, t) => Array.isArray(a) ? a.map((v, c) => mix(v, b[c], t)) : a === undefined ? a : mix(a, b, t);
@@ -83,7 +84,6 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
     const road = paint('coastroadroad', { map: asphalt });
     add(ribbon(centre, i => [[-HALF, 0], [-HALF / 2, 0.03], [0, 0.05], [HALF / 2, 0.03], [HALF, 0]], road));
     const apron = paint('coastroadroadside', { color: 0x4b4d50 }), curved = i => Math.abs(centre[i].bend);
-    const light = paint('coastgrassmown', { color: MOWN, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), mownRows = [];
     for (const side of [-1, 1]) {
         const wall = side < 0 ? left : right, strip = list => side < 0 ? list.reverse() : list;
         add(ribbon(centre, i => strip([[side * HALF, 0], [side * (HALF + KERB + 0.6), -0.03]]), apron));
@@ -92,13 +92,12 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         const stripes = canvasMap(64, 128, (g, w, h) => { g.fillStyle = '#d8d9d6'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c4fb0'; g.fillRect(0, 0, w, h / 2); }, anisotropy);
         add(ribbon(centre, i => strip([[side * (HALF - 0.1), 0.01], [side * (HALF + 0.5), 0.09], [side * (HALF + KERB - 0.3), 0.13], [side * (HALF + KERB), 0]]), paint('coastrmbl', { map: stripes }), { v: 1 / 8, skip: i => !kerbed[i] }));
         // 풀밭과 모래밭(넓은 탈출 구역)
-        const sandy = i => wall[i] > GAP + 9, turf = paint('coastgrass', { color: 0x1d2a12 }), sand = paint('coastgrasssand', { color: 0x5c5038 }), paved = i => wall[i] < GAP - 4;
+        const sandy = i => wall[i] > GAP + 9, turf = paint('coastgrass', { color: 0x1d2a12, vertexColors: true }), sand = paint('coastgrasssand', { color: 0x5c5038 }), paved = i => wall[i] < GAP - 4;
         const verge = (from, to) => i => strip([0, 0.33, 0.67, 1].map(t => [side * mix(from(i), to(i), t), -0.04 - 0.1 * t]));
         const inner = i => HALF + KERB + 0.6, rim = i => sandy(i) ? HALF + 8 : wall[i] + 0.4, pit = i => inPits(i, side);
-        add(ribbon(centre, verge(inner, rim), turf, { skip: i => paved(i) || pit(i) }), ribbon(centre, verge(rim, i => wall[i] + 0.4), sand, { skip: i => !sandy(i) && !sandy((i + 1) % n) }), ribbon(centre, verge(inner, i => wall[i] + 0.4), apron, { skip: i => !paved(i) || pit(i) }));
-        // 코너 안쪽의 넓은 풀밭은 깎은 줄이 번갈아 보인다. 바닥은 그대로이고 색만 다르다
-        const mown = centre.map((_, i) => { if (paved(i) || pit(i) || sandy(i)) return false; for (let d = -14; d <= 14; d += 2) if (centre[mod(i + d, n)].bend * side > 0.0036) return true; return false; });
-        mownRows.push(...ribbon(centre, i => strip([0, 0.33, 0.67, 1].map(t => [side * mix(inner(i) + 0.5, wall[i] - 0.3, t), -0.02 - 0.1 * t])), light, { solid: false, skip: i => i % 2 || !mown[i] || !mown[(i + 1) % n] }));
+        // 풀은 코스를 따라 오가며 깎아, 짙고 옅은 줄이 나란히 이어진다
+        const mown = i => { const a = inner(i), b = rim(i), list = []; for (let k = 0; k < STRIPES; k++) for (const e of [k, k + 1]) { const lat = e === STRIPES ? b : Math.min(b, a + e * MOWER); list.push([side * lat, -0.04 - 0.1 * (lat - a) / Math.max(0.01, b - a), k % 2 ? DARK_CUT : LIGHT_CUT]); } return strip(list); };
+        add(ribbon(centre, mown, turf, { skip: i => paved(i) || pit(i) }), ribbon(centre, verge(rim, i => wall[i] + 0.4), sand, { skip: i => !sandy(i) && !sandy((i + 1) % n) }), ribbon(centre, verge(inner, i => wall[i] + 0.4), apron, { skip: i => !paved(i) || pit(i) }));
         add(ribbon(centre, i => strip([[side * wall[i], -0.14], [side * (wall[i] + 14), -0.5]]), turf, { skip: i => paved(i) || pit(i) }));
         // 방호벽: 두 줄로 튀어나온 가드레일, 직선에서는 콘크리트
         const rail = paint('coastgrdrl', { color: 0xffffff, side: THREE.DoubleSide }), block = paint('coastsegwall', { color: 0xa9aaa6, side: THREE.DoubleSide });
@@ -114,7 +113,6 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         add(ribbon(centre, i => [[edge(i) - 0.25, -0.2], [edge(i) - 0.12, 1.25], [edge(i) + 0.3, 1.25], [edge(i) + 0.3, -0.5]], block, { skip: i => !pit(i) || garage(i), v: 1 / 12 }), ribbon(centre, i => [[edge(i), -0.14], [edge(i) + 14, -0.7]], turf, { skip: i => !pit(i) || garage(i) }));
     }
 
-    { const all = new Pile(); for (const { geometry: g } of mownRows) { const from = all.p.length / 3; for (const v of g.index.array) all.i.push(v + from); for (const v of g.attributes.position.array) all.p.push(v); for (const v of g.attributes.uv.array) all.uv.push(v); } add(all.mesh(light)); } // 한 번에 그린다
 
     // 타이어 벽: 넓은 탈출 구역 끝에 쌓는다. 앞면의 타이어 모양은 js/track-look.js의 stack, 윗면은 구멍이 보이는 타이어
     const topMap = canvasMap(64, 64, (g, w, h) => {

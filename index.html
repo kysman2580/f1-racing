@@ -4629,7 +4629,7 @@
             if (!paused && !director.scene) resolution.frame(dt); // 차고에서부터 재서 출발할 때는 이미 이 기기에 맞는 화질이 되게 한다
             if (!gameStarted) updateMenu(dt);
             const driving = gameStarted && !menuMode, inCockpit = driving && !director.scene && insideNow();
-            if (driving && !director.scene) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow);
+            if (driving && !director.scene) feel.render(dt, camera, playerPhysics.rotation, playerPhysics.speed * 60, tow, resolution.tier.blur);
             else feel.lines.visible = false;
             if (driving) {
                 const forward = playerPhysics.speed * 60;
@@ -4683,7 +4683,11 @@
                 renderer.render(scene, camera);
             }
             if (!film) cinema.show();
-            else cinema.end({ speed: feel.calm || paused || !driving || director.scene || !resolution.tier.blur ? 0 : Math.max(0, Math.min(1, (Math.abs(playerPhysics.speed) - 0.8) / 2)), night: weather.night, fair: 1 - weather.wet, keep: inCockpit ? 0 : 1, time: now / 1000 });
+            else {
+                const still = feel.calm || paused || !driving || director.scene || !resolution.tier.blur;
+                cinema.travel(lookingBack ? rearView.behind : camera, still ? _motion.set(0, 0, 0) : heading3d(), still ? [] : alongside());
+                cinema.end({ night: weather.night, fair: 1 - weather.wet, time: now / 1000 });
+            }
             if (inCockpit && !lookingBack) {
                 cockpit.prepare();
                 cockpit.light(player, carEnvMap, weather.wet, weather.night);
@@ -4691,6 +4695,20 @@
                 cockpit.render(renderer, camera.aspect, 62 + (camera.fov - 66) * 0.35, feel.sway.roll * 0.4, feel.sway.look * 0.34);
             }
             if (driving && cameraMode >= 2 && !lookingBack) weather.renderLens(paused ? 0 : dt, Math.abs(playerPhysics.speed * 60), renderer.domElement.height);
+        }
+
+        const _motion = new THREE.Vector3();
+        /** 오르막과 내리막까지 담은 내 차의 속도 */
+        function heading3d() {
+            const { velocity, speed } = playerPhysics, climb = _motion.set(0, 0, 1).applyQuaternion(player.quaternion).y * speed;
+            return _motion.set(velocity.x, climb, velocity.z);
+        }
+
+        /** 나와 비슷한 빠르기로 가까이 달리는 차들. 배경이 흘러도 이 차들은 또렷하다 */
+        function alongside() {
+            const box = id => [halfWidthOf(id) + 0.15, 2.2, 4.4, 0.1 - PLAYER_HEIGHT_ABOVE_TRACK], from = camera.position, mine = Math.abs(playerPhysics.speed) * 60;
+            const near = (racers ? racers.cars : []).map((c, i) => ({ body: rivalCars[i], size: box(AI_CARS[i]), far: rivalCars[i] ? rivalCars[i].position.distanceTo(from) : Infinity, apart: Math.abs(c.speed - mine) })).filter(c => c.far < 70 && c.apart < mine * 0.5).sort((a, b) => a.far - b.far);
+            return insideNow() ? near : [{ body: player, size: box(selectedVehicleId) }, ...near];
         }
 
         let wasAloft = false;

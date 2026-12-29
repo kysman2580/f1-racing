@@ -61,9 +61,9 @@ export class SpeedFeel {
         this.shake.wheel = wave(t * 0.6, 3.1) * (0.05 * rough * Math.min(1, ratio * 2.5) + 0.006 * ratio ** 2 + 0.16 * this.impact);
     }
 
-    /** 화면 한 장. view: { x, y, z, heading }(카메라), speed: 단위/초 */
-    render(dt, camera, heading, speed, tow = 0) {
-        const amount = this.calm ? 0 : Math.max(0, Math.min(1, (speed - 125) / 75));
+    /** 화면 한 장. speed: 단위/초, blurred: 배경이 실제로 흐르게 그려지는 화면. 그때는 앞차 뒤의 바람만 줄기로 보인다 */
+    render(dt, camera, heading, speed, tow = 0, blurred = false) {
+        const amount = this.calm ? 0 : (blurred ? Math.min(1, tow * 1.5) : 1) * Math.max(0, Math.min(1, (speed - 125) / 75));
         this.lines.visible = amount > 0.01;
         if (!this.lines.visible) return;
         this.lines.material.opacity = (0.17 + 0.1 * tow) * amount;
@@ -73,7 +73,7 @@ export class SpeedFeel {
             const ahead = dx * fx + dz * fz;
             if (ahead < -4 || ahead > 90 || p.y < camera.position.y - 60) {
                 // 화면 가운데는 비우고 가장자리로만 지나가게 한다.
-                const side = (Math.random() < 0.5 ? -1 : 1) * (4 - 1.6 * tow + Math.random() * (13 - 8 * tow)), up = -1.5 + Math.random() * (8 - 4 * tow), far = p.y < -9e4 ? Math.random() * 85 : 55 + Math.random() * 34;
+                const side = (Math.random() < 0.5 ? -1 : 1) * (4 - 1.6 * tow + Math.random() * (13 - 8 * tow)), up = -1.5 + Math.random() * 3.6, far = p.y < -9e4 ? Math.random() * 85 : 55 + Math.random() * 34;
                 p.set(camera.position.x + fx * far - fz * side, camera.position.y + up, camera.position.z + fz * far + fx * side);
             }
             a.set([p.x, p.y, p.z, p.x + fx * length, p.y, p.z + fz * length], i * 6);
