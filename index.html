@@ -1192,6 +1192,7 @@
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
     import { VIEWS, glance, glide, nextView, reach } from './js/views.js';
     import { wearRoad } from './js/road-wear.js';
+    import { wheelspin } from './js/launch.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { bakeShade, driftClouds, showShade } from './js/shade.js';
     import { growVerge } from './js/verge.js';
@@ -2276,7 +2277,7 @@
         } catch (e) {}
 
         const engineAudio = new EngineAudio();
-        const tyreEffects = new TyreEffects(scene);
+        const tyreEffects = new TyreEffects(scene, IS_TOUCH);
         const floor = { last: 0, before: 0, left: 0, span: 1 }; // 차 바닥이 긁히는 상태
         const brakeLight = tyreEffects.createGlow(0xff2020, 1.5);
         brakeLight.position.set(0, 0.55, -4.1);
@@ -2785,6 +2786,7 @@
             raceClock = 0;
             survivalTime = 0;
             wrongWayTime = 0;
+            burning = 0; launchedAt = null;
             hitStrength = 0; wallTouch = null; wallFeel.reset();
             standings = [];
             raiseChequered();
@@ -2898,7 +2900,7 @@
                 racers.step(dt, raceClock, { x: player.position.x, z: player.position.z, progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true, pit: !!pitRun, stops: pitStops }, Number(raceOptions.laps) * trackLine.length);
                 if (!pitRun) hitRivals();
                 if (tyres) updateTyres();
-                for (const c of racers.cars) if (c.lockup > 0.01) tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading);
+                for (const c of racers.cars) if (c.lockup > 0.01) tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading, undefined, c.speed);
                 placeRivals();
             }
             if (racers) {
@@ -2957,6 +2959,22 @@
         let roughness = 0;          // 연석 0.6, 잔디 1
         let lastGear = 1;
         const passing = new Map();  // 상대 차 → 직전 앞뒤 거리
+        let burning = 0, launchedAt = null; // 내 뒷바퀴가 헛도는 정도, 신호가 꺼진 뒤 내가 출발한 시각
+        /** 출발: 뒷바퀴가 헛돌며 연기와 자국을 남기고, 직접 밟았으면 반응 시간을 알린다 */
+        function stepLaunch(ground) {
+            burning = 0; if (!lightsOutHappened || pitRun || raceClock > 6) return;
+            if (launchedAt === null && pedals.accel) {
+                launchedAt = raceClock;
+                if (!(IS_TOUCH && raceOptions.gas === 'auto') && !quali && raceClock < 2) showToast(t('REACTION  {time}s', { time: raceClock.toFixed(3) }), raceClock < 0.25 ? 'good' : '', 1600);
+            }
+            const { road } = weather;
+            if (launchedAt !== null && pedals.accel) burning = wheelspin(raceClock - launchedAt, playerPhysics.speed * 60, road);
+            if (burning > 0) tyreEffects.burnout('me', player.position.x, ground, player.position.z, playerPhysics.rotation, burning, road < 0.3);
+            if (racers) for (const c of racers.cars) {
+                c.burning = wheelspin(raceClock - c.reaction, c.speed, road);
+                if (Math.hypot(c.pose.x - player.position.x, c.pose.z - player.position.z) < 130) tyreEffects.burnout(c, c.pose.x, c.pose.y, c.pose.z, c.pose.heading, c.burning, road < 0.3);
+            }
+        }
         function updateFeedback() {
             const speed = Math.abs(playerPhysics.speed);
             const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
@@ -2966,13 +2984,14 @@
             const braking = pedals.brake && playerPhysics.speed > 1;
             const sliding = !onGrass && speed > 0.6 && (slip > 0.6 || driftAmount > 0.35 || braking);
             const ground = player.position.y - PLAYER_HEIGHT_ABOVE_TRACK;
-            tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: sliding, dust: onGrass && speed > 0.3 });
+            tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: sliding, dust: onGrass && speed > 0.3, speed: playerPhysics.speed * 60 });
+            stepLaunch(ground);
             const gearMax = playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
             const surface = playerPhysics._lastSurfaceHit?.object.material.name || '';
             const onKerb = !onGrass && /rmbl/.test(surface);
             roughness = speed < 0.1 ? 0 : onGrass ? 1 : onKerb ? 0.6 : 0;
             if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); feel.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
-            engineAudio.update({ tow, gear: playerPhysics.gear, boost: ers.active, launch: !!lights && lights.step >= 3 && !lightsOutHappened, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
+            engineAudio.update({ tow, gear: playerPhysics.gear, boost: ers.active, launch: !!lights && lights.step >= 3 && !lightsOutHappened, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: Math.max(sliding ? Math.max(slip, 0.5) : 0, burning * 0.9), grass: onGrass, speed });
             feelContact(speed, ground);
             // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
             const dry = weather.road < 0.3, dip = ground - 2 * floor.last + floor.before, slope = Math.max(-0.3, Math.min(0.3, (ground - floor.last) / Math.max(speed, 0.5)));
@@ -4606,9 +4625,9 @@
                 runSimulation(dt);
                 if (playerLook) {
                     playerLook.studio = 0;
-                    playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0 });
+                    playerLook.update(dt, { speed: playerPhysics.speed * 60, steer: playerPhysics.steerInput, heat: pedals.brake ? Math.min(1, playerPhysics.speed / 1.5) : 0, burn: burning });
                 }
-                if (racers) racers.cars.forEach((c, i) => rivalLooks[i]?.update(dt, { speed: c.speed, steer: c.pose.steer, near: rivalCars[i]?.userData.near })); // 먼 차의 바퀴 살은 어차피 보이지 않는다
+                if (racers) racers.cars.forEach((c, i) => rivalLooks[i]?.update(dt, { speed: c.speed, steer: c.pose.steer, near: rivalCars[i]?.userData.near, burn: c.burning })); // 먼 차의 바퀴 살은 어차피 보이지 않는다
                 if (director.scene) guide.mesh.visible = false; // 중계 화면에는 주행 라인이 없다
                 tyreEffects.render(dt);
                 updateHUD();

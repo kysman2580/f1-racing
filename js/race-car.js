@@ -94,10 +94,10 @@ uniform vec3 uBase, uWave, uLine, uAccent, uRim, uBand, uPlate;
 uniform float uNight, uHeat, uStudio, uGlow, uGround;
 uniform vec4 uSideBox, uTopBox; uniform vec2 uDecalScale;
 #ifdef CAR_WHEEL
-varying vec2 vWheel;
+varying vec3 vWheel;
 #define uRadius vWheel.x
 #define uSide vWheel.y
-uniform float uWhirl;
+#define uWhirl vWheel.z
 #endif
 uniform sampler2D uDecal, uWeave, uSidewall;
 varying vec3 vAt, vWay;
@@ -183,8 +183,8 @@ diffuseColor.rgb = colour;
 metalnessFactor = metal;
 roughnessFactor = rough;`;
 
-/** 바퀴의 꼭짓점을 축을 중심으로 굴리고(uRoll.x) 앞바퀴는 꺾는다(uRoll.y). uSeats: 축의 자리와 좌우(±1) */
-const WHEEL_HEAD = 'attribute float aWheel; uniform vec4 uSeats[4]; uniform vec2 uRoll, uRadii; varying vec2 vWheel;\nvec3 rollWheel(vec3 p, vec4 seat) { float c = cos(uRoll.x), s = sin(uRoll.x), t = aWheel < 1.5 ? uRoll.y : 0.0, u = cos(t), v = sin(t); p = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z * seat.w); return vec3(u * p.x + v * p.z, p.y, u * p.z - v * p.x); }';
+/** 바퀴의 꼭짓점을 축을 중심으로 굴리고(uRoll.x, 뒤는 uRoll.z) 앞바퀴는 꺾는다(uRoll.y). uWhirl: 앞뒤 바퀴가 번지는 각도. uSeats: 축의 자리와 좌우(±1) */
+const WHEEL_HEAD = 'attribute float aWheel; uniform vec4 uSeats[4]; uniform vec3 uRoll; uniform vec2 uRadii, uWhirl; varying vec3 vWheel;\nvec3 rollWheel(vec3 p, vec4 seat) { float a = aWheel < 1.5 ? uRoll.x : uRoll.z, c = cos(a), s = sin(a), t = aWheel < 1.5 ? uRoll.y : 0.0, u = cos(t), v = sin(t); p = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z * seat.w); return vec3(u * p.x + v * p.z, p.y, u * p.z - v * p.x); }';
 
 function materialFor(kind, uniforms, lite, id) {
     const wheel = kind !== 'body', material = lite ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.04 });
@@ -196,7 +196,7 @@ function materialFor(kind, uniforms, lite, id) {
         if (wheel) shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\n' + WHEEL_HEAD)
             .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec4 seat = uSeats[int(aWheel + 0.5)]; vec3 restNormal = vec3(normal.xy, normal.z * seat.w); objectNormal = rollWheel(restNormal, seat);')
-            .replace('vAt = position; vWay = normal;', 'vAt = position - seat.xyz; vAt.z *= seat.w; vWay = restNormal; vWheel = vec2(aWheel < 1.5 ? uRadii.x : uRadii.y, -seat.w); transformed = seat.xyz + rollWheel(vAt, seat);');
+            .replace('vAt = position; vWay = normal;', 'vAt = position - seat.xyz; vAt.z *= seat.w; vWay = restNormal; vWheel = vec3(aWheel < 1.5 ? uRadii.x : uRadii.y, -seat.w, aWheel < 1.5 ? uWhirl.x : uWhirl.y); transformed = seat.xyz + rollWheel(vAt, seat);');
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>' + HEAD)
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n{' + look(LIVERIES[id]) + '}')
@@ -240,9 +240,9 @@ const RIM = 0.665; // 타이어를 뺀 바퀴의 반지름
 function whirlDiscs(wheels, seats, radius, colour) {
     const { position, aWheel } = wheels.geometry.attributes, out = [0, 0, 0, 0];
     for (let k = 0; k < position.count; k++) { const w = aWheel.getX(k), q = seats[w], r = Math.hypot(position.getX(k) - q.x, position.getY(k) - q.y) / radius[w >> 1]; if (r > 0.2 && r < 0.6) out[w] = Math.max(out[w], (position.getZ(k) - q.z) * q.side); }
-    const material = new THREE.MeshStandardMaterial({ map: whirlTexture(colour), transparent: true, opacity: 0, depthWrite: false, roughness: 0.38, metalness: 0.35 });
+    const map = whirlTexture(colour), pair = [0, 1].map(() => new THREE.MeshStandardMaterial({ map, transparent: true, opacity: 0, depthWrite: false, roughness: 0.38, metalness: 0.35 })); // 앞바퀴와 뒷바퀴
     return seats.map((q, i) => {
-        const disc = new THREE.Mesh(shared.disc ||= new THREE.CircleGeometry(1, 40), material), hub = new THREE.Group();
+        const disc = new THREE.Mesh(shared.disc ||= new THREE.CircleGeometry(1, 40), pair[i >> 1]), hub = new THREE.Group();
         disc.scale.setScalar(radius[i >> 1] * RIM); disc.position.z = (out[i] + 0.0015) * q.side; if (q.side < 0) disc.rotation.y = Math.PI;
         hub.position.set(q.x, q.y, q.z); hub.add(disc); hub.visible = false; disc.renderOrder = 2; return hub;
     });
@@ -259,14 +259,14 @@ export function dressRaceCar(car, id, { lite }) {
         uHeat: { value: 0 }, uStudio: { value: 0 }, uGlow: { value: 0 }, uDecal: { value: decals.map }, uSideBox: { value: decals.side }, uTopBox: { value: decals.top }, uDecalScale: { value: decals.scale }, uWeave: { value: shared.weave }, uSidewall: { value: shared.sidewall }, uLamps: { value: Array.from({ length: FEW }, () => new THREE.Vector4()) },
     };
     shell.material = fittings.material = materialFor('body', uniforms, lite, id);
-    const roll = new THREE.Vector2(), whirl = { value: 0 };
-    wheels.material = materialFor('wheel', { ...uniforms, uWhirl: whirl, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
+    const roll = new THREE.Vector3(), whirl = new THREE.Vector2();
+    wheels.material = materialFor('wheel', { ...uniforms, uWhirl: { value: whirl }, uRoll: { value: roll }, uRadii: { value: new THREE.Vector2(...radius) }, uSeats: { value: seats.map(q => new THREE.Vector4(q.x, q.y, q.z, q.side)) } }, lite, id);
     if (screen) {
         screen.material = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.6 });
         screen.renderOrder = 2;
     }
     const discs = whirlDiscs(wheels, seats, radius, uniforms.uRim.value.toArray()); car.add(...discs);
-    const shadow = contactShadow(); let spin = 0, turn = 0, cast = null;
+    const shadow = contactShadow(); let spin = 0, turn = 0, drive = 0, cast = null;
     return {
         shadow,
         /** 그림자를 차의 크기(폭, 길이)에 맞춘다 */
@@ -276,14 +276,18 @@ export function dressRaceCar(car, id, { lite }) {
         },
         /** 밤의 조명탑이 비추는 모습. car: 차를 담은 그룹 */
         floodlight(car, weather, near) { floodlight(car, weather, uniforms.uLamps.value, cast, near); },
-        update(dt, { speed, steer = 0, heat = 0, size = 8, near = true }) {
+        update(dt, { speed, steer = 0, heat = 0, size = 8, near = true, burn = 0 }) {
             const rate = speed / (radius[0] / LENGTH * size);
             spin = (spin + Math.sign(rate) * Math.min(38, Math.abs(rate)) * dt) % (Math.PI * 2);
             turn += (-steer * 0.38 - turn) * Math.min(1, dt * 14);
-            roll.set(spin, turn);
-            whirl.value = Math.min(6.28, Math.abs(rate) * SHUTTER);
-            const seen = Math.max(0, Math.min(1, (whirl.value - 0.35) / 1.1)); discs[0].children[0].material.opacity = seen;
-            discs.forEach((d, i) => { d.visible = near && seen > 0.01; if (i < 2) d.rotation.y = turn; });
+            const rear = Math.abs(rate) + burn * 85; // 출발할 때 헛도는 뒷바퀴 (burn: 0~1)
+            drive = (drive + Math.sign(rate || 1) * Math.min(38, rear) * dt) % (Math.PI * 2);
+            roll.set(spin, turn, drive);
+            whirl.set(Math.abs(rate), rear).multiplyScalar(SHUTTER).clampScalar(0, 6.28);
+            discs.forEach((d, i) => {
+                const seen = Math.max(0, Math.min(1, (whirl.getComponent(i >> 1) - 0.35) / 1.1)); d.children[0].material.opacity = seen;
+                d.visible = near && seen > 0.01; if (i < 2) d.rotation.y = turn;
+            });
             uniforms.uHeat.value += (heat - uniforms.uHeat.value) * Math.min(1, dt * (heat > uniforms.uHeat.value ? 3 : 0.9));
         },
         set band(value) { uniforms.uBand.value.set(value ?? paint.band).convertSRGBToLinear(); },

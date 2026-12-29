@@ -1,17 +1,18 @@
 import * as THREE from 'three';
+import { Smoke } from './smoke.js';
 
 const _piece = new THREE.Object3D();
 /** 벽을 뚫고 가지 않게, 벽으로 파고드는 속도를 뺀다 */
 const glance = (vx, vz, n) => { const into = Math.min(0, vx * n.x + vz * n.z); return [vx - n.x * into, vz - n.z * into]; };
-const SMOKE = 90;
-const MARKS = 500;
+const SMOKE = [280, 150]; // PC, 휴대폰
+const MARKS = 1000;
 const SPARKS = 1000;
 const SCUFFS = 240;  // 벽에 남는 자국
 const SHARDS = 28;   // 깨져 나가는 조각
 
 /** 타이어 연기와 스키드 마크. 미리 만든 버퍼를 돌려 쓰므로 주행 중 메모리가 늘지 않는다. */
 export class TyreEffects {
-    constructor(scene) {
+    constructor(scene, lite) {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 64;
         const g = canvas.getContext('2d');
@@ -20,14 +21,8 @@ export class TyreEffects {
         grad.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = grad;
         g.fillRect(0, 0, 64, 64);
-        const map = this.map = new THREE.CanvasTexture(canvas);
-        this.puffs = Array.from({ length: SMOKE }, () => {
-            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
-            sprite.visible = false;
-            scene.add(sprite);
-            return { sprite, life: 0 };
-        });
-        this.nextPuff = 0;
+        this.map = new THREE.CanvasTexture(canvas);
+        this.clouds = new Smoke(scene, SMOKE[Number(!!lite)]);
         this.sparkles = Array.from({ length: SPARKS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), base: new THREE.Vector3(), ground: -1e9, fade: 1, size: 1 }));
         this.nextSpark = 0;
         this.streaks = this.createStreaks();
@@ -55,7 +50,7 @@ export class TyreEffects {
         mesh.frustumCulled = false;
         scene.add(mesh);
         this.nextMark = 0;
-        this.last = null;
+        this.trails = new Map(); // 차 → 자국이 이어지는 자리
 
         // 벽을 긁고 간 검은 자국. 타이어 자국과 같은 재질이다
         this.scuffs = new THREE.BufferAttribute(new Float32Array(SCUFFS * 4 * 3), 3);
@@ -154,7 +149,7 @@ void main() {
             p.v.set(gx * keep + n.x * out + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 3 + Math.random() ** 3 * 7, gz * keep + n.z * out + (Math.random() - 0.5) * 3);
         }
         const clouds = burst ? Math.round(1 + 7 * amount * look.dusty) : Math.random() < 0.5 * amount * look.dusty ? 1 : 0;
-        for (let i = 0; i < clouds; i++) this.puff(at.x + n.x * (0.4 + Math.random()), ground + 0.3 + Math.random() * 0.9, at.z + n.z * (0.4 + Math.random()), look.dust);
+        for (let i = 0; i < clouds; i++) this.clouds.puff(at.x + n.x * (0.4 + Math.random()), ground + Math.random() * 0.6, at.z + n.z * (0.4 + Math.random()), look.dust, { vx: gx * 0.35 + n.x * 3, vz: gz * 0.35 + n.z * 3, seconds: 1.1 });
     }
 
     /** 벽을 따라 이어지는 자국. 매 스텝 부르고, 멀리 떨어졌으면 새로 시작한다 */
@@ -217,40 +212,38 @@ void main() {
         light.core.scale.setScalar(0.35 + 0.45 * flicker);
     }
 
-    /** 뒷바퀴 한쪽에서 연기 한 덩이 (매 스텝 불러도 60%만 나온다) */
-    smoke(x, groundY, z, rotation, color = 0xe5e7eb) {
-        if (Math.random() >= 0.6) return;
-        const fx = Math.sin(rotation), fz = Math.cos(rotation), side = Math.random() < 0.5 ? -1.6 : 1.6;
-        this.puff(x - fx * 2.6 - fz * side, groundY + 0.6, z - fz * 2.6 + fx * side, color);
+    /** 뒷바퀴에서 나는 연기나 먼지. 매 스텝 부른다. speed: 차의 빠르기(단위/초). 빠를수록 차를 따라 길게 이어진다 */
+    smoke(x, groundY, z, rotation, color = 0xe5e7eb, speed = 0) {
+        const fx = Math.sin(rotation), fz = Math.cos(rotation), fast = Math.min(1, speed / 150);
+        for (const side of [-1.6, 1.6]) if (Math.random() < 0.35 + 0.55 * fast) this.clouds.puff(x - fx * 2.8 - fz * side, groundY, z - fz * 2.8 + fx * side, color, { vx: fx * speed * 0.5, vz: fz * speed * 0.5, stretch: speed * 0.034, size: 0.6 + 0.2 * fast, grow: 2.4 + 1.4 * fast, seconds: 0.9 - 0.35 * fast, strength: 0.4 - 0.12 * fast });
     }
 
-    puff(x, y, z, color) {
-        const p = this.puffs[this.nextPuff];
-        this.nextPuff = (this.nextPuff + 1) % SMOKE;
-        p.life = 1;
-        p.sprite.visible = true;
-        p.sprite.material.color.setHex(color);
-        p.sprite.position.set(x, y, z);
+    /** 출발할 때 헛도는 뒷바퀴: 뒤로 뿜는 짙은 연기와 노면의 자국. 매 스텝 부른다. amount: 헛도는 정도 0~1, dry: 마른 노면 */
+    burnout(key, x, groundY, z, rotation, amount, dry) {
+        if (amount < 0.05) return this.lift(key);
+        const fx = Math.sin(rotation), fz = Math.cos(rotation);
+        if (dry) this.lay(key, x, groundY, z, rotation);
+        for (const side of [-1.6, 1.6]) if (Math.random() < 0.34 * amount) this.clouds.puff(x - fx * 3.1 - fz * side, groundY, z - fz * 3.1 + fx * side, 0xdfe2e6, { vx: -fx * 5 * amount - fz * side * 0.7, vz: -fz * 5 * amount + fx * side * 0.7, size: 0.75, grow: 2.9, seconds: 1.5, strength: (dry ? 0.5 : 0.22) * (0.5 + 0.5 * amount) });
     }
+
+    /** 뒷바퀴 둘의 타이어 자국을 잇는다. key: 차마다 하나 */
+    lay(key, x, groundY, z, rotation) {
+        const fx = Math.sin(rotation), fz = Math.cos(rotation), rx = -fz, rz = fx, last = this.trails.get(key);
+        if (last && Math.hypot(x - last.x, z - last.z) < 0.35) return;
+        const edges = [-1.6, 1.6].map(side => { const wx = x - fx * 2.6 + rx * side, wz = z - fz * 2.6 + rz * side; return [wx - rx * 0.4, groundY + 0.06, wz - rz * 0.4, wx + rx * 0.4, groundY + 0.06, wz + rz * 0.4]; });
+        if (last) {
+            edges.forEach((edge, w) => { this.positions.array.set([...last.edges[w], ...edge], this.nextMark * 12); this.nextMark = (this.nextMark + 1) % MARKS; });
+            this.positions.needsUpdate = true;
+        }
+        this.trails.set(key, { x, z, edges });
+    }
+    /** 자국을 끊는다 */
+    lift(key) { this.trails.delete(key); }
 
     /** groundY: 노면 높이, rotation: 차 방향 */
-    step(x, groundY, z, rotation, { smoke, mark, dust }) {
-        const fx = Math.sin(rotation), fz = Math.cos(rotation), rx = -fz, rz = fx;
-        const wheels = [-1.6, 1.6].map(side => [x - fx * 2.6 + rx * side, z - fz * 2.6 + rz * side]);
-        if (smoke || dust) this.smoke(x, groundY, z, rotation, dust ? 0x9c8a62 : 0xe5e7eb);
-        if (mark) {
-            const edge = wheels.map(([wx, wz]) => [wx - rx * 0.4, groundY + 0.06, wz - rz * 0.4, wx + rx * 0.4, groundY + 0.06, wz + rz * 0.4]);
-            if (this.last) {
-                for (let w = 0; w < 2; w++) {
-                    this.positions.array.set([...this.last[w], ...edge[w]], this.nextMark * 12);
-                    this.nextMark = (this.nextMark + 1) % MARKS;
-                }
-                this.positions.needsUpdate = true;
-            }
-            this.last = edge;
-        } else {
-            this.last = null;
-        }
+    step(x, groundY, z, rotation, { smoke, mark, dust, speed = 0 }) {
+        if (smoke || dust) this.smoke(x, groundY, z, rotation, dust ? 0x9c8a62 : 0xe5e7eb, speed);
+        if (mark) this.lay('me', x, groundY, z, rotation); else this.lift('me');
     }
 
     render(dt) {
@@ -282,14 +275,7 @@ void main() {
         this.streaks.visible = alive;
         if (alive) position.needsUpdate = aTail.needsUpdate = aHeat.needsUpdate = true;
         this.tumble(dt);
-        for (const p of this.puffs) {
-            if (p.life <= 0) continue;
-            p.life -= dt * 1.4;
-            p.sprite.position.y += dt * 1.8;
-            p.sprite.scale.setScalar(2 + (1 - p.life) * 5);
-            p.sprite.material.opacity = Math.max(0, p.life * 0.4);
-            p.sprite.visible = p.life > 0;
-        }
+        this.clouds.render(dt);
     }
 
     tumble(dt) {
@@ -324,9 +310,9 @@ void main() {
         this.streaks.geometry.attributes.aHeat.array.fill(0);
         this.streaks.visible = false;
         for (const light of this.scrapes) { light.life = 0; light.pool.visible = light.core.visible = false; }
-        for (const p of this.puffs) { p.life = 0; p.sprite.visible = false; }
+        this.clouds.clear();
         this.positions.array.fill(0);
         this.positions.needsUpdate = true;
-        this.last = null;
+        this.trails.clear();
     }
 }
