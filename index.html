@@ -440,9 +440,6 @@
         #gameHelpModal .help-section p, #gameHelpModal .help-section ul { margin-bottom: 6px; font-size: 13px; color: rgba(255,255,255,0.78); }
         #gameHelpModal .help-section ul { padding-left: 20px; }
         #gameHelpModal .help-section kbd { background: rgba(255,255,255,0.12); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
-        #gameHelpModal .help-sector-caption { font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 10px; margin-bottom: 6px; }
-        #gameHelpModal .help-sector-map-wrap { text-align: center; margin-bottom: 8px; }
-        #gameHelpModal .help-sector-map { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); }
         #nicknameScreen .modal-title {
             font-size: 34px;
             font-weight: 800;
@@ -787,8 +784,28 @@
     <div id="gameHelpModal" class="modal-overlay hidden">
         <div class="modal-box">
             <div class="modal-title">How to Play</div>
-            <div class="modal-desc">
-                <div class="help-section">
+            <nav id="helpTabs" class="phone-only">
+                <button type="button" data-tab="controls" aria-pressed="true">Controls</button>
+                <button type="button" data-tab="race" aria-pressed="false">Race</button>
+                <button type="button" data-tab="rules" aria-pressed="false">Rules</button>
+            </nav>
+            <div class="modal-desc" data-tab="controls">
+                <div class="help-section phone-only" data-tab="controls">
+                    <div class="phone-map" aria-hidden="true">
+                        <span class="steer"><i></i><em>Slide to steer</em></span>
+                        <span class="tools"><i>REAR</i><i>❚❚</i></span>
+                        <span class="pedals"><i>ERS</i><i>BRAKE</i></span>
+                    </div>
+                    <div class="help-notes">
+                        <p><b>Steer</b> Hold the lower left of the screen and slide your thumb sideways.</p>
+                        <p><b>Throttle</b> It is automatic. Choose Pedal in the garage to press it yourself.</p>
+                        <p><b>Brake</b> Ease off before a corner. Braking also recharges the battery.</p>
+                        <p><b>ERS</b> Hold it on the straights for extra speed while the battery lasts.</p>
+                        <p><b>Drift</b> Brake and steer together above 100 km/h.</p>
+                        <p><b>Slipstream</b> Follow close behind a rival for extra speed.</p>
+                    </div>
+                </div>
+                <div class="help-section keys-only">
                     <h3>Controls</h3>
                     <p data-t="drive"><kbd>↑</kbd> or <kbd>W</kbd> Accelerate · <kbd>↓</kbd> or <kbd>S</kbd> Brake / Reverse</p>
                     <p data-t="steer"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</p>
@@ -799,27 +816,26 @@
                     <p data-t="phone"><b>Phone</b>: slide your left thumb to steer. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
                     <p data-t="pad">Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
-                <div class="help-section">
-                    <h3>Modes</h3>
-                    <p data-t="modes"><b>Race vs AI</b>: one qualifying lap sets your grid position, then beat the field. <b>Time Attack</b>: drive alone against the ghost of your best lap.</p>
-                </div>
-                <div class="help-section">
+                <div class="help-section" data-tab="race">
                     <h3>Race</h3>
-                    <p data-t="overtake"><b>Overtake mode</b>: finish a sector within one second of the car ahead and your ERS is stronger for four seconds.</p>
-                    <p data-t="pits"><b>Pit stops</b>: tyres wear out in 5-lap races. Turn right into the pit lane after the last corner and pick a fresh set. The car drives itself. In the rain, blue wet tyres are faster.</p>
-                    <p>When the lights go out, go! Moving early costs five seconds in a race, and restarts qualifying and Time Attack.</p>
-                    <p data-t="rules"><b>Track limits</b>: keep at least one wheel inside the white lines. A race gives you a few warnings, then five seconds each time. In qualifying and Time Attack the lap is deleted.</p>
-                    <p data-t="flags"><b>Yellow flag</b>: a car has stopped ahead. Do not overtake until you are past it, or give the place back.</p>
-                    <p>Off the track you hit grass: speed is limited and grip is reduced.</p>
-                    <p>Only Time Attack laps can be submitted to the leaderboard.</p>
-                    <p class="help-sector-caption">Sector layout (S1, S2, S3)</p>
-                    <div class="help-sector-map-wrap">
-                        <img loading="lazy" src="assets/sector-map.webp" alt="Spa circuit sectors: S1 (green), S2 (blue), S3 (yellow)" class="help-sector-map" onerror="this.style.display='none'">
+                    <div class="help-notes">
+                        <p><b>Race vs AI</b> One qualifying lap sets your grid position, then beat the field.</p>
+                        <p><b>Time Attack</b> Drive alone against the ghost of your best lap. Only these laps can go on the leaderboard.</p>
+                        <p><b>Overtake mode</b> Finish a sector within one second of the car ahead and your ERS is stronger for four seconds.</p>
+                        <p><b>Pit stops</b> Tyres wear out in 5-lap races. Turn right into the pit lane after the last corner and pick a fresh set. The car drives itself.</p>
+                        <p><b>Rain</b> Blue wet tyres are faster on a wet track.</p>
+                        <p><b>Vehicles</b> All five are free. Each one trades top speed, cornering and acceleration differently.</p>
                     </div>
                 </div>
-                <div class="help-section">
-                    <h3>Vehicles</h3>
-                    <p>All five vehicles are free. Each one trades top speed, cornering, and acceleration differently, so pick the one that suits your driving.</p>
+                <div class="help-section" data-tab="rules">
+                    <h3>Rules</h3>
+                    <div class="help-notes">
+                        <p><b>Start</b> Go when the lights go out. Moving early costs five seconds in a race, and restarts qualifying and Time Attack.</p>
+                        <p><b>Track limits</b> Keep at least one wheel inside the white lines. A race gives you a few warnings, then five seconds each time. In qualifying and Time Attack the lap is deleted.</p>
+                        <p><b>Yellow flag</b> A car has stopped ahead. Do not overtake until you are past it, or give the place back.</p>
+                        <p><b>Grass</b> Off the track your speed is limited and grip is reduced.</p>
+                    </div>
+                    <figure class="help-sectors"><svg id="helpSectors" aria-hidden="true"></svg><figcaption>Sector layout (S1, S2, S3)</figcaption></figure>
                 </div>
             </div>
             <div class="game-help-footer">
@@ -840,7 +856,7 @@
             </div>
             <textarea class="feedback-body" id="feedbackBody" placeholder="Enter your message..."></textarea>
             <div class="feedback-row">
-                <input type="text" class="feedback-contact" id="feedbackContact" placeholder="Contact (optional, email or nickname)" />
+                <input type="text" class="feedback-contact" id="feedbackContact" placeholder="Email or nickname (optional)" />
             </div>
             <select class="feedback-country" id="feedbackCountry" aria-label="Country / Region">
                 <option value="">Country / Region (optional)</option>
@@ -1099,7 +1115,7 @@
     <!-- 리더보드 모달 (닉네임 화면에서 열기) -->
     <div id="recordsModal" class="modal-overlay hidden">
         <div class="modal-box">
-            <div class="modal-title">🏁 Records · Leaderboard</div>
+            <div class="modal-title">Records · Leaderboard</div>
             <div class="records-tabs" id="recordsCircuits">
                 <button type="button" data-circuit="spa">Spa</button><button type="button" data-circuit="coast">Coast</button>
             </div>
@@ -1194,6 +1210,7 @@
     import { Forecast } from './js/forecast.js';
     import { bareGrip, COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
+    import { drawSectors } from './js/sector-map.js';
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
@@ -3342,11 +3359,21 @@
             var modal = document.getElementById('gameHelpModal');
             var closeBtn = document.getElementById('gameHelpModalClose');
             function openHelp() {
+                drawSectors(document.getElementById('helpSectors'), trackLine, splitLines);
                 if (modal) modal.classList.remove('hidden');
             }
             function closeHelp() {
                 if (modal) modal.classList.add('hidden');
             }
+            // 휴대폰에서는 길게 내리지 않고 갈래를 골라 본다
+            var page = modal.querySelector('.modal-desc'), tabs = document.querySelectorAll('#helpTabs button');
+            tabs.forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    page.dataset.tab = tab.dataset.tab;
+                    page.scrollTop = 0;
+                    tabs.forEach(function (b) { b.setAttribute('aria-pressed', String(b === tab)); });
+                });
+            });
             if (trigger) trigger.addEventListener('click', openHelp);
             if (closeBtn) closeBtn.addEventListener('click', closeHelp);
             if (modal) modal.addEventListener('click', function(e) { if (e.target === modal) closeHelp(); });
@@ -3558,8 +3585,9 @@
 
         (function initShowroom() {
             const area = document.getElementById('showroomDrag');
-            area.addEventListener('pointerdown', e => { area.setPointerCapture(e.pointerId); menuScene.spin = false; });
-            area.addEventListener('pointermove', e => { if (area.hasPointerCapture(e.pointerId)) menuScene.angle -= e.movementX * 0.008; });
+            let from = 0;
+            area.addEventListener('pointerdown', e => { area.setPointerCapture(e.pointerId); from = e.clientX; });
+            area.addEventListener('pointermove', e => { if (area.hasPointerCapture(e.pointerId)) { menuScene.turn((from - e.clientX) * 0.008); from = e.clientX; } });
             document.getElementById('agreeTerms').addEventListener('change', updateGarage);
             // 창이 좁아 카드가 다 안 보이면 마우스 휠로 옆으로 넘긴다
             document.getElementById('vehicleList').addEventListener('wheel', e => { e.currentTarget.scrollLeft += e.deltaY; }, { passive: true });
@@ -4502,7 +4530,6 @@
                 placePlayerOnTrack();
                 const ground = getTrackSurfaceHit(player.position.x, player.position.z);
                 if (ground) player.quaternion.setFromUnitVectors(_axisY, ground.normal.y < 0 ? ground.normal.negate() : ground.normal).multiply(_yaw.setFromAxisAngle(_axisY, TRACK_START_ROTATION_Y));
-                menuScene.spin = true;
             }
             menuMode = mode;
             if (mode === 'garage') resolution.hold(IS_TOUCH ? 1 : 2); else resolution.hold(3, IS_TOUCH ? 0 : 2); // 첫 화면은 글자 뒤에서 빠르게 흐르는 배경이라 매끄러움이 먼저다
@@ -4809,6 +4836,7 @@
             if (_resizeTimeout) clearTimeout(_resizeTimeout);
             _resizeTimeout = setTimeout(() => {
                 _resizeTimeout = 0;
+                if (IS_TOUCH && isTyping()) return; // 글자판이 올라와 줄어든 것이다. 다시 만들면 배경이 찌그러지고 멈칫한다
                 const { width, height } = renderer.getSize(_screen);
                 if (width === window.innerWidth && height === window.innerHeight) return; // 같은 크기로도 화면을 새로 만들어 멈칫한다
                 camera.aspect = window.innerWidth / window.innerHeight;
@@ -4816,6 +4844,9 @@
                 renderer.setSize(window.innerWidth, window.innerHeight);
             }, 120);
         });
+
+        const isTyping = () => !!document.activeElement?.matches('input, textarea');
+        if (IS_TOUCH) window.addEventListener('focusout', () => setTimeout(() => window.dispatchEvent(new Event('resize')), 400)); // 글자판이 떠 있는 동안 화면을 돌렸을 수 있다
 
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {

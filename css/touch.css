@@ -3,6 +3,8 @@ body:not(.touch) .touch-only.touch-only.touch-only, #rotateNotice { display: non
 body.touch { position: fixed; inset: 0; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.touch input, body.touch textarea, body.touch select { font-size: 16px !important; -webkit-user-select: text; user-select: text; }
 body.touch .touch-only { display: flex; }
+body:not(.touch) .phone-only, body.touch .keys-only { display: none; }
+body.touch #nicknameScreen { touch-action: none; } /* 배경을 누르거나 두 번 두드릴 때 브라우저가 화면을 붙잡아 멈칫하지 않게 */
 body.touch button.touch-only { align-items: center; justify-content: center; }
 body.touch .modal-box { max-height: 94dvh; overflow-y: auto; }
 
@@ -162,5 +164,78 @@ body.touch .f1-light { width: 21px; height: 21px; }
     .install-steps { margin: 2px 0 6px 20px; font-size: 14px; line-height: 1.55; }
     body.touch #installModal .modal-desc { font-size: 12px; margin: 0; }
 }
-body.touch #recordsModal .records-tabs { display: inline-flex; margin: 0 16px 8px 0; }
-body.touch #recordsModal .records-list { min-height: 0; max-height: 34vh; }
+
+/* ----- 게임 방법, 기록, 후기: 휴대폰에서는 작은 창 대신 화면 전체를 쓴다. 제목과 닫기는 맨 위 한 줄에 둔다 ----- */
+body.touch :is(#gameHelpModal, #recordsModal, #feedbackModal) { background: #0b0d11; backdrop-filter: none; }
+body.touch :is(#gameHelpModal, #recordsModal, #feedbackModal) .modal-box {
+    display: grid; gap: 10px 14px; align-items: center; width: 100%; max-width: 1040px; height: 100%; max-height: 700px; overflow: hidden; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none;
+    padding: 10px max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+body.touch :is(#gameHelpModal, #recordsModal, #feedbackModal) .modal-title { margin: 0; font-size: 21px; white-space: nowrap; }
+body.touch :is(#gameHelpModal, #recordsModal, #feedbackModal) .btn-close { width: auto; min-width: 68px; height: 44px; margin: 0; padding: 0 14px; font-size: 16px; font-weight: 600; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.13); color: #fff; }
+body.touch :is(#helpTabs, #recordsModal .records-tabs, #feedbackModal .feedback-type-row) { display: flex; gap: 4px; margin: 0; }
+body.touch :is(#helpTabs button, #recordsModal .records-tabs button, #feedbackModal .feedback-type-btn) { flex: none; min-width: 56px; height: 44px; padding: 0 13px; font-size: 16px; font-weight: 600; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: #dfe3e8; }
+body.touch :is(#helpTabs button[aria-pressed="true"], #recordsModal .records-tabs button.active, #feedbackModal .feedback-type-btn.active) { background: #fff; color: #0b0d11; }
+
+body.touch #gameHelpModal .modal-box { grid-template: 44px minmax(0, 1fr) / auto minmax(0, 1fr) auto; }
+body.touch #gameHelpModal .game-help-footer { grid-area: 1 / 3; margin: 0; padding: 0; border: 0; }
+body.touch #gameHelpModal .modal-desc { grid-area: 2 / 1 / 3 / 4; align-self: stretch; margin: 0; padding: 4px 0 0; }
+body.touch #gameHelpModal .help-section { display: none; margin: 0; }
+body.touch #gameHelpModal [data-tab="controls"] > [data-tab="controls"], body.touch #gameHelpModal [data-tab="race"] > [data-tab="race"], body.touch #gameHelpModal [data-tab="rules"] > [data-tab="rules"] { display: block; }
+body.touch #gameHelpModal .help-section h3 { display: none; }
+body.touch .help-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+body.touch #gameHelpModal .help-notes p { margin: 0; font-size: 16px; line-height: 1.45; color: #dfe3e8; }
+body.touch .help-notes b { font-size: 17px; }
+body.touch #gameHelpModal .modal-desc > .phone-only[data-tab="controls"] .help-notes { gap: 12px 22px; }
+body.touch #gameHelpModal [data-tab="controls"] > .phone-only[data-tab="controls"] { display: grid; grid-template-columns: minmax(230px, 36%) minmax(0, 1fr); gap: 24px; align-items: start; }
+body.touch #gameHelpModal [data-tab="rules"] > [data-tab="rules"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 27%); gap: 24px; }
+body.touch .help-sectors { margin: 0; }
+body.touch .help-sectors svg { height: min(66vh, 420px); }
+/* 손이 닿는 자리를 실제 화면과 같은 배치로 보여 준다 */
+.phone-map { position: relative; aspect-ratio: 19 / 9.6; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 16px; background: linear-gradient(0deg, #2b2f37 0 38%, #1a1e26 38%); color: #fff; font-size: 13px; font-weight: 700; }
+.phone-map em, .phone-map i { font-style: normal; }
+.phone-map .steer { position: absolute; left: 0; bottom: 0; width: 47%; height: 62%; display: grid; place-content: center; justify-items: center; gap: 9px; border-radius: 0 10px 0 13px; background: rgba(255, 255, 255, 0.12); }
+.phone-map .steer i { position: relative; width: 84px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.45); }
+.phone-map .steer i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: #fff; animation: thumb 3.2s ease-in-out infinite; }
+@keyframes thumb { 0%, 50%, 100% { transform: none; } 20%, 32% { transform: translateX(-32px); } 70%, 82% { transform: translateX(32px); } }
+.phone-map .tools, .phone-map .pedals { position: absolute; right: 9px; display: flex; gap: 6px; align-items: end; }
+.phone-map .tools { top: 8px; }
+.phone-map .tools i { padding: 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); font-size: 12px; }
+.phone-map .pedals { bottom: 10px; }
+.phone-map .pedals i { display: grid; place-items: center; width: 42px; height: 42px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 50%; font-size: 11px; }
+.phone-map .pedals i:last-child { width: 54px; height: 54px; }
+@media (prefers-reduced-motion: reduce) { .phone-map .steer i::after { animation: none; } }
+
+body.touch #recordsModal .modal-box { grid-template: 44px minmax(0, 1fr) / auto auto minmax(0, 1fr) auto; }
+body.touch #recordsModal #recordsSorts { overflow-x: auto; scrollbar-width: none; }
+body.touch #recordsModal .btn-close { grid-area: 1 / 4; }
+body.touch #recordsModal .records-list { grid-area: 2 / 1 / 3 / 5; align-self: stretch; min-height: 0; overscroll-behavior: contain; }
+body.touch #recordsModal .record-row { padding: 9px 12px; font-size: 18px; border-color: rgba(255, 255, 255, 0.12); }
+body.touch #recordsModal .record-rank { width: 32px; color: #c3c8d0; }
+body.touch #recordsModal .record-nickname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.touch #recordsModal .record-vehicle { width: 150px; font-size: 16px; color: #c3c8d0; }
+body.touch #recordsModal .record-time { min-width: 84px; text-align: right; font-weight: 700; color: #fff; }
+body.touch #recordsModal .records-empty { font-size: 17px; color: #dfe3e8; }
+
+body.touch #feedbackModal .modal-box { grid-template: 44px 46px 46px minmax(0, 1fr) 50px / auto minmax(0, 1fr) minmax(264px, 32%); }
+body.touch #feedbackModal .feedback-type-row { grid-area: 1 / 2; }
+body.touch #feedbackModal .feedback-actions { display: contents; }
+body.touch #feedbackModal .btn-close { grid-area: 1 / 3; justify-self: end; }
+body.touch #feedbackModal .feedback-body { grid-area: 2 / 1 / 6 / 3; align-self: stretch; height: 100%; min-height: 0; margin: 0; resize: none; }
+body.touch #feedbackModal .feedback-row { grid-area: 2 / 3; margin: 0; }
+body.touch #feedbackModal .feedback-country { grid-area: 3 / 3; margin: 0; }
+body.touch #feedbackModal .modal-desc { grid-area: 4 / 3; align-self: end; margin: 0; }
+body.touch #feedbackModal .btn-send { grid-area: 5 / 3; height: 50px; font-size: 18px; border-radius: 4px; background: var(--accent); color: #fff; }
+body.touch #feedbackModal :is(.feedback-body, .feedback-contact, .feedback-country) { font-size: 17px !important; border: 1px solid rgba(255, 255, 255, 0.38); border-radius: 4px; background-color: #171b22; }
+body.touch #feedbackModal :is(.feedback-contact, .feedback-country) { height: 46px; padding-top: 0; padding-bottom: 0; }
+body.touch #feedbackModal :is(.feedback-body, .feedback-contact)::placeholder { color: #a9b0bb; }
+/* 좁은 휴대폰: 제목보다 고르는 단추가 먼저다 */
+@media (max-width: 720px) {
+    body.touch #recordsModal .modal-title { display: none; }
+    body.touch #recordsModal .modal-box { grid-template-columns: auto minmax(0, 1fr) auto; }
+    body.touch #recordsModal .btn-close { grid-area: 1 / 3; }
+    body.touch #recordsModal .records-list { grid-area: 2 / 1 / 3 / 4; }
+    body.touch #recordsModal .record-vehicle { width: 110px; }
+    body.touch #feedbackModal .modal-title { display: none; }
+    body.touch #feedbackModal .feedback-type-row { grid-area: 1 / 1 / 2 / 3; }
+}

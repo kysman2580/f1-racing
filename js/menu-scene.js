@@ -19,7 +19,7 @@ export class MenuScene {
         this.track = track;
         this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.angle = 2.5;
-        this.spin = true;
+        this.held = 0; // 손으로 돌린 뒤 저절로 도는 빠르기가 돌아오기까지 남은 시간(초)
         this.ready = false; // 상대 차를 다 받았는가
         this.reset();
     }
@@ -56,8 +56,12 @@ export class MenuScene {
         return car.pose;
     }
 
+    /** 손으로 차를 돌린다. 놓으면 잠시 뒤 다시 천천히 돈다 */
+    turn(by) { this.angle += by; this.held = 2.2; }
+
     showroom(dt, car, sidePanel) {
-        if (this.spin && !this.calm) this.angle += dt * 0.25;
+        this.held = Math.max(0, this.held - dt);
+        if (!this.calm) this.angle += dt * 0.25 * Math.max(0, 1 - this.held);
         const { camera } = this;
         // 코스 옆의 기둥과 벽에 부딪히지 않게 옆으로는 가깝게 돈다. 가까워진 만큼 넓게 잡아 차의 크기는 비슷하다
         const { facing } = this.track(), turn = this.angle - facing, ahead = Math.cos(turn) * 16.5, aside = Math.sin(turn) * 10.5, s = Math.sin(facing), c = Math.cos(facing);
