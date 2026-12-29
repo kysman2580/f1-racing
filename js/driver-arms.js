@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { simplify } from './detail.js';
 
 // 1인칭에서 보이는 두 손과 팔. 모양은 tools/bake-driver.mjs가 미리 구워 둔 것이고,
 // 손은 핸들에, 팔뚝은 팔꿈치에 붙은 뼈 두 개로 손목이 자연스럽게 휜다.
+const UNIT = 0.00002; // 파일에 적힌 좌표의 단위(m)
 const WRIST = new THREE.Vector3(0.1675, -0.043, 0.072), ELBOW = new THREE.Vector3(0.3015, -0.375, 0.404);
 
 /** 가죽과 옷감의 결. RG는 기울기, B는 높이 */
@@ -61,6 +63,7 @@ export function addGrain(material, grain, { scale, depth, paint = null }) {
     return material;
 }
 
+let parts = null;
 async function readParts() {
     const file = await fetch('assets/cockpit/driver.bin');
     if (!file.ok) throw new Error('driver.bin ' + file.status);
@@ -75,10 +78,16 @@ async function readParts() {
     return parts;
 }
 
+/** 면을 줄인 모형. cell: 하나로 묶을 칸의 크기(m) */
+function coarse(part, cell) {
+    const { n, position, normal, paint, index } = part, info = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) info[i * 4 + 1] = (paint[i * 4 + 1] > 127 ? 1 : 0) + (paint[i * 4 + 2] > 127 ? 2 : 0); // 색이 다른 곳은 묶지 않는다
+    return { ...part, index: simplify({ position: Float32Array.from(position.subarray(0, n * 3), v => v * UNIT), normal, info, index }, cell) };
+}
 function geometryOf({ n, position, normal, paint, index }, side) {
     const at = new Float32Array(n * 3), out = new Float32Array(n * 3), weight = new Float32Array(n * 4), bone = new Uint16Array(n * 4), order = new Uint16Array(index);
     for (let i = 0; i < n; i++) {
-        for (let q = 0; q < 3; q++) { const flip = q ? 1 : side; at[i * 3 + q] = position[i * 3 + q] * 0.00002 * flip; out[i * 3 + q] = normal[i * 4 + q] / 127 * flip; }
+        for (let q = 0; q < 3; q++) { const flip = q ? 1 : side; at[i * 3 + q] = position[i * 3 + q] * UNIT * flip; out[i * 3 + q] = normal[i * 4 + q] / 127 * flip; }
         const w = paint[i * 4 + 3] / 255;
         weight[i * 4] = 1 - w; weight[i * 4 + 1] = w; bone[i * 4 + 1] = 1;
     }
@@ -96,22 +105,27 @@ function geometryOf({ n, position, normal, paint, index }, side) {
 const _turn = new THREE.Quaternion(), _wrist = new THREE.Vector3(), _way = new THREE.Vector3();
 
 export class DriverArms {
-    /** rig: 조종석 전체, wheel: 핸들(rig의 자식이고, 지금 놓인 자세가 기준 자세) */
-    constructor(rig, wheel, grain) {
+    /** rig: 조종석 전체, wheel: 핸들(rig의 자식이고, 지금 놓인 자세가 기준 자세), like: 재질을 함께 쓸 다른 팔 */
+    constructor(rig, wheel, grain, like) {
         this.rig = rig;
         this.wheel = wheel;
         wheel.updateMatrix();
         this.rest = wheel.quaternion.clone();
         this.home = wheel.position.clone();
-        this.gloveColours = { uTeam: { value: new THREE.Color() }, uTrim: { value: new THREE.Color() } };
-        this.suitColours = { uTeam: { value: new THREE.Color() }, uTrim: { value: new THREE.Color() } };
-        this.glove = addGrain(new THREE.MeshStandardMaterial({ color: 0x090a0c, roughness: 0.68, skinning: true }), grain, { scale: 26, depth: 0.8, paint: this.gloveColours });
-        this.suit = addGrain(new THREE.MeshStandardMaterial({ color: 0x0a0c12, roughness: 0.86, skinning: true }), grain, { scale: 34, depth: 0.55, paint: this.suitColours });
+        if (like) Object.assign(this, { glove: like.glove, suit: like.suit });
+        else {
+            this.gloveColours = { uTeam: { value: new THREE.Color() }, uTrim: { value: new THREE.Color() } };
+            this.suitColours = { uTeam: { value: new THREE.Color() }, uTrim: { value: new THREE.Color() } };
+            this.glove = addGrain(new THREE.MeshStandardMaterial({ color: 0x090a0c, roughness: 0.68, skinning: true }), grain, { scale: 26, depth: 0.8, paint: this.gloveColours });
+            this.suit = addGrain(new THREE.MeshStandardMaterial({ color: 0x0a0c12, roughness: 0.86, skinning: true }), grain, { scale: 34, depth: 0.55, paint: this.suitColours });
+        }
         this.sides = [];
     }
 
-    async load() {
-        const [glove, sleeve] = await readParts();
+    /** reach: 팔꿈치를 몸에 붙이는 폭. 없으면 편히 벌린다. small: 작게 보이는 곳이라 면을 줄인다 */
+    async load(reach = ELBOW.x, small = false) {
+        let [glove, sleeve] = await (parts ||= readParts().catch(error => { parts = null; throw error; }));
+        if (small) [glove, sleeve] = [coarse(glove, 0.004), coarse(sleeve, 0.006)];
         for (const side of [1, -1]) {
             const hand = new THREE.Bone(), forearm = new THREE.Bone();
             this.wheel.add(hand);
@@ -127,9 +141,14 @@ export class DriverArms {
                 mesh.updateMatrixWorld(true);
                 mesh.bind(skeleton, new THREE.Matrix4());
             }
-            this.sides.push({ forearm, wrist, elbow: elbow.applyQuaternion(this.rest).add(this.home), along: elbow.clone().sub(wrist.clone().applyQuaternion(this.rest).add(this.home)).normalize() });
+            elbow.applyQuaternion(this.rest).add(this.home);
+            const along = elbow.clone().sub(wrist.clone().applyQuaternion(this.rest).add(this.home)).normalize();
+            this.sides.push({ forearm, wrist, elbow: elbow.setX(side * reach), along });
         }
     }
+
+    /** 핸들이 다른 자리에 있으면 팔꿈치도 함께 옮긴다 */
+    shift(home) { for (const { elbow } of this.sides) elbow.add(_way.subVectors(home, this.home)); this.home.copy(home); }
 
     /** sleeve·glove: [바탕, 팀 색, 장식] */
     dress(sleeve, glove) {

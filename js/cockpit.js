@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DriverArms, addGrain, grainTexture } from './driver-arms.js';
+import { mergeParts, oval, rounded, sweep } from './shapes.js';
 import { SUN_DIRECTION } from './sky.js';
 import { LIGHTS, LAMP_COUNT } from './track-look.js';
 
@@ -7,63 +8,6 @@ const LEDS = 15;
 const _color = new THREE.Color(), _half = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), _to = new THREE.Vector3();
 const LED_ON = Array.from({ length: LEDS }, (_, i) => i < 5 ? '#12ff5a' : i < 10 ? '#ff2418' : '#3a6bff');
 const srgb = hex => new THREE.Color(hex).convertSRGBToLinear();
-
-/** 움직이지 않는 부품을 재질별로 한 덩어리로 합쳐 그리는 횟수를 줄인다. keep은 그대로 둔다. */
-function mergeParts(group, keep = []) {
-    group.updateMatrixWorld(true);
-    const inverse = group.matrixWorld.clone().invert(), byMaterial = new Map();
-    group.traverse(m => { if (m.isMesh && !keep.includes(m)) byMaterial.set(m.material, [...(byMaterial.get(m.material) || []), m]); });
-    for (const [material, meshes] of byMaterial) {
-        const parts = { position: [], normal: [], uv: [], color: [] };
-        for (const mesh of meshes) {
-            const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), tint = mesh.userData.tint || [1, 1, 1];
-            g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
-            for (const name of ['position', 'normal', 'uv']) for (const v of g.attributes[name].array) parts[name].push(v);
-            for (let i = 0; i < g.attributes.position.count; i++) parts.color.push(...tint);
-            mesh.parent.remove(mesh);
-        }
-        const merged = new THREE.BufferGeometry();
-        for (const name in parts) merged.setAttribute(name, new THREE.BufferAttribute(new Float32Array(parts[name]), name === 'uv' ? 2 : 3));
-        const mesh = new THREE.Mesh(merged, material);
-        mesh.castShadow = mesh.receiveShadow = !material.isMeshBasicMaterial;
-        group.add(mesh);
-    }
-}
-
-/**
- * 길을 따라 단면을 밀어 만든 면. section(t)은 [바깥쪽, 위쪽] 점들이고, 바깥쪽은 길의 수평 법선 방향이다.
- * uv는 미터 단위라 카본 결의 크기가 어디서나 같다.
- */
-function sweep(points, section, material, { steps = 64, closed = false } = {}) {
-    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), closed), position = [], uv = [], index = [], length = curve.getLength();
-    let across = 0;
-    for (let i = 0; i <= steps; i++) {
-        const t = i / steps, p = curve.getPointAt(t), d = curve.getTangentAt(t), l = Math.hypot(d.x, d.z) || 1, ring = section(t);
-        across = ring.length;
-        let run = 0;
-        ring.forEach(([out, up], k) => {
-            if (k) run += Math.hypot(out - ring[k - 1][0], up - ring[k - 1][1]);
-            position.push(p.x + d.z / l * out, p.y + up, p.z - d.x / l * out);
-            uv.push(t * length, run);
-        });
-        if (i) for (let k = 0; k < across - 1; k++) { const a = (i - 1) * across + k, b = i * across + k; index.push(a, a + 1, b, b, a + 1, b + 1); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    return new THREE.Mesh(g, material);
-}
-const oval = (wide, high, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * wide, Math.sin(a) * high]; });
-
-/** 모서리가 둥근 사각형 */
-function rounded(w, h, r) {
-    const s = new THREE.Shape();
-    s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h);
-    s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
-    return s;
-}
 
 /** 카본 섬유의 능직 무늬. 한 장이 16 mm */
 function carbonTexture() {
@@ -164,7 +108,7 @@ export class Cockpit {
         this.lamp = new THREE.DirectionalLight(0xffe6c0, 0); // 밤에 지나치는 조명탑
         this.scene.add(this.hemi, this.sun, this.lamp);
 
-        const grain = grainTexture(), weave = carbonTexture();
+        const grain = this.grain = grainTexture(), weave = carbonTexture();
         this.carbon = new THREE.MeshStandardMaterial({ color: srgb('#3b3f45'), map: weave, roughness: 0.34, metalness: 0.25 });
         this.satin = addGrain(new THREE.MeshStandardMaterial({ color: srgb('#1d1f23'), roughness: 0.42, metalness: 0.3 }), grain, { scale: 9, depth: 0.04 });
         this.pad = addGrain(new THREE.MeshStandardMaterial({ color: srgb('#1b1c1f'), roughness: 0.92 }), grain, { scale: 14, depth: 0.45 });
@@ -172,7 +116,9 @@ export class Cockpit {
         this.paint = new THREE.MeshStandardMaterial({ color: 0x0a62c8, roughness: 0.24, metalness: 0.25 });
         this.plastic = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.05 });
         this.metal = new THREE.MeshStandardMaterial({ color: srgb('#8b9096'), roughness: 0.3, metalness: 0.9 });
-        this.lit = [this.carbon, this.satin, this.pad, this.rubber, this.paint, this.plastic, this.metal];
+        this.suit = addGrain(new THREE.MeshStandardMaterial({ roughness: 0.86 }), grain, { scale: 34, depth: 0.55 }); // 차에 앉은 드라이버(js/onboard.js)의 옷과 안전띠
+        this.trim = addGrain(new THREE.MeshStandardMaterial({ roughness: 0.7 }), grain, { scale: 40, depth: 0.3 });
+        this.lit = [this.suit, this.trim, this.carbon, this.satin, this.pad, this.rubber, this.paint, this.plastic, this.metal];
 
         this.body = new THREE.Group();   // 차체에 붙은 것
         this.rig.add(this.body);
@@ -326,6 +272,7 @@ export class Cockpit {
         const [paint, sleeve, glove] = KIT[id] || KIT.white;
         this.paint.color.set(paint).convertSRGBToLinear();
         this.arms.dress(sleeve, glove);
+        this.suit.color.copy(srgb(sleeve[0])); this.trim.color.copy(srgb(sleeve[1]));
         this.halo.visible = HALO.includes(id);
     }
 
@@ -350,11 +297,11 @@ export class Cockpit {
     }
 
     /** state: { steer, rpm(0~1), gear, speed, ers(0~1), boost, position }, sway: { x, y, roll } 고개 쏠림 */
-    update({ steer, rpm, gear, speed, ers, boost, position }, sway, time) {
-        this.wheel.rotation.set(-0.36, 0, -steer * 0.8, 'XYZ');
+    update({ steer, rpm, gear, speed, ers, boost, position }, sway, shake, time) {
+        this.wheel.rotation.set(-0.36, 0, -steer * 0.8 + shake.wheel, 'XYZ');
         // 고개가 쏠리면 조종석은 반대로 움직여 보인다.
-        this.body.position.set(-sway.x, -sway.y, 0);
-        this.wheel.position.set(-sway.x, -0.212 - sway.y, -0.53);
+        this.body.position.set(-sway.x + shake.x * 0.25, -sway.y + shake.y * 0.25, sway.z * 0.5);
+        this.wheel.position.set(-sway.x + shake.x * 0.6, -0.212 - sway.y + shake.y * 0.6, -0.53 + sway.z * 0.5);
         this.arms.update();
         const lit = rpm > 0.985 && Math.floor(time * 14) % 2 ? 0 : Math.round(Math.max(0, (rpm - 0.35) / 0.63) * LEDS);
         if (lit !== this.shown) {
@@ -394,10 +341,10 @@ export class Cockpit {
         this.texture.needsUpdate = true;
     }
 
-    render(renderer, aspect, fov, roll) {
+    render(renderer, aspect, fov, roll, yaw) {
         this.camera.aspect = aspect;
         this.camera.fov = fov;
-        this.camera.rotation.z = roll;
+        this.camera.rotation.set(0, -yaw, roll, 'YXZ');
         this.camera.updateProjectionMatrix();
         renderer.autoClear = false;
         renderer.clearDepth();

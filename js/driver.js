@@ -1,10 +1,6 @@
 import * as THREE from 'three';
+import { SEAT } from './seat.js';
 
-/** 조종석에 앉은 드라이버의 헬멧 [앞으로, 위로, 크기] */
-const SEAT = {
-    kysman: [-0.13, 0.8, 0.2], tcrWhite: [0, 0.68, 0.19], redBlack: [0.14, 0.7, 0.2], white: [-0.13, 0.77, 0.2],
-    green: [0, 0.72, 0.19], electric: [-0.46, 0.76, 0.19], turbo: [-0.17, 0.9, 0.2], classic: [-0.89, 0.93, 0.2],
-};
 const COLOURS = {
     kysman: ['#0a3bb5', '#f4f6f8'], tcrWhite: ['#f4f6f8', '#c60f18'], redBlack: ['#d01219', '#f4f6f8'], white: ['#0c1a3c', '#12a79f'],
     green: ['#4fae0a', '#0d0f0c'], electric: ['#2a0a78', '#19d3e6'], turbo: ['#e04a05', '#f0e4cc'], classic: ['#0b3a21', '#f2ab04'],
@@ -37,7 +33,7 @@ export function createDriver(id) {
     const map = new THREE.DataTexture(new Uint8Array(cells.buffer), W, H, THREE.RGBAFormat);
     map.encoding = THREE.sRGBEncoding;
     map.wrapS = THREE.RepeatWrapping;
-    map.magFilter = map.minFilter = THREE.LinearFilter;
+    map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 4;
     map.needsUpdate = true;
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.MeshStandardMaterial({ map, roughness: 0.22, metalness: 0.1 }));
     const [forward, height, size] = SEAT[id];

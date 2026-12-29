@@ -1177,6 +1177,9 @@
     import { Helicopter } from './js/helicopter.js';
     import { Cinema } from './js/cinema.js';
     import { createDriver } from './js/driver.js';
+    import { Onboard, sitStill } from './js/onboard.js';
+    import { roofCamera } from './js/seat.js';
+    import { Rumble } from './js/rumble.js';
     import { Weather } from './js/weather.js';
     import { RearView } from './js/rear-view.js';
     import { SpeedFeel } from './js/speed-feel.js';
@@ -1187,7 +1190,7 @@
     import { Ghost } from './js/ghost.js';
     import { IS_TOUCH, NEEDS_INSTALL, TouchControls, buzz, enterFullscreen, keepAwake } from './js/touch.js';
     import { bakeGlow, enhanceTrack, showGlow } from './js/track-look.js';
-    import { VIEWS, glide, nextView } from './js/views.js';
+    import { VIEWS, glance, glide, nextView, reach } from './js/views.js';
     import { wearRoad } from './js/road-wear.js';
     import { dressRaceCar, loadRaceCar } from './js/race-car.js';
     import { bakeShade, driftClouds, showShade } from './js/shade.js';
@@ -1982,7 +1985,7 @@
             if (menuMode === 'garage' && document.getElementById('vehicleStartBtn').textContent !== t('Loading…')) updateGarage();
         }
 
-        let playerLook = null, driverHelmet = null, playerDetail = null;
+        let playerLook = null, driverHelmet = null, playerDetail = null, playerModel = null, onboard = null; // onboard: 머리 위 카메라에서 보이는 드라이버
         const carDetails = new WeakMap(), detailOf = model => carDetails.get(model) || carDetails.set(model, new CarDetail(model, rehearse)).get(model);
         /** 차마다 화면에 보이는 크기에 맞는 모형을 쓴다. 차고와 중계 장면에서는 더 곱게 */
         function matchCarDetail(close) {
@@ -2023,8 +2026,8 @@
             return prepareCar(id).then(({ model, helmet, look }) => {
                 // 그 사이 다른 차를 골랐으면 바꾸지 않는다.
                 if (token !== carLoadToken) return false;
-                for (const child of [...player.children]) if (child !== brakeLight && child !== flame) player.remove(child);
-                driverHelmet = helmet;
+                for (const child of [...player.children]) if (child !== brakeLight && child !== flame && child !== onboard?.group) player.remove(child);
+                driverHelmet = helmet; playerModel = model; onboard?.fit(id, model);
                 player.add(model, look.shadow, helmet);
                 playerLook = look;
                 playerDetail = detailOf(model);
@@ -2968,7 +2971,7 @@
             const surface = playerPhysics._lastSurfaceHit?.object.material.name || '';
             const onKerb = !onGrass && /rmbl/.test(surface);
             roughness = speed < 0.1 ? 0 : onGrass ? 1 : onKerb ? 0.6 : 0;
-            if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
+            if (playerPhysics.gear !== lastGear) { engineAudio.shift(playerPhysics.gear > lastGear); feel.shift(playerPhysics.gear > lastGear); lastGear = playerPhysics.gear; }
             engineAudio.update({ tow, gear: playerPhysics.gear, boost: ers.active, launch: !!lights && lights.step >= 3 && !lightsOutHappened, kerb: onKerb, inside: cameraMode >= 2, rpm: Math.min(1, speed / gearMax), throttle, slip: sliding ? Math.max(slip, 0.5) : 0, grass: onGrass, speed });
             feelContact(speed, ground);
             // 빠르게 달리다 차 바닥의 티타늄 판이 노면에 닿으면 잠깐 동안 불꽃이 쏟아진다
@@ -3075,7 +3078,8 @@
             updatePlayer();
             updateRace(SIM_STEP);
             stepShow(SIM_STEP);
-            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow, knock });
+            feel.step(SIM_STEP, { speed: playerPhysics.speed, steer: playerPhysics.steerInput, rough: roughness, boost: ers.active, hit: hitStrength, tow, knock, look: lookAhead() });
+            if (!feel.calm) { if (raceFinished || director.scene || pitRun) rumble.stop(); else rumble.step(simMs, { speed: playerPhysics.speed, rough: roughness, slide: Math.min(1, driftAmount), hit: hitStrength, jolt: feel.jolt }); }
             updateCamera();
         }
 
@@ -3739,7 +3743,7 @@
         const MOUNTS = {
             // 앞바퀴(높이 약 1.2)보다 눈이 높아야 노면이 보인다
             Cockpit: { default: [0.75, 1.42, -0.07] },
-            'T-cam': { default: [-0.5, 1.76, -0.32] },
+            'T-cam': Object.fromEntries(Object.keys(CAR_MODELS).map(id => [id, roofCamera(id)])),
         };
         let cameraMode = 0;
         try { cameraMode = Math.max(0, CAMERA_MODES.indexOf(localStorage.getItem('f1_camera'))); } catch (e) {}
@@ -3784,6 +3788,10 @@
                     const seen = new Set(), parts = []; place.traverse(o => { if (o.material && !seen.has(o.material)) { seen.add(o.material); parts.push({ traverse: visit => visit(o) }); } });
                     while (parts.length) { await wanted(); await warmShaders(renderer, place, eye, parts.splice(0, 2), { hidden: true }); await nextFrame(); } await rehearsal.add(place, eye, [place]); }
                 seated = true;
+                // 차에 앉은 드라이버는 차고가 열린 뒤에 준비한다. 서킷을 여는 일과 겹치면 그만큼 늦게 열린다
+                while (!playerModel || document.getElementById('vehicleStartBtn').disabled) await new Promise(done => setTimeout(done, 200));
+                const driver = new Onboard(cockpit); await driver.load(); await wanted(); driver.fit(selectedVehicleId, playerModel);
+                await warmGently([driver.group], wanted); await rehearse(driver.group); player.add(driver.group); (onboard = driver).fit(selectedVehicleId, playerModel);
             })().catch(error => { console.warn('cockpit not ready', error); seated = true; });
         }
         /** 지금 보여 줄 시점. 조종석이 준비되는 동안에는 바로 위의 카메라로 본다 */
@@ -3809,11 +3817,17 @@
             _mount.set(-sway.x * head * 2, height + sway.y * head * 2 + shake.y * head, forward + sway.z * head * 2).applyQuaternion(player.quaternion);
             camera.position.copy(player.position).add(_mount);
             // 모델은 +z가 앞이고 카메라는 -z를 보므로 반 바퀴 돌린다.
-            _gazeEuler.set(pitch + shake.y * 0.35, Math.PI - sway.yaw * head + shake.x * 0.35, sway.roll * head, 'YXZ');
+            _gazeEuler.set(pitch + shake.y * 0.35, Math.PI - sway.yaw * head - sway.look * (view === 'Cockpit' ? 0.34 : 0.16) + shake.x * 0.35, sway.roll * head, 'YXZ');
             camera.quaternion.copy(player.quaternion).multiply(_gaze.setFromEuler(_gazeEuler));
             const ratio = Math.min(1, Math.abs(playerPhysics.speed) / 3.3);
             setFov((view === 'Cockpit' ? 66 : 74) + ratio * ratio * 13 + (ers.active ? 4 : 0) + tow * 4);
         }
+        /** 조금 뒤에 지날 길이 꺾인 쪽. 빠를수록 멀리 본다 */
+        function lookAhead() {
+            if (pitRun || raceFinished || Math.abs(playerLoc.lateral) > 40 || playerPhysics.speed < 0.2) return 0;
+            return glance(trackLine.sample(playerLoc.s + 16 + playerPhysics.speed * 34).heading, trackLine.sample(playerLoc.s).heading, playerPhysics.rotation);
+        }
+        const rumble = new Rumble(() => Array.from(navigator.getGamepads?.() || []).find(p => p?.connected && p.mapping === 'standard'), buzz);
         let wantedFov = CAMERA_FOV_BASE;
         function setFov(target) {
             wantedFov = target;
@@ -3829,13 +3843,27 @@
             followFlight();
         }
         let seenView = ''; // 방금까지 보던 시점
+        /** 차가 옆으로 흐를 때 카메라는 흐르는 쪽에 조금 남아, 미끄러지는 차의 옆이 보인다 */
+        let slipSeen = 0;
+        function slipAngle() {
+            const { velocity: v, rotation, speed } = playerPhysics, off = Math.atan2(v.x, v.z) - rotation, slip = feel.calm || speed < 0.4 ? 0 : Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(off), Math.cos(off)))) * 0.5;
+            return slipSeen += (slip - slipSeen) * 0.08; // 자잘한 떨림은 거른다
+        }
+        /** 차와 카메라 사이에 벽이 있으면 벽 앞까지만 물러난다 */
+        const _side2 = new THREE.Vector3(), _boom = new THREE.Vector3(), chaseRay = new THREE.Raycaster(); let boom = 1;
+        function clearOfWalls() {
+            chaseRay.ray.origin.copy(player.position).y += 1.6; _boom.subVectors(chaseAt, chaseRay.ray.origin); const long = _boom.length();
+            chaseRay.ray.direction.copy(_boom).divideScalar(long); chaseRay.far = long + 0.6;
+            const hit = obstacleGrid?.cast(chaseRay, 'walls'); boom = reach(boom, hit ? Math.max(0.3, (hit.distance - 0.6) / long) : 1);
+            if (boom < 0.995) camera.position.copy(chaseRay.ray.origin).addScaledVector(_boom, boom);
+        }
         function followCar() {
             const speedRatio = chaseSpeed(), lerpSpeed = 0.08 + speedRatio * 0.12;
             aimChase(speedRatio);
             chaseAt.lerp(_camIdealPos, lerpSpeed);
             chaseAt.y = Math.max(chaseAt.y, player.position.y + CAMERA_HEIGHT_MIN);
             cameraLookTarget.lerp(_camDesiredLook, 0.08);
-            camera.position.copy(chaseAt);
+            camera.position.copy(chaseAt); clearOfWalls();
             camera.lookAt(cameraLookTarget);
             // 고속에서 미세한 진동으로 속도감을 준다.
             camera.rotateX(feel.shake.y * 0.3);
@@ -3848,11 +3876,12 @@
         /** 뒤따라가는 카메라가 가려는 자리(_camIdealPos)와 보려는 곳(_camDesiredLook) */
         function aimChase(speedRatio) {
             const cam = CHASE_CAMERA, far = CAMERA_MODES[cameraMode] === 'Far' ? 1 : 0;
-            _camOffset.set(0, cam.heightOffset + far * 2.5, -(cam.backBase + speedRatio * (cam.backAtSpeed - cam.backBase) + far * 7)).applyAxisAngle(_axisY, playerPhysics.rotation);
+            _camOffset.set(0, cam.heightOffset + far * 2.5, -(cam.backBase + speedRatio * (cam.backAtSpeed - cam.backBase) + far * 7) + feel.sway.z * 18).applyAxisAngle(_axisY, playerPhysics.rotation + slipAngle()); // 제동하면 차에 다가가고, 가속하면 멀어진다
             _camIdealPos.copy(player.position).add(_camOffset);
             _camIdealPos.y = Math.max(_camIdealPos.y, player.position.y + CAMERA_HEIGHT_MIN);
             _camForward.set(0, 0, 1).applyAxisAngle(_axisY, playerPhysics.rotation);
             _camDesiredLook.copy(player.position).addScaledVector(_camForward, (50 + speedRatio * 45) * (1 - speedRatio * 0.5));
+            _camDesiredLook.addScaledVector(_side2.set(-_camForward.z, 0, _camForward.x), feel.sway.look * 0.3 * _camDesiredLook.distanceTo(player.position));
             _camDesiredLook.y += 0.8;
         }
         /** 뒤따라가는 카메라를 한참 따라온 것처럼 바로 제자리에 둔다. 달리는 중에는 속도만큼 뒤처져 있는 것이 제자리다 */
@@ -4640,6 +4669,11 @@
             const { film } = resolution.tier;
             cinema.begin();
             if (driverHelmet) driverHelmet.visible = !inCockpit;
+            const aloft = driving && !director.scene && !inCockpit && !lookingBack && !!onboard?.group.parent && (seenView === 'T-cam' || flight.from === 'T-cam' && flight.time !== Infinity);
+            if (onboard) onboard.group.visible = aloft;
+            if (aloft) { cockpit.light(player, carEnvMap, weather.wet, weather.night); showWheel(now); onboard.update({ steer: playerPhysics.steerInput, sway: feel.sway, shake: feel.shake, helmet: driverHelmet }); }
+            else if (wasAloft && driverHelmet) sitStill(driverHelmet, selectedVehicleId);
+            wasAloft = aloft;
             const near = driving && !inCockpit && (seenView === 'T-cam' || flight.time !== Infinity) ? 0.62 : 1;
             if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
             matchCarDetail(!driving || !!director.scene);
@@ -4653,14 +4687,20 @@
             if (inCockpit && !lookingBack) {
                 cockpit.prepare();
                 cockpit.light(player, carEnvMap, weather.wet, weather.night);
-                cockpit.update({
-                    steer: playerPhysics.steerInput, rpm: Math.min(1, Math.abs(playerPhysics.speed) / (playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX)),
-                    gear: playerPhysics.gear === 0 ? 'R' : playerPhysics.gear, speed: Math.round(Math.abs(playerPhysics.speed * 100)),
-                    ers: ers.overtake > 0 ? 1 : ers.charge, boost: ers.active, position: racers ? playerPosition : '-',
-                }, feel.sway, now / 1000);
-                cockpit.render(renderer, camera.aspect, 62 + (camera.fov - 66) * 0.35, feel.sway.roll * 0.4);
+                showWheel(now);
+                cockpit.render(renderer, camera.aspect, 62 + (camera.fov - 66) * 0.35, feel.sway.roll * 0.4, feel.sway.look * 0.34);
             }
             if (driving && cameraMode >= 2 && !lookingBack) weather.renderLens(paused ? 0 : dt, Math.abs(playerPhysics.speed * 60), renderer.domElement.height);
+        }
+
+        let wasAloft = false;
+        /** 핸들과 계기판을 지금 상태로 맞춘다. 1인칭과 머리 위 카메라가 함께 쓴다 */
+        function showWheel(now) {
+            cockpit.update({
+                steer: playerPhysics.steerInput, rpm: Math.min(1, Math.abs(playerPhysics.speed) / (playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX)),
+                gear: playerPhysics.gear === 0 ? 'R' : playerPhysics.gear, speed: Math.round(Math.abs(playerPhysics.speed * 100)),
+                ers: ers.overtake > 0 ? 1 : ers.charge, boost: ers.active, position: racers ? playerPosition : '-',
+            }, feel.sway, feel.shake, now / 1000);
         }
 
         let _resizeTimeout = 0;
@@ -4679,8 +4719,8 @@
 
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
-            window.__game = { cinema, tyreEffects,
-                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get prepared() { return seated && !!weather.envMap && !!weather.nightMap && !stocking && !rehearsal.jobs.length; }, get control() { return control; }, get stewards() { return stewards; }, get forecast() { return forecast; }, weather, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, get crew() { return crew; }, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
+            window.__game = { cinema, tyreEffects, feel, camera, wear(id) { selectedVehicleId = id; cockpit.setVehicle(id); return loadPlayerCar(id); },
+                keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get prepared() { return !!onboard && !!weather.envMap && !!weather.nightMap && !stocking && !rehearsal.jobs.length; }, get control() { return control; }, get stewards() { return stewards; }, get forecast() { return forecast; }, weather, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, get crew() { return crew; }, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
         }

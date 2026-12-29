@@ -10,8 +10,9 @@ export class SpeedFeel {
     constructor(scene) {
         this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.time = 0;
-        this.sway = { x: 0, y: 0, z: 0, yaw: 0, roll: 0 };
-        this.shake = { x: 0, y: 0 };
+        this.sway = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, look: 0 };
+        this.shake = { x: 0, y: 0, wheel: 0 }; // wheel: 핸들이 되받아치는 각도
+        this.jolt = 0;
         this.lastSpeed = 0;
         this.impact = 0;
         this.points = Array.from({ length: STREAKS }, () => new THREE.Vector3(0, -1e5, 0));
@@ -25,17 +26,21 @@ export class SpeedFeel {
     }
 
     reset() {
-        Object.assign(this.sway, { x: 0, y: 0, z: 0, yaw: 0, roll: 0 });
-        this.lastSpeed = this.impact = 0;
+        Object.assign(this.sway, { x: 0, y: 0, z: 0, yaw: 0, roll: 0, look: 0 });
+        this.lastSpeed = this.impact = this.jolt = 0;
         this.points.forEach(p => { p.y = -1e5; });
     }
 
-    /** 시뮬레이션 한 스텝. speed: 0~3.6, steer: -1~1, rough: 연석·잔디의 거칠기 0~1, knock: 벽에 받혀 몸이 쏠리는 쪽(오른쪽이 +) */
-    step(dt, { speed, steer, rough, boost, hit, tow = 0, knock = 0 }) {
+    /** 변속의 충격. 단이 오르면 몸이 밀렸다 돌아온다 */
+    shift(up) { this.jolt = up ? 1 : -0.7; }
+
+    /** 시뮬레이션 한 스텝. look: 앞으로 꺾일 쪽(라디안, 오른쪽이 +), speed: 0~3.6, steer: -1~1, rough: 연석·잔디의 거칠기 0~1, knock: 벽에 받혀 몸이 쏠리는 쪽(오른쪽이 +) */
+    step(dt, { speed, steer, rough, boost, hit, tow = 0, knock = 0, look = 0 }) {
         const s = this.sway, ratio = Math.min(1, Math.abs(speed) / 3.3);
         const g = (speed - this.lastSpeed) / dt / 1.2; // 대략 -1(급제동) ~ 0.6(가속)
         this.lastSpeed = speed;
         this.impact = Math.max(this.impact * 0.88, Math.min(1, hit * 2));
+        this.jolt *= 0.84;
         if (this.calm) return;
         this.time += dt;
         const ease = (key, to, rate) => { s[key] += (to - s[key]) * rate; };
@@ -45,12 +50,15 @@ export class SpeedFeel {
         ease('x', -steer * ratio * 0.035, 0.08); // 코너 바깥으로
         ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.075, 0.045); // 시선은 코너 안쪽으로
         ease('roll', steer * ratio * 0.035, 0.07);
+        ease('look', look * Math.min(1, ratio * 2.2), 0.05); // 코너는 들어가기 전에 먼저 본다
+        s.z -= this.jolt * 0.0045 * ratio;
         s.x += knock * 0.11;
         s.roll += knock * 0.05;
         const strength = 0.004 * ratio ** 3 + (boost ? 0.0035 : 0) + 0.004 * tow + 0.024 * rough * Math.min(1, ratio * 2.5) + 0.05 * this.impact;
         const t = this.time * (rough > 0 ? 95 : 62);
         this.shake.x = wave(t, 1.3) * strength;
-        this.shake.y = wave(t, 7.7) * strength * 1.4;
+        this.shake.y = wave(t, 7.7) * strength * 1.4 - this.jolt * 0.003 * ratio;
+        this.shake.wheel = wave(t * 0.6, 3.1) * (0.05 * rough * Math.min(1, ratio * 2.5) + 0.006 * ratio ** 2 + 0.16 * this.impact);
     }
 
     /** 화면 한 장. view: { x, y, z, heading }(카메라), speed: 단위/초 */

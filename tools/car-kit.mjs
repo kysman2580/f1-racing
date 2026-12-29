@@ -101,6 +101,11 @@ export function simplify(m, most) {
         const [a, b, c] = n.map(v => v / area), d = -(a * p[t[0]][0] + b * p[t[0]][1] + c * p[t[0]][2]), q = [a * a, a * b, a * c, a * d, b * b, b * c, b * d, c * c, c * d, d * d];
         for (const v of t) { around[v].add(i); for (let k = 0; k < 10; k++) Q[v][k] += q[k] * area; }
     });
+    // 색이 갈리는 선(조종석 테두리 등)이 톱니처럼 깨지지 않게, 그 선을 지나는 평면에서도 벗어나지 않게 한다
+    const rims = new Map(); f.forEach((t, i) => { if (alive[i]) for (let k = 0; k < 3; k++) { const key = Math.min(t[k], t[(k + 1) % 3]) + '|' + Math.max(t[k], t[(k + 1) % 3]), was = rims.get(key); if (was === undefined) rims.set(key, i); else if (m.tag[was] !== m.tag[i]) for (const j of [was, i]) {
+        const [u, v] = key.split('|').map(Number), way = sub(p[v], p[u]), long = Math.hypot(...way), g = f[j], n = unit(cross(way, cross(sub(p[g[1]], p[g[0]]), sub(p[g[2]], p[g[0]])))), d = -(n[0] * p[u][0] + n[1] * p[u][1] + n[2] * p[u][2]), [a, b, c] = n, q = [a * a, a * b, a * c, a * d, b * b, b * c, b * d, c * c, c * d, d * d];
+        for (const w of [u, v]) for (let e = 0; e < 10; e++) Q[w][e] += q[e] * long * long * 4;
+    } } });
     const cost = (q, [x, y, z]) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
     const heap = []; // [값, a, b, 자리, a 판, b 판]
     const push = e => { let i = heap.push(e) - 1; while (i) { const u = i - 1 >> 1; if (heap[u][0] <= e[0]) break; heap[i] = heap[u]; i = u; } heap[i] = e; };

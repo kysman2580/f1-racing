@@ -19,3 +19,12 @@ export function glide(time, from, to) {
         dark: into || out ? clamp(1 - Math.abs(time - turn) / BLINK) : 0, done: time >= SECONDS,
     };
 }
+
+/** 앞으로 꺾일 길을 얼마나 미리 볼지(라디안, 오른쪽이 +). ahead·here: 앞과 지금의 길 방향, car: 차의 방향. 거꾸로 가거나 길에서 벗어나면 0 */
+export function glance(ahead, here, car) {
+    const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    if (Math.abs(turn(here, car)) > 0.9) return 0;
+    return Math.max(-0.5, Math.min(0.5, turn(ahead, car)));
+}
+/** 뒤따르는 카메라가 벽 앞에서 멈출 만큼(0~1). 막히면 바로 당기고, 트이면 천천히 돌아간다 */
+export const reach = (now, clear) => clear < now ? now + (clear - now) * 0.35 : now + (clear - now) * 0.04;
