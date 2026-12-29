@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { railSpots, runoffSpots } from '../js/board-spots.js';
+import { railSpots, runoffSpots, signSpot } from '../js/board-spots.js';
 import { fly, parked, station } from '../js/flight.js';
 import { drawShade } from '../js/shade-map.js';
+import { buildCircuit } from '../js/circuits.js';
+import { MOVED_TREES, SPA_TREES } from '../js/spa-trees.js';
 
 // z 방향으로 뻗은 곧은 코스. heading 0에서 오른쪽은 -x다
 const line = { sample: (s, lat = 0, out = {}) => Object.assign(out, { x: -lat, y: 0, z: s, heading: 0 }) };
@@ -33,4 +35,23 @@ test('다리는 땅에 떨어진 자리에 그늘을 드리운다', () => {
     const area = { x0: 0, x1: 200, z0: 0, z1: 200 }, { data, W, unit } = drawShade([], area, { x: 0, y: 1, z: -1 }, 200, [{ a: { x: 40, z: 60 }, b: { x: 160, z: 60 }, low: 20, high: 24, deep: 5 }]);
     const at = (x, z) => data[Math.round(z / unit) * W + Math.round(x / unit)];
     assert.ok(at(100, 82) < 60); assert.equal(at(100, 60), 255); assert.equal(at(100, 110), 255); assert.equal(at(10, 82), 255);
+});
+test('폭이 있는 표지판은 기둥까지 방호벽 뒤에 서고 조명탑을 비켜 간다', () => {
+    // heading 0에서 오른쪽은 -x. 방호벽 앞면은 30, spot은 그보다 1.5 뒤를 준다
+    const spot = (s, side) => ({ x: -side * 31.5, y: 0, z: s, heading: 0 });
+    for (const side of [-1, 1]) for (const width of [2.1, 4.5, 6.3]) {
+        const p = signSpot(spot, 100, side, width);
+        assert.ok(-p.x * side - width / 2 >= 30.9, `안쪽 끝 ${-p.x * side - width / 2}`); assert.equal(p.z, 100);
+        const lamp = { x: -side * 31.6, z: 100 }, q = signSpot(spot, 100, side, width, [lamp]);
+        assert.ok(Math.hypot(q.x - lamp.x, q.z - lamp.z) > width / 2 + 1); assert.ok(Math.abs(q.z - 100) <= 16);
+    }
+    assert.equal(signSpot(() => null, 0, 1, 4.5), null);
+});
+test('스파에 심은 나무는 노면에서 떨어져 있고, 옮긴 나무의 자료가 온전하다', () => {
+    const { line: spa, edges } = buildCircuit('spa');
+    for (const [x, y, z, height] of SPA_TREES) {
+        assert.ok([x, y, z, height].every(Number.isFinite)); const at = spa.locate(x, z), edge = edges(at.s)[at.lateral > 0 ? 1 : 0];
+        assert.ok(Math.abs(at.lateral) > Math.min(edge, 30) + 5, `s ${Math.round(at.s)}의 나무가 노면에서 ${(Math.abs(at.lateral) - edge).toFixed(1)}`);
+    }
+    for (const m of MOVED_TREES) { assert.ok(m.length === 2 || m.length === 5); if (m.length === 5) assert.ok(Math.hypot(m[2] - m[0], m[4] - m[1]) < 45); }
 });

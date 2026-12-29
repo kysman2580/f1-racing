@@ -1151,7 +1151,7 @@
     import { PitCrew } from './js/pit-crew.js';
     import { Flags, Party, crowdFlags } from './js/party.js';
     import { SLOPE_TREES, repairSpa } from './js/spa-repairs.js';
-    import { buildTrackside, paintPitMarks } from './js/trackside.js';
+    import { buildTrackside, paintPitMarks, platesOf, signsOf } from './js/trackside.js';
     import { pitBoards, pitDistance, pitEntry } from './js/pit-signs.js';
     import { buildStartLights } from './js/start-lights.js';
     import { buildStations } from './js/pit-wall.js';
@@ -1193,7 +1193,7 @@
     import { bakeShade, driftClouds, showShade } from './js/shade.js';
     import { growVerge } from './js/verge.js';
     import { sunShadow } from './js/car-look.js';
-    import { SPA_TREES } from './js/spa-trees.js';
+    import { MOVED_TREES, SPA_TREES } from './js/spa-trees.js';
     import { SUN_DIRECTION, createSky } from './js/sky.js';
     import { Store } from './js/store.js';
     import { MenuScene } from './js/menu-scene.js';
@@ -1755,7 +1755,7 @@
                     trackMeshes.push(c);
                 }
             });
-            trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH, trees: coast ? [] : [...SPA_TREES, ...SLOPE_TREES].filter((_, i) => !IS_TOUCH || i % 2) });
+            trackLook = enhanceTrack(root, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH, trees: coast ? [] : [...SPA_TREES, ...SLOPE_TREES].filter((_, i) => !IS_TOUCH || i % 2), moved: coast ? [] : MOVED_TREES });
             stage.add(trackLook.forest);
             if (carEnvMap && carEnvMap.isTexture && !carEnvMap.isCubeTexture) trackLook.setEnvironment(carEnvMap);
             stage.add(root);
@@ -1787,6 +1787,12 @@
                 for (let d = 10; d < 60; d += 0.35) { trackLine.sample(s, side * d, p); const hit = getTrackSurfaceHit(p.x, p.z); if (!hit || !/grdrl/i.test(hit.object.material.name)) continue; trackLine.sample(s, side * (d + 1.5), p); return { x: p.x, y: hit.point.y - 1.2, z: p.z, heading }; }
                 return null;
             };
+            // 스파의 조명탑도 가드레일 뒤로 물린다
+            if (!coast) weather.moveLamps((x, z, side) => { const at = trackLine.locate(x, z), p = behind(at.s, side); return p ? [p.x, p.y, p.z] : [x, trackLine.points[at.index][1], z]; });
+            const entry = pitEntry(trackLine, new PitLane(trackLine, circuit.pits)), signs = signsOf(trackLine, behind, pitBoards(trackLine, entry), weather.lamps), plates = [];
+            // 모델의 DRS 판은 기둥이 없어 떠 보인다. 충돌은 그대로 두고, 보이는 것만 기둥 위에 세운 판으로 바꾼다
+            root.traverse(m => { if (!m.isMesh || !/^drssign/i.test(m.material.name)) return; m.visible = false; if (/2/.test(m.material.name)) plates.push(...platesOf(m, trackLine)); });
+            for (const p of plates) p.y = Math.min(...[-2.5, 2.5].map(e => getTrackSurfaceHit(p.x + Math.sin(p.heading) * e, p.z + Math.cos(p.heading) * e)?.point.y ?? p.y));
             if (coast) {
                 stage.add(crowd = seatCrowd(coast.seats, IS_TOUCH));
             } else if (stands.length) {
@@ -1806,15 +1812,12 @@
                 // 피트 벽 뒤의 팀 지휘석: 정비 칸마다 하나씩, 가드레일과 레인 사이에
                 const stations = buildStations(circuit.pits.boxes.map(x => { const at = trackLine.locate(x, circuit.start.z), p = behind(at.s, 1), turn = p.heading + Math.PI / 2; return { x: p.x - Math.sin(turn) * 2.2, y: getTrackSurfaceHit(p.x - Math.sin(turn) * 3, p.z - Math.cos(turn) * 3)?.point.y ?? p.y, z: p.z - Math.cos(turn) * 2.2, turn }; }), { anisotropy: IS_TOUCH ? 2 : 8 });
                 stage.add(...stations.meshes);
-                const terraces = buildTerraces(trackLine, circuit.fans, behind, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, IS_TOUCH ? 0.6 : 1);
+                const terraces = buildTerraces(trackLine, circuit.fans, behind, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, { share: IS_TOUCH ? 0.6 : 1, signs });
                 stage.add(terraces.mesh);
                 stage.add(crowd = seatCrowd([...seatsOn(stands, settle), ...seatsOn(concrete, atStart), ...stations.people, ...terraces.people], IS_TOUCH));
             }
-            // 스파의 조명탑도 가드레일 뒤로 물린다
-            if (!coast) weather.moveLamps((x, z, side) => { const at = trackLine.locate(x, z), p = behind(at.s, side); return p ? [p.x, p.y, p.z] : [x, trackLine.points[at.index][1], z]; });
-            const entry = pitEntry(trackLine, new PitLane(trackLine, circuit.pits));
             stage.add(paintPitMarks(entry.marks, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, IS_TOUCH ? 4 : 8));
-            trackside = buildTrackside(trackLine, behind, { pits: pitBoards(trackLine, entry), name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
+            trackside = buildTrackside(trackLine, behind, { signs, plates, posts: weather.lamps, name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
             for (let from = circuit.lights + (RIVALS - 5) * 16, s = from; s < from + 90 && !trackside.start; s += 5) { const l = behind(s, -1), r = behind(s, 1); if (l && r) trackside.group.add((trackside.start = buildStartLights(l, r, l.heading)).group); }
             glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...trackside.lights], IS_TOUCH);

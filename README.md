@@ -50,6 +50,7 @@ npm run check     # 크롬으로 두 서킷을 열어 오류, 새는 벽, 억울
 - `js/attract.js`, `js/menu-scene.js`: 첫 화면의 경주 중계와 차고의 카메라. 중계를 시작할 자리는 `js/circuits.js`의 `openings`
 - `js/helicopter.js`, `js/flight.js`: 경주를 따라다니는 중계 헬리콥터의 모습과 나는 길. 소리는 `js/engine-audio.js`의 `chopper`
 - `js/board-spots.js`: 가드레일 뒤와 모래밭 너머 타이어 벽 앞의 광고판 자리. 구간은 `js/circuits.js`의 `boards`, `runoffs`
+- `tools/standing.mjs`, `tools/settle-trees.mjs`: 나무와 표지판이 방호벽을 뚫거나 코스 쪽에 서지 않는지 재는 자(`npm run check`가 쓴다)와, 걸린 스파의 나무를 옮겨 `js/spa-trees.js`를 고쳐 쓰는 도구. 관람 계단이나 방호벽을 바꾸면 다시 돌린다
 - `js/fans.js`: 스파 숲길의 나무 관람대와 구경하는 사람들
 - `js/verge.js`, `js/sow.js`: 코스 옆에 풀을 심는다. 자리는 `js/verge-map.js`에 있고, 서킷 모델이나 레이싱 라인을 바꾸면 `node tools/measure-verge.mjs`로 다시 잰다
 - `js/shade.js`, `js/shade-map.js`: 나무 그림자 지도와 흘러가는 구름 그림자

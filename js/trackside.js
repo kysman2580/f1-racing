@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NIGHT, lampLit } from './track-look.js';
 import { Pile, canvasMap, paint } from './pile.js';
+import { signSpot } from './board-spots.js';
 
 // 트랙 옆 소품: 제동 거리판, 진행 요원 초소, 카메라 탑, 대형 전광판, 광고 다리. 모두 방호벽 너머에 서고 충돌은 없다.
 // 어느 서킷에서나 쓴다. spot(s, 쪽) → 방호벽 바로 뒤의 자리 { x, y, z, heading(코스 진행 방향) }, 세울 수 없으면 null
@@ -9,7 +10,7 @@ const FONT = '"Titillium Web", "Arial Black", sans-serif';
 const METAL = [0.2, 0.215, 0.235], DARK = [0.05, 0.055, 0.065], ORANGE = [0.78, 0.2, 0.03], PALE = [0.62, 0.64, 0.66];
 
 /** 크게 감속하는 코너: [{ s: 핸들을 꺾기 시작하는 곳, side: 코너 바깥쪽 }] */
-function brakingCorners(line) {
+export function brakingCorners(line) {
     const v = line.speedProfile({ top: 200, corner: 0.6, brake: 52 }), n = line.count, found = [];
     const heading = s => line.sample(s, 0, {}).heading, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
     for (let i = 0; i < n; i++) {
@@ -25,7 +26,8 @@ function brakingCorners(line) {
 }
 
 /** 한 장에 모은 표지판 그림. 자리: 이름 → [x, y, 폭, 높이] (1024×1024) */
-const PLACES = { 150: [0, 0, 192, 160], 100: [192, 0, 192, 160], 50: [384, 0, 192, 160], light: [576, 0, 160, 160], a: [0, 160, 1024, 112], b: [0, 272, 1024, 112], c: [0, 384, 1024, 112], d: [0, 496, 1024, 112], e: [0, 608, 1024, 112], pit200: [0, 724, 256, 208], pit100: [260, 724, 256, 208], pit: [520, 724, 256, 208] };
+const PLACES = { 150: [0, 0, 192, 160], 100: [192, 0, 192, 160], 50: [384, 0, 192, 160], light: [576, 0, 160, 160], a: [0, 160, 1024, 112], b: [0, 272, 1024, 112], c: [0, 384, 1024, 112], d: [0, 496, 1024, 112], e: [0, 608, 1024, 112], pit200: [0, 724, 256, 208], pit100: [260, 724, 256, 208], pit: [520, 724, 256, 208], drs: [736, 0, 288, 160] };
+const BRAKE_WIDE = 4.5, PIT_WIDE = 6.3;
 function drawSigns(g) {
     for (const text of ['150', '100', '50']) {
         const [x, y, w, h] = PLACES[text]; g.fillStyle = '#eceeef'; g.fillRect(x, y, w, h); g.fillStyle = '#111317'; g.fillRect(x, y + h - 22, w, 22);
@@ -38,6 +40,7 @@ function drawSigns(g) {
         g.font = `900 54px ${FONT}`; g.fillText(note, x + 92, a, 140);
         g.beginPath(); g.moveTo(l, a - k); g.lineTo(r - k * 3, a - k); g.lineTo(r - k * 3, a - k * 3); g.lineTo(r, a); g.lineTo(r - k * 3, a + k * 3); g.lineTo(r - k * 3, a + k); g.lineTo(l, a + k); g.fill();
     }
+    { const [x, y, w, h] = PLACES.drs; g.fillStyle = '#eceef0'; g.fillRect(x, y, w, h); g.fillStyle = '#0d0f12'; g.font = `900 118px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DRS', x + w / 2, y + h / 2 + 8, w - 40); }
     { const [x, y, w, h] = PLACES.light; g.fillStyle = '#06080a'; g.fillRect(x, y, w, h); for (let r = 0; r < 12; r++) for (let k = 0; k < 12; k++) { g.fillStyle = '#19d85c'; g.beginPath(); g.arc(x + 14 + k * 12, y + 14 + r * 12, 4.4, 0, 7); g.fill(); } }
     for (const [key, text, back, ink] of [['a', 'LATE BRAKE CLUB', '#c8161d', '#fff'], ['b', 'PITWALL RADIO', '#10357c', '#fff'], ['c', 'RACE.KYSMAN', '#0d0f13', '#ff3a2f'], ['d', 'SECTOR PURPLE', '#5c2a9d', '#fff'], ['e', 'FULL SEND', '#157a48', '#fff']]) {
         const [x, y, w, h] = PLACES[key]; g.fillStyle = back; g.fillRect(x, y, w, h); g.fillStyle = ink; g.globalAlpha = 0.12; for (let k = -1; k < 11; k++) { g.beginPath(); g.moveTo(k * 104, y + h); g.lineTo(k * 104 + 56, y); g.lineTo(k * 104 + 92, y); g.lineTo(k * 104 + 36, y + h); g.fill(); }
@@ -83,7 +86,28 @@ export function paintPitMarks(marks, ground, anisotropy) {
     mesh.receiveShadow = true; mesh.renderOrder = 2; return mesh;
 }
 
-export function buildTrackside(line, spot, { name, screens = [], bridges = [], pits = [], anisotropy, lite }) {
+/** 달려오는 차를 보고 서는 표지판: [{ s, side, label, width, x, y, z, heading }]. posts: 피해야 할 조명탑 */
+export function signsOf(line, spot, pits, posts) {
+    const signs = [], put = (s, side, label, width) => { const p = signSpot(spot, line.wrap(s), side, width, posts); if (p) signs.push({ ...p, side, label, width }); };
+    for (const { s, side } of brakingCorners(line)) for (const [label, metres] of [['150', 150], ['100', 100], ['50', 50]]) put(s - metres / 0.371, side, label, BRAKE_WIDE);
+    for (const [s, label] of pits) put(s, 1, label, PIT_WIDE);
+    return signs;
+}
+
+/** 풀밭에 서는 판의 자리를 서킷 모델에서 읽는다: 네 점짜리 판마다 { x, y(아랫변), z, wide, heading(판이 바라보는 방향) } */
+export function platesOf(mesh, line) {
+    const { position } = mesh.geometry.attributes, v = new THREE.Vector3(), plates = [];
+    for (let i = 0; i + 3 < position.count; i += 4) {
+        const c = [0, 1, 2, 3].map(k => v.fromBufferAttribute(position, i + k).applyMatrix4(mesh.matrixWorld).clone()).sort((a, b) => a.y - b.y), [a, b] = c;
+        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, at = line.locate(x, z), wide = Math.hypot(a.x - b.x, a.z - b.z);
+        let heading = Math.atan2(-(b.z - a.z), b.x - a.x); if (Math.cos(heading - line.sample(at.s, 0, {}).heading) < 0) heading += Math.PI; // stand의 앞은 코스가 뻗은 쪽
+        plates.push({ x, y: (a.y + b.y) / 2, z, wide, heading });
+    }
+    return plates;
+}
+
+/** signs: signsOf가 정한 표지판, plates: 풀밭에 서는 DRS 판의 자리(y는 땅), posts: 조명탑 */
+export function buildTrackside(line, spot, { name, signs: boards = [], plates = [], posts = [], screens = [], bridges = [], anisotropy, lite }) {
     const group = new THREE.Group(), props = new Pile(), signs = new Pile(), lights = [], slabs = [], shown = [], live = new LiveScreen(line, name, lite), screenPile = new Pile();
     /** p에 서서 heading을 보는 자리. (왼쪽 a, 위 b, 앞 e) → 월드 좌표 */
     const stand = (p, heading) => {
@@ -97,11 +121,6 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], p
 
     const corners = brakingCorners(line);
     for (const { s, side } of corners) {
-        for (const [label, metres] of [['150', 150], ['100', 100], ['50', 50]]) {
-            const p = spot(s - metres / 0.371, side); if (!p) continue;
-            const f = stand(p, p.heading); for (const a of [-1.2, 1.2]) f.box(a, -1.5, 0.2, 0.16, 3.4, 0.16, METAL);
-            f.box(0, 1.7, 0.18, 4.5, 3.7, 0.12, DARK); f.panel(signs, 0, 1.75, 0.1, 4.4, 3.6, PLACES[label]);
-        }
         // 코너 바깥의 카메라 탑: 비계와 난간, 코스를 겨눈 카메라
         const p = spot(s + 60, side); if (!p) continue;
         const q = line.sample(s + 60, 0, {}), away = Math.hypot(p.x - q.x, p.z - q.z), out = { x: p.x + (p.x - q.x) / away * 5, y: p.y, z: p.z + (p.z - q.z) / away * 5 }, back = line.sample(s - 160, 0, {});
@@ -112,24 +131,34 @@ export function buildTrackside(line, spot, { name, screens = [], bridges = [], p
         f.rod([0, H, 0.6], [0, H + 2.5, 0.6], 0.12, DARK); f.box(0, H + 2.4, 0.8, 0.8, 0.95, 1.9, DARK); f.box(0, H + 2.5, 2.2, 0.62, 0.7, 1.1, METAL); f.box(0, H + 3.4, 1.0, 0.5, 0.35, 0.8, ORANGE);
     }
 
-    // 피트 입구 표지판
-    for (const [s, label] of pits) {
-        const p = spot(s, 1); if (!p) continue;
-        const f = stand(p, p.heading); for (const a of [-1.9, 1.9]) f.box(a, -2, 0.2, 0.2, 5.4, 0.2, METAL);
-        f.box(0, 2.3, 0.18, 6.3, 5.2, 0.12, DARK); f.panel(signs, 0, 2.4, 0.1, 6.15, 5, PLACES[label]);
+    // 제동 거리판과 피트 입구 표지판
+    for (const p of boards) {
+        const f = stand(p, p.heading);
+        if (p.width === PIT_WIDE) { for (const a of [-1.9, 1.9]) f.box(a, -4, 0.2, 0.2, 7.4, 0.2, METAL); f.box(0, 2.3, 0.18, PIT_WIDE, 5.2, 0.12, DARK); f.panel(signs, 0, 2.4, 0.1, 6.15, 5, PLACES[p.label]); }
+        else { for (const a of [-1.2, 1.2]) f.box(a, -4, 0.2, 0.16, 5.9, 0.16, METAL); f.box(0, 1.7, 0.18, BRAKE_WIDE, 3.7, 0.12, DARK); f.panel(signs, 0, 1.75, 0.1, 4.4, 3.6, PLACES[p.label]); }
+    }
+
+    // 레일 앞 풀밭의 DRS 판: 테두리, 두 기둥, 뒤로 버티는 다리와 받침
+    for (const p of plates) {
+        const f = stand(p, p.heading), B = 1.15, H = 3.2, a = p.wide * 0.32;
+        for (const x of [-a, a]) {
+            f.box(x, -0.7, 0.24, 0.24, B + H + 0.4, 0.24, METAL); f.rod([x, B + H * 0.55, 0.3], [x, 0, 2.3], 0.09);
+            f.box(x, -0.4, 0.24, 0.8, 0.52, 0.8, PALE); f.box(x, -0.4, 2.3, 0.6, 0.5, 0.6, PALE);
+        }
+        f.box(0, B, 0.12, p.wide, H, 0.14, DARK); f.panel(signs, 0, B + 0.12, 0.03, p.wide - 0.24, H - 0.24, PLACES.drs);
     }
 
     // 진행 요원 초소: 주황색 지붕의 단과 초록 신호판
     const count = Math.round(line.length / 1000);
     for (let i = 0; i < count; i++) {
-        let p = null, s = (i + 0.45) * line.length / count; for (let k = 0; k < 6 && !p; k++) p = spot(s + k * 25, i % 2 ? 1 : -1) || spot(s + k * 25, i % 2 ? -1 : 1);
+        let p = null, s = (i + 0.45) * line.length / count - 25; for (let k = 0; k < 6 && !p; k++) { s += 25; p = spot(s, i % 2 ? 1 : -1) || spot(s, i % 2 ? -1 : 1); }
         if (!p) continue;
         const side = Math.sign(line.locate(p.x, p.z).lateral) || 1, f = stand(p, p.heading), a = -side * 2.6; // 코스에서 멀어지는 쪽이 +/-
         f.box(a, -4, 0, 4, 5.2, 5.4, METAL); f.box(a, 1.2, 0, 4.2, 0.18, 5.6, PALE);
         for (const [x, e] of [[-1.9, -2.6], [1.9, -2.6], [-1.9, 2.6], [1.9, 2.6]]) f.box(a + x, 1.2, e, 0.14, 3.3, 0.14, PALE);
         f.box(a, 4.5, 0, 4.9, 0.22, 6.2, ORANGE); f.box(a, 4.15, 0, 4.7, 0.35, 6, ORANGE); f.box(a - side * 1.95, 1.3, 0, 0.1, 2.9, 5.2, PALE);
         f.box(a + side * 1.95, 1.3, 0, 0.08, 1.15, 5.2, ORANGE);
-        f.box(0, 1.2, -4.4, 0.18, 2.4, 0.18, METAL); f.box(0, 3, -4.36, 2.1, 2.1, 0.22, DARK); f.panel(signs, 0, 3.1, -4.5, 1.9, 1.9, PLACES.light);
+        const q = signSpot(spot, s - 4.5, side, 2.1, posts); if (q) { const h = stand(q, q.heading); h.box(0, -2, 0, 0.18, 5.6, 0.18, METAL); h.box(0, 3, 0.04, 2.1, 2.1, 0.22, DARK); h.panel(signs, 0, 3.1, -0.1, 1.9, 1.9, PLACES.light); }
         lights.push([p.x, p.y, p.z, 16, [0.03, 0.2, 0.07]]);
     }
 

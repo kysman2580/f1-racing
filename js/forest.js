@@ -68,10 +68,22 @@ function readTrees(meshes) {
     return trees;
 }
 
+/** 나무마다 조금씩 다른 키와 폭. 자리가 정하므로 늘 같다 */
+export function grown(t) {
+    const r = Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1, q = (r * 17.3) % 1, tall = t.height * (0.94 + r * 0.16);
+    return { r, q, tall, wide: Math.min(tall * 1.15, Math.max(tall * 0.46, t.wide)) * (1 + q * 0.18) };
+}
+
+/** 모델의 나무를 옮긴다. moves: [[원래 x, z, 옮긴 x, y, z]]. 옮긴 자리가 없으면 뺀다 */
+export function shiftTrees(trees, moves) {
+    for (const [x, z, toX, toY, toZ] of moves) { const t = trees.find(t => Math.hypot(t.x - x, t.z - z) < 1.6); if (t) { t.x = toX; t.y = toY; t.z = toZ; t.gone = toX === undefined; } }
+    return trees.filter(t => !t.gone);
+}
+
 /** 판자 나무를 입체 전나무로 바꾼다. 원래 메시는 숨긴다. */
-export function plantForest(meshes, lite, more = []) {
+export function plantForest(meshes, lite, more = [], moves = []) {
     const pines = meshes.map((m, i) => /pinepine/i.test(m.material.name) ? i : -1).filter(i => i >= 0);
-    const trees = [...readTrees(meshes), ...(meshes.length ? more.map(([x, y, z, height], i) => ({ kind: pines[i % pines.length] || 0, x, y, z, height, wide: height * 0.5 })) : [])], group = new THREE.Group(), cells = new Map();
+    const trees = [...shiftTrees(readTrees(meshes), moves), ...(meshes.length ? more.map(([x, y, z, height], i) => ({ kind: pines[i % pines.length] || 0, x, y, z, height, wide: height * 0.5 })) : [])], group = new THREE.Group(), cells = new Map();
     for (const t of trees) {
         const key = t.kind + ',' + Math.floor(t.x / CELL) + ',' + Math.floor(t.z / CELL);
         cells.set(key, [...(cells.get(key) || []), t]);
@@ -92,8 +104,7 @@ export function plantForest(meshes, lite, more = []) {
         // 구역의 한가운데를 원점으로 삼아야 가까운 숲부터 그린다. 뒤에 가린 나무는 칠하지 않게 된다
         for (const t of list) middle.add(at.set(t.x, t.y, t.z)); mesh.position.copy(middle.divideScalar(list.length));
         list.forEach((t, i) => {
-            const r = Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1, q = (r * 17.3) % 1;
-            const tall = t.height * (0.94 + r * 0.16), wide = Math.min(tall * 1.15, Math.max(tall * 0.46, t.wide)) * (1 + q * 0.18);
+            const { r, q, tall, wide } = grown(t);
             matrix.compose(at.set(t.x, t.y - tall * 0.02, t.z).sub(middle), turn.setFromAxisAngle(up, r * 6.28), size.set(wide, tall, wide));
             mesh.setMatrixAt(i, matrix);
             mesh.setColorAt(i, tint.setRGB(0.84 + q * 0.26, 0.86 + r * 0.22, 0.84 + q * 0.16));
@@ -108,7 +119,7 @@ export function plantForest(meshes, lite, more = []) {
         group.add(mesh);
     }
     for (const m of meshes) m.visible = false;
-    group.userData.trees = trees;
+    group.userData.trees = trees; group.userData.grown = grown;
     /** 보는 자리(eye)에서 먼 구역은 가벼운 나무로 바꾼다 */
     group.userData.view = eye => { for (const b of blocks) b.mesh.geometry = b.mesh.position.distanceTo(eye) > b.reach ? b.away : b.close; };
     return group;

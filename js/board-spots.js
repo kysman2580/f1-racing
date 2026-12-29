@@ -41,3 +41,21 @@ export function runoffSpots(line, stretches, wallAt, size) {
     }
     return places;
 }
+
+const BEHIND = 1.5, CLEAR = 1;                      // spot이 돌려주는 자리와 판의 안쪽 끝이 방호벽 앞면에서 떨어진 거리
+const NUDGES = [0, -8, 8, -16, 16];
+
+/**
+ * 달려오는 차를 보고 서는 표지판(제동 거리, 피트 안내)의 자리. 폭이 있으니 판과 기둥이 통째로 방호벽 뒤에 오게 물리고,
+ * 조명탑(posts)이 판을 뚫거나 바로 앞을 가리면 코스를 따라 조금 옮긴다. spot(s, 쪽) → 방호벽 바로 뒤의 자리나 null
+ */
+export function signSpot(spot, s, side, width, posts = []) {
+    const out = width / 2 + CLEAR - BEHIND; let first = null;
+    for (const nudge of NUDGES) {
+        const p = spot(s + nudge, side); if (!p) continue;
+        const at = { ...p, s: s + nudge, x: p.x - Math.cos(p.heading) * side * out, z: p.z + Math.sin(p.heading) * side * out };
+        first ||= at;
+        if (!posts.some(l => Math.hypot(l.x - at.x, l.z - at.z) < width / 2 + 3)) return at;
+    }
+    return first;
+}

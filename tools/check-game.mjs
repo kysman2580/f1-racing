@@ -1,15 +1,16 @@
 // 실제 게임을 크롬으로 열어 두 서킷을 검사한다: npm run check
 //   1. 오류 없이 열리는지  2. 벽이 새지 않는지(갈 수 있는 칸을 모두 채워 본다)  3. 벽에 들이받아도 뚫리지 않는지
-//   4. 얌전히 달린 랩이 삭제되지 않는지. 크롬이 설치되어 있어야 한다.
+//   4. 얌전히 달린 랩이 삭제되지 않는지  5. 나무와 표지판이 방호벽을 뚫거나 코스 쪽에 서지 않는지. 크롬이 설치되어 있어야 한다.
 import { chromium } from 'playwright-core';
 import { serve } from './serve.mjs';
+import { flood, rulers } from './standing.mjs';
 
 const REACH = { spa: 215, coast: 80 };  // 레이싱 라인에서 가장 멀리 갈 수 있는 거리(넓은 탈출 구역까지)
 const server = await serve(), url = `http://127.0.0.1:${server.address().port}/`;
 
 /** 페이지 안에서 돈다. window.__game은 이 컴퓨터에서 열었을 때만 있다 */
 function inspect({ reach, seconds }) {
-    const g = window.__game, { THREE, trackLine: line, playerPhysics: car, keys } = g, at = g.player.position, SIZE = 4;
+    const g = window.__game, { trackLine: line, playerPhysics: car, keys } = g, at = g.player.position, SIZE = 4;
     const release = () => { keys.arrowup = keys.arrowdown = keys.arrowleft = keys.arrowright = false; };
     // 신호가 꺼질 때까지
     for (let i = 0; i < 60 * 20 && !g.state.lightsOutHappened; i++) g.simStep();
@@ -25,31 +26,17 @@ function inspect({ reach, seconds }) {
     release();
     const lap = g.state.bestLapTime, laps = g.state.lapCount;
 
-    // 코스에서 시작해 벽에 막히지 않는 칸을 모두 채운다
-    const seen = new Set, queue = [], A = new THREE.Vector3, B = new THREE.Vector3, key = (i, j) => i * 1e5 + j;
-    const put = (i, j, y, hint) => { seen.add(key(i, j)); queue.push({ i, j, y, hint }); };
-    for (let s = 0; s < line.length; s += SIZE * 2) {
-        const p = line.sample(s), i = Math.round(p.x / SIZE), j = Math.round(p.z / SIZE), ground = !seen.has(key(i, j)) && g.getTrackSurfaceHit(i * SIZE, j * SIZE, p.y + 1);
-        if (ground) put(i, j, ground.point.y + 0.5, line.indexAt(s));
-    }
-    let farthest = { lateral: 0 };
-    for (let k = 0; k < queue.length && queue.length < 2e5; k++) {
-        const c = queue[k], x0 = c.i * SIZE, z0 = c.j * SIZE, place = line.locate(x0, z0, c.hint);
-        if (Math.abs(place.lateral) > Math.abs(farthest.lateral)) farthest = place;
-        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            if (seen.has(key(c.i + di, c.j + dj))) continue;
-            const x = x0 + di * SIZE, z = z0 + dj * SIZE, ground = g.getTrackSurfaceHit(x, z, c.y);
-            if (!ground) continue;
-            // 차 폭의 양 끝과 가운데 가운데 하나라도 벽에 걸리면 지날 수 없다
-            const y = ground.point.y + 0.5;
-            if ([0, -2, 2].some(o => g.crossedWall(A.set(x0 - dj * o, c.y, z0 + di * o), B.set(x - dj * o, y, z + di * o)))) continue;
-            put(c.i + di, c.j + dj, y, place.index);
-        }
-    }
+    // 차가 갈 수 있는 칸을 모두 채운다
+    const { cells, full, farthest, has } = window.flood(SIZE);
+
+    // 나무와 판이 방호벽을 뚫거나 차가 갈 수 있는 곳에 서지 않았는지. 멀리 관중석 사이의 나무는 보지 않는다
+    const { trees, signs, pokes, meets, blocked } = window.rulers(), stray = [], where = (x, z) => line.locate(x, z);
+    for (const t of trees) { const at = where(t.x, t.z), out = Math.abs(at.lateral); if (out > 50) continue; const why = [-1, 1].every(a => has(t.x + a, t.z) && has(t.x, t.z + a)) ? '갈 수 있는 곳의 나무' : pokes(t) ? '방호벽을 뚫은 나무' : !t.out && meets(t) ? '물건과 겹친 나무' : ''; if (why) stray.push(`${why} s=${Math.round(at.s)}`); }
+    for (const q of signs) { const why = blocked(q); if (why) stray.push(`${why} s=${Math.round(where(q[0][0], q[0][2]).s)}`); }
 
     // 아무 데서나 아무 각도로 들이받는다
     let seed = 4242, hits = 0;
-    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, escapes = [], inside = p => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (seen.has(key(Math.round(p.x / SIZE) + a, Math.round(p.z / SIZE) + b))) return true; return false; };
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, escapes = [], inside = p => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (has(p.x + a * SIZE, p.z + b * SIZE)) return true; return false; };
     for (const end = performance.now() + seconds * 1000; performance.now() < end; hits++) {
         const s = random() * line.length, p = line.sample(s, (random() - 0.5) * 10), v = 0.8 + random() * 2.6;
         if (!inside(p)) continue;
@@ -63,7 +50,7 @@ function inspect({ reach, seconds }) {
         }
     }
     release();
-    return { lap, laps, cells: queue.length, farthest: Math.round(Math.abs(farthest.lateral)), where: Math.round(farthest.s), sealed: Math.abs(farthest.lateral) <= reach && queue.length < 2e5, hits, escapes };
+    return { lap, laps, cells, farthest: Math.round(Math.abs(farthest.lateral)), where: Math.round(farthest.s), sealed: Math.abs(farthest.lateral) <= reach && !full, hits, escapes, stray };
 }
 
 async function check(id) {
@@ -74,6 +61,7 @@ async function check(id) {
         await page.route('**/*', r => /127\.0\.0\.1|cdn\.jsdelivr\.net|gstatic\.com|fonts\.googleapis/.test(new URL(r.request().url()).host) || /^(data|blob):/.test(r.request().url()) ? r.continue() : r.abort());
         page.on('pageerror', e => problems.push('오류: ' + e.message));
         page.on('console', m => m.type() === 'error' && !/ERR_FAILED/.test(m.text()) && problems.push('콘솔: ' + m.text().slice(0, 200)));
+        await page.addInitScript(`window.flood = ${flood}; window.rulers = ${rulers};`);
         await page.addInitScript(id => { localStorage.setItem('seoulDrift_nickname', 'CHECK'); localStorage.setItem('f1_circuit', id); localStorage.setItem('f1_race_options', JSON.stringify({ mode: 'time', quali: 'off' })); }, id);
         const started = Date.now();
         await page.goto(url);
@@ -91,6 +79,7 @@ async function check(id) {
         if (r.laps < 2) problems.push('한 바퀴를 끝내지 못했다');
         else if (r.lap === null) problems.push('얌전히 달린 랩이 삭제됐다');
         if (!r.sealed) problems.push(`벽이 샌다: s=${r.where}에서 ${r.farthest}까지 나감`);
+        for (const s of r.stray) problems.push(s);
         if (r.escapes.length) problems.push(`벽을 뚫음 ${r.escapes.length}번: s=${r.escapes.slice(0, 8)}`);
         console.log(`${problems.length ? '✖' : '✔'} ${id}  열기 ${(load / 1000).toFixed(1)}초 · 랩 ${r.lap?.toFixed(2)} · 최대 이탈 ${r.farthest} · 충돌 ${r.hits}번 중 뚫림 ${r.escapes.length}`);
     } catch (e) { problems.push(e.message.split('\n')[0]); console.log('✖', id); }

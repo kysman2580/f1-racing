@@ -488,7 +488,7 @@ function blockWall(trim, anisotropy) {
  * 서킷 모델의 재질을 다듬는다. 물리와 충돌에는 영향이 없다.
  * lite(휴대폰)에서는 요철 계산을 뺀다.
  */
-export function enhanceTrack(root, { anisotropy, lite, trees }) {
+export function enhanceTrack(root, { anisotropy, lite, trees, moved }) {
     const detail = createDetailTexture(anisotropy);
     cloudNoise(detail);
     const reflective = [];
@@ -520,7 +520,7 @@ export function enhanceTrack(root, { anisotropy, lite, trees }) {
     });
     const pines = [];
     root.traverse(m => { if (m.isMesh && /pinepine|segwide/i.test(m.material.name)) pines.push(m); });
-    const forest = plantForest(pines, lite, trees);
+    const forest = plantForest(pines, lite, trees, moved);
     return {
         forest,
         /** 하늘 환경맵이 준비되면 금속과 건물에 비친다. */

@@ -319,7 +319,7 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         if (shaded(q) || swell(q.x * 3, q.z * 3) < 0.36 || !clearOf(q.x, q.z, 38)) continue;
         const kind = swell(q.x * 1.7 + 400, q.z * 1.7) + random() * 0.3 > 0.62 ? OLIVE : ASH; planted.push([q.x, height(q.x, q.z) - 0.4, q.z, kind, (kind === OLIVE ? 1.35 : 1.25) + random() * 0.75]);
     }
-    for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 2.5 + random() ** 2 * 26)); if (shaded(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
+    for (let i = 0, count = lite ? 500 : 1500; i < count; i++) { const s = random() * n * 8, side = random() < 0.5 ? -1 : 1, q = at(s, side * ((side < 0 ? left : right)[Math.floor(s / 8)] + 4.2 + random() ** 2 * 24.3)); if (shaded(q) || !clearOf(q.x, q.z, 27)) continue; planted.push([q.x, height(q.x, q.z) - 0.15, q.z, BUSH, 1.3 + random() * 1.5]); }
     // 언덕을 덮는 숲: 능선과 골을 따라 무리 지어 자란다
     const wild = randomFrom(77), onLand = (x, z) => { const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL); return Math.min(...[0, 1, cols + 1, cols + 2].map(k => land.p[(r * (cols + 1) + c + k) * 3 + 1])); }; // 땅은 칸마다 평평해 실제 면에 맞춘다
     for (let tries = 0, left = lite ? 600 : 2000; left > 0 && tries < 40000; tries++) {
@@ -327,6 +327,9 @@ export function buildCoast({ centre, pits }, line, { anisotropy, lite }) {
         if (swell(q.x * 2.1 + 300, q.z * 2.1) + wild() * 0.12 < 0.6 || shaded(q) || !clearOf(q.x, q.z, 210)) continue;
         planted.push([q.x, onLand(q.x, q.z) - 0.5, q.z, wild() < 0.6 ? OLIVE : ASH, 1.7 + wild() * 1.3]); left--;
     }
+    // 넓어지는 피트 레인 안에 놓인 것은 뺀다
+    const lane = centre.map((c, i) => inPits(i) ? [c, i] : null).filter(Boolean);
+    for (let k = planted.length; k--;) { const [x, , z] = planted[k], [c, i, d] = lane.reduce((best, [c, i]) => { const d = (c.x - x) ** 2 + (c.z - z) ** 2; return d < best[2] ? [c, i, d] : best; }, [null, 0, 80 ** 2]); if (c && (z - c.z) * c.fx - (x - c.x) * c.fz > 0 && Math.sqrt(d) < edge(i) + 4) planted.splice(k, 1); }
     for (let i = planted.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [planted[i], planted[k]] = [planted[k], planted[i]]; }
     const grove = plantGrove(planted, { lite, anisotropy, random }); add(grove.mesh);
 
