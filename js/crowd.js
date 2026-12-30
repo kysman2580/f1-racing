@@ -160,7 +160,7 @@ export function seatsOn(places, settle) {
 }
 
 const BLOCK = 420, SPARSE = 700; // 구역의 크기, 이보다 먼 구역은 멀수록 성기게 그린다
-/** 돌려주는 묶음의 share는 그리는 비율. seats: [[x, y, z, 키 배율]] 자리마다 한 사람씩. 배율이 없으면 앉은 사람 */
+/** 돌려주는 묶음의 share는 그리는 비율. seats: [[x, y, z, 키 배율]] 자리마다 한 사람씩. 배율이 없으면 앉은 사람, 다섯째가 참이면 응원하지 않는다 */
 export function seatCrowd(seats, lite) {
     const random = randomFrom(29);
     for (let i = seats.length - 1; i > 0; i--) { const k = random() * (i + 1) | 0; [seats[i], seats[k]] = [seats[k], seats[i]]; } // 섞어 두면 일부만 그려도 고르게 줄어든다
@@ -203,7 +203,7 @@ export function seatCrowd(seats, lite) {
     for (const s of seats) { const key = `${Math.floor(s[0] / BLOCK)},${Math.floor(s[2] / BLOCK)}`; if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push(s); }
     for (const list of blocks.values()) {
         const geometry = new THREE.InstancedBufferGeometry(), seat = new Float32Array(list.length * 3), look = new Float32Array(list.length * 3), box = new THREE.Box3(), at = new THREE.Vector3();
-        list.forEach((s, i) => { seat.set(s.slice(0, 3), i * 3); box.expandByPoint(at.set(s[0], s[1], s[2])); look.set([Math.floor(random() * PEOPLE), random(), (0.9 + random() * 0.22) * (s[3] || 1)], i * 3); });
+        list.forEach((s, i) => { seat.set(s.slice(0, 3), i * 3); box.expandByPoint(at.set(s[0], s[1], s[2])); look.set([Math.floor(random() * PEOPLE), s[4] ? 0.13 + random() * 0.5 : random(), (0.9 + random() * 0.22) * (s[3] || 1)], i * 3); });
         geometry.setAttribute('position', corner); geometry.setAttribute('uv', uv); geometry.setIndex([0, 1, 2, 1, 3, 2]);
         geometry.setAttribute('aSeat', new THREE.InstancedBufferAttribute(seat, 3)); geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
         geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geometry.boundingSphere.radius += 5;
