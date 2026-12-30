@@ -1180,6 +1180,7 @@
     import { buildStartLights } from './js/start-lights.js';
     import { buildStations } from './js/pit-wall.js';
     import { buildTerraces } from './js/fans.js';
+    import { buildMainPits } from './js/main-pits.js';
     import { buildOldPits } from './js/old-pits.js';
     import { warmShaders } from './js/warm-shaders.js';
     import { wallKind, WallFeel, WALLS } from './js/wall-contact.js';
@@ -1819,7 +1820,7 @@
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
-            const stands = [], concrete = [], share = IS_TOUCH ? 0.5 : 1; let oldPits = null;
+            const stands = [], concrete = [], share = IS_TOUCH ? 0.5 : 1; let garages = [];
             root.traverse(m => {
                 if (!m.isMesh) return;
                 if (/bldgpf/i.test(m.material.name)) stands.push([m, 20000 * share]);      // 관중석
@@ -1861,15 +1862,15 @@
                 stage.add(...stations.meshes);
                 const terraces = buildTerraces(trackLine, circuit.fans, behind, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, { share: IS_TOUCH ? 0.6 : 1, signs });
                 stage.add(terraces.mesh);
-                oldPits = buildOldPits({ anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
-                stage.add(...oldPits.meshes);
-                stage.add(crowd = seatCrowd([...seatsOn(stands, settle), ...seatsOn(concrete, atStart), ...stations.people, ...terraces.people, ...oldPits.people], IS_TOUCH));
+                garages = [buildMainPits, buildOldPits].map(build => build({ anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH }));
+                stage.add(...garages.flatMap(g => g.meshes));
+                stage.add(crowd = seatCrowd([...seatsOn(stands, settle), ...seatsOn(concrete, atStart), ...stations.people, ...terraces.people, ...garages.flatMap(g => g.people)], IS_TOUCH));
             }
             stage.add(paintPitMarks(entry.marks, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, IS_TOUCH ? 4 : 8));
             trackside = buildTrackside(trackLine, behind, { signs, plates, posts: weather.lamps, name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });
             stage.add(trackside.group);
             for (let from = circuit.lights + (RIVALS - 5) * 16, s = from; s < from + 90 && !trackside.start; s += 5) { const l = behind(s, -1), r = behind(s, 1); if (l && r) trackside.group.add((trackside.start = buildStartLights(l, r, l.heading)).group); }
-            glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...(oldPits?.lights || []), ...trackside.lights], IS_TOUCH);
+            glowSet = bakeGlow([...weather.pools(), ...(coast?.pools || []), ...garages.flatMap(g => g.lights), ...trackside.lights], IS_TOUCH);
             verge = growVerge(trackLine, circuit.id, { lite: IS_TOUCH, colour: circuit.grass });
             stage.add(verge.group);
             shadeSet = showShade(null);

@@ -25,7 +25,7 @@ const stationMap = anisotropy => canvasMap(1024, 640, (g, W, H) => {
 }, anisotropy);
 
 /** 통유리 안의 라운지 네 칸: 천장 조명, 벽의 화면, 탁자와 사람들의 실루엣 */
-const loungeMap = (anisotropy, lite) => canvasMap(lite ? 1024 : 2048, lite ? 128 : 256, (g, W, H) => {
+export const loungeMap = (anisotropy, lite) => canvasMap(lite ? 1024 : 2048, lite ? 128 : 256, (g, W, H) => {
     g.scale(W / 2048, H / 256);
     const r = randomFrom(409), wall = [['#c98f52', '#5b3a20'], ['#b9a88c', '#4a4238'], ['#7f93a8', '#28323e'], ['#d09a5e', '#59351f']];
     wall.forEach(([light, deep], i) => {
