@@ -124,9 +124,9 @@ export class Cinema {
         const { target, size, view, part } = this, fit = (x, y) => { target.width = x; target.height = y; target.viewport.set(0, 0, x, y); target.scissor.set(0, 0, x, y); };
         if (this.stale) { this.stale = false; const before = this.renderer.getRenderTarget(); fit(size.x, size.y); this.renderer.setRenderTarget(target); this.renderer.setRenderTarget(before); } // 만들 때는 늘 가장 큰 크기로
         view.copy(size).multiplyScalar(this.share).floor();
-        if (target.width === view.x && target.height === view.y) return;
-        fit(view.x, view.y);
+        // 읽을 부분은 늘 새로 맞춘다. 버퍼를 새로 만든 뒤에 옛 값이 남으면 화면의 왼쪽 아래만 확대되어 길이 비스듬해 보인다
         part.uPart.value.copy(view).divide(size); part.uLast.value.set((view.x - 0.5) / size.x, (view.y - 0.5) / size.y);
+        if (target.width !== view.x || target.height !== view.y) fit(view.x, view.y);
     }
 
     /** 가장자리를 다듬는 정도 (1이면 최대). 버퍼를 새로 만드느라 멈칫하므로 장면이 바뀔 때나, 이미 많이 느릴 때만 부른다 */

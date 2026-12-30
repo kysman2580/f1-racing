@@ -81,6 +81,19 @@ async function check(id) {
         for (let i = 0; i < 4; i++) { await page.evaluate(() => { for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { key: 'c', code: 'KeyC', bubbles: true })); }); await page.waitForTimeout(400); }
         const late = (await shaders()).filter(p => !before.has(p));
         if (late.length) problems.push('달리는 중에 셰이더를 새로 만들었다: ' + late.join(', '));
+        // 느린 기기에서 화질이 바뀌어도 화면 전체가 보여야 한다. 그린 부분과 읽는 부분이 다르면 한쪽 구석만 확대된다
+        const cropped = await page.evaluate(async () => {
+            const { resolution, cinema, fitScreen } = __game, bad = [], frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            resolution.frame = () => {};
+            for (const [from, to] of [[0, 5], [4, 5], [5, 0], [2, 4], [4, 0]]) for (const fit of [false, true]) {
+                resolution.set(from); fitScreen(); await frame();
+                resolution.set(to); if (fit) fitScreen(); await frame();
+                const { size, view, target, part: { uPart: { value } } } = cinema;
+                if (Math.abs(value.x * size.x - target.width) > 0.5 || Math.abs(value.y * size.y - target.height) > 0.5 || view.x !== target.width) bad.push(`${from}→${to}`);
+            }
+            return bad;
+        });
+        if (cropped.length) problems.push('화질이 바뀌면 화면의 일부만 보인다: ' + cropped.join(', '));
         if (r.laps < 2) problems.push('한 바퀴를 끝내지 못했다');
         else if (r.lap === null) problems.push('얌전히 달린 랩이 삭제됐다');
         if (!r.sealed) problems.push(`벽이 샌다: s=${r.where}에서 ${r.farthest}까지 나감`);

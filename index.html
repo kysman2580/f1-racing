@@ -4906,7 +4906,7 @@
 
         // 로컬에서만 열리는 자동 테스트용 통로
         if (isLocal) {
-            window.__game = { cinema, showMap, tyreEffects, feel, camera, wear(id) { selectedVehicleId = id; cockpit.setVehicle(id); return loadPlayerCar(id); },
+            window.__game = { cinema, fitScreen, showMap, tyreEffects, feel, camera, wear(id) { selectedVehicleId = id; cockpit.setVehicle(id); return loadPlayerCar(id); },
                 keys, touch, playerPhysics, player, trackLine, get look() { return playerLook; }, ers, guide, resolution, get tow() { return tow; }, get prepared() { return !!onboard && !!weather.envMap && !!weather.nightMap && !stocking && !rehearsal.jobs.length; }, get control() { return control; }, get stewards() { return stewards; }, get forecast() { return forecast; }, weather, get quali() { return quali; }, get tyres() { return tyres; }, get pitRun() { return pitRun; }, get pitLane() { return pitLane; }, get circuit() { return circuit; }, get worlds() { return worlds; }, get grid() { return grid; }, get drift() { return driftAmount; }, camera, simStep, snapPoses, renderer, director, get crew() { return crew; }, party, get finale() { return finale; }, isGrassMesh, getTrackSurfaceHit, crossedWall, get obstacleGrid() { return obstacleGrid; }, THREE,
                 get state() { return { gameStarted, gameOver, paused, raceFinished, lightsOutHappened, lapCount, nextSplit, survivalTime, raceClock, bestLapTime, bestS1, bestS2, bestS3, playerLoc, playerProgress, playerPosition, standings, racers, ghost }; }
             };
