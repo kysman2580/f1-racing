@@ -4,6 +4,12 @@ const QUAD = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 
 const PART = 'uniform vec2 uPart, uLast; vec3 shot(vec2 at) { return texture2D(map, min(at * uPart, uLast)).rgb; }'; // 버퍼에서 그림이 그려진 부분만 읽는다
 
+// 줄여 그린 그림을 늘리면 흐릿하다. 이웃한 네 점과 견주어 경계를 살리되, 이웃의 밝기를 넘지 않게 해서 테두리가 생기지 않는다
+const CRISP = `uniform vec3 uCrisp; vec3 crisp(vec2 at) {
+    vec3 c = shot(at); if (uCrisp.z <= 0.0) return c;
+    vec3 a = shot(at + vec2(uCrisp.x, 0.0)), b = shot(max(at - vec2(uCrisp.x, 0.0), 0.0)), d = shot(at + vec2(0.0, uCrisp.y)), e = shot(max(at - vec2(0.0, uCrisp.y), 0.0));
+    return clamp(c + (c - (a + b + d + e) * 0.25) * uCrisp.z, min(c, min(min(a, b), min(d, e))), max(c, max(max(a, b), max(d, e)))); }`;
+
 const BLUR = 4, STEPS = 6; // 또렷하게 둘 차의 수, 번질 때 읽는 점의 수
 
 /** 카메라가 앞으로 나아간 만큼, 화면의 점은 나아가는 곳(uGoal)에서 멀어진다. 멀수록 덜 움직이므로 거리로 나누면 실제 번짐이 된다. */
@@ -64,6 +70,7 @@ export class Cinema {
         this.renderer = renderer;
         this.lite = lite;
         this.samples = 4;
+        this.sharpest = renderer.getPixelRatio();
         this.share = 1;                                  // 가로세로를 얼마나 줄여 그릴지
         this.size = new THREE.Vector2(); this.view = new THREE.Vector2(); // 버퍼의 크기, 그중 그림을 그리는 크기
         this.scene = new THREE.Scene();
@@ -72,21 +79,21 @@ export class Cinema {
         this.quad.frustumCulled = false;
         this.scene.add(this.quad);
         const pass = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: QUAD, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
-        const part = { uPart: { value: new THREE.Vector2(1, 1) }, uLast: { value: new THREE.Vector2(1, 1) } }; this.part = part;
+        const part = { uPart: { value: new THREE.Vector2(1, 1) }, uLast: { value: new THREE.Vector2(1, 1) }, uCrisp: { value: new THREE.Vector3() } }; this.part = part;
         this.bright = pass({ ...part, map: { value: null }, uCut: { value: 0.6 } }, `varying vec2 vUv; uniform sampler2D map; uniform float uCut; ${PART}
             void main() { vec3 c = shot(vUv); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(uCut, 1.0, l), 1.0); }`);
         this.blur = pass({ map: { value: null }, uStep: { value: new THREE.Vector2() } }, `varying vec2 vUv; uniform sampler2D map; uniform vec2 uStep;
             void main() { vec3 c = texture2D(map, vUv).rgb * 0.227; 
                 c += (texture2D(map, vUv + uStep * 1.385).rgb + texture2D(map, vUv - uStep * 1.385).rgb) * 0.316;
                 c += (texture2D(map, vUv + uStep * 3.231).rgb + texture2D(map, vUv - uStep * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`);
-        this.plain = pass({ ...part, map: { value: null } }, `varying vec2 vUv; uniform sampler2D map; ${PART} void main() { gl_FragColor = vec4(shot(vUv), 1.0); }`);
+        this.plain = pass({ ...part, map: { value: null } }, `varying vec2 vUv; uniform sampler2D map; ${PART} ${CRISP} void main() { gl_FragColor = vec4(crisp(vUv), 1.0); }`);
         this.finish = pass({ ...part, map: { value: null }, uGlow: { value: null }, uWide: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uFair: { value: 0 },
             ...(lite ? {} : { uDepth: { value: null }, uLens: { value: new THREE.Vector4(1, 2, 1, 1) }, uGoal: { value: new THREE.Vector3() }, uCars: { value: Array.from({ length: BLUR }, () => new THREE.Matrix4()) }, uSize: { value: Array.from({ length: BLUR }, () => new THREE.Vector3(1, 1, 1)) }, uMany: { value: 0 }, uFan: { value: 0 }, uFar: { value: 70 }, uPan: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uCast: { value: Array.from({ length: BLUR }, () => new THREE.Vector2()) } }) }, `
-            varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uTime, uNight, uFair; ${PART}
+            varying vec2 vUv; uniform sampler2D map, uGlow, uWide; uniform float uTime, uNight, uFair; ${PART} ${CRISP}
             float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }${lite ? '' : MOVING}
             void main() {
                 vec2 out2 = vUv - vec2(0.5, 0.54);
-                vec3 c = shot(vUv);
+                vec3 c = crisp(vUv);
                 ${lite ? '' : 'if (uGoal.z > 0.0 || uPan != vec2(0.0)) c = moving(vUv, c, hash(gl_FragCoord.xy));'}
                 vec3 glow = texture2D(uGlow, vUv).rgb, wide = texture2D(uWide, vUv).rgb;
                 c = 1.0 - (1.0 - c) * (1.0 - glow * mix(0.35, 0.75, uNight) * (1.0 - 0.45 * uFair)) * (1.0 - wide * mix(0.3, 0.9, uNight));
@@ -126,6 +133,8 @@ export class Cinema {
         view.copy(size).multiplyScalar(this.share).floor();
         // 읽을 부분은 늘 새로 맞춘다. 버퍼를 새로 만든 뒤에 옛 값이 남으면 화면의 왼쪽 아래만 확대되어 길이 비스듬해 보인다
         part.uPart.value.copy(view).divide(size); part.uLast.value.set((view.x - 0.5) / size.x, (view.y - 0.5) / size.y);
+        const shrunk = this.renderer.getPixelRatio() * this.share / this.sharpest; // 가장 좋은 화질에 견준 크기
+        part.uCrisp.value.set(1 / view.x, 1 / view.y, Math.min(1, Math.max(0, 1 - shrunk) * 2));
         if (target.width !== view.x || target.height !== view.y) fit(view.x, view.y);
     }
 
