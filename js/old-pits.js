@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAYS, DEEP, FACING, LEAN, ceilingOf, floorOf, inBay, shut, teamOf } from './old-pits-plan.js';
+import { BAYS, DEEP, FACING, LEAN, ceilingOf, floorOf, inBay, shut, teamOf, world } from './old-pits-plan.js';
 import { Pile, canvasMap, paint, randomFrom } from './pile.js';
 import { TEAMS } from './pit-wall.js';
 import { NIGHT, WET, lampLit } from './track-look.js';
@@ -8,7 +8,7 @@ import { NIGHT, WET, lampLit } from './track-look.js';
 // 안쪽은 해가 들지 않으니 빛을 미리 계산해 꼭짓점 색에 넣고, 바깥(셔터, 간판, 앞마당)은 해와 조명탑의 빛을 받는다. 그리기 호출은 모두 두 번.
 const CREWS = [...TEAMS.slice(0, 4), ['REDWATER', '#7a1230'], ['OAKHOLM', '#0f6f78'], ['BLUE MILE', '#1c57c4'], ['LAST LIGHT', '#5a2ea0']]; // 모두 지어낸 팀
 const rgb = hex => new THREE.Color(hex).convertSRGBToLinear().toArray(), FONT = '"Titillium Web", "Arial Black", sans-serif';
-const ROWS = CREWS.length, LINES = ROWS + 1, // 마지막 줄은 건물 옆벽의 큰 현수막
+const ROWS = CREWS.length, LINES = ROWS + 2, // 마지막 두 줄은 건물 옆벽의 현수막과 관제탑의 이름판
      COLUMNS = { sign: [0, 512], door: [512, 832], back: [832, 1184], side: [1184, 2016], plain: [2024, 2044] };
 const DARK = [0.035, 0.037, 0.042], STEEL = [0.24, 0.25, 0.27], PALE = [0.62, 0.63, 0.64], RUBBER = [0.03, 0.03, 0.033];
 
@@ -38,6 +38,7 @@ const sheet = (lite, anisotropy) => canvasMap(lite ? 1024 : 2048, (lite ? 64 : 1
     });
     const y = ROWS * H; g.fillStyle = '#101317'; g.fillRect(0, y, 512, H); g.fillStyle = '#c8161d'; g.beginPath(); g.moveTo(0, y); g.lineTo(54, y); g.lineTo(18, y + H); g.lineTo(0, y + H); g.fill(); g.fillRect(0, y + 116, 512, 12);
     g.fillStyle = '#f1f3f5'; write('SUPPORT PADDOCK', 282, y + 48, 54, 420); g.fillStyle = '#9aa1aa'; write('KYSMAN RACE WEEKEND', 282, y + 90, 27, 420, 'center', '700');
+    { const y = (ROWS + 1) * H; g.fillStyle = '#15181d'; g.fillRect(0, y, 512, H); g.fillStyle = '#c8161d'; g.fillRect(0, y, 14, H); g.fillStyle = '#f1f3f5'; write('RACE CONTROL', 262, y + 68, 78, 460); }
 }, anisotropy);
 const patch = (part, team) => { const [a, b] = COLUMNS[part]; return part === 'plain' ? [2034 / 2048, 2034 / 2048, 0.5, 0.5] : [(a + 1.5) / 2048, (b - 1.5) / 2048, 1 - (team + 1) / LINES + 0.002, 1 - team / LINES - 0.002]; };
 
@@ -107,6 +108,10 @@ export function buildOldPits({ lite, anisotropy }) {
 
     // 가운데 높은 건물의 회색 옆벽에 건 현수막. 달려오는 차를 마주 본다
     { const wall = (t, y) => [...inBay(0, 0.93, 1.5 + t * 21)].flatMap((v, i) => i ? [y, v] : [v]), [u0, u1, v0, v1] = patch('sign', ROWS); sheetOn(yard, [wall(0, -264.1), wall(1, -264.1), wall(0, -258.8), wall(1, -258.8)], [u0, u1, v0, v1], [white, white, white, white]); }
+
+    // 관제탑: 발코니 앞면의 이름판과, 난간에서 내려다보는 사람들
+    { const at = (u, y) => { const [x, z] = world(u, 45.98); return [x, y, z]; }; sheetOn(yard, [at(207.5, -288.7), at(200.5, -288.7), at(207.5, -287), at(200.5, -287)], patch('sign', ROWS + 1), [white, white, white, white]); }
+    for (const [u, lat] of [[181, 47.6], [184.5, 47.4], [186, 48.2], [198.5, 47.5], [204, 47.9], [205.6, 47.4]]) { const [x, z] = world(u, lat); people.push([x, -286.85 + 0.35, z, 1.72, true]); }
 
     const map = sheet(lite, anisotropy), glow = new THREE.MeshBasicMaterial({ name: 'oldpitsinside', map, vertexColors: true, side: THREE.DoubleSide });
     const deep = room.mesh(glow); deep.onBeforeRender = () => glow.color.setScalar(0.9 - 0.12 * NIGHT.value - 0.2 * WET.value * (1 - NIGHT.value));

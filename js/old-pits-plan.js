@@ -15,7 +15,7 @@ const HEIGHTS = {
 /** 코스에서 가까운 순서가 아니라 달리며 지나치는 순서 */
 export const BAYS = Object.keys(HEIGHTS).map(Number).sort((a, b) => a - b);
 
-const world = (u, lat) => [ORIGIN[0] + ALONG[0] * u - ALONG[1] * lat, ORIGIN[1] + ALONG[1] * u + ALONG[0] * lat];
+export const world = (u, lat) => [ORIGIN[0] + ALONG[0] * u - ALONG[1] * lat, ORIGIN[1] + ALONG[1] * u + ALONG[0] * lat];
 /** 칸 k 안의 자리. a: 왼쪽 칸막이(0)에서 오른쪽 칸막이(1)까지, e: 앞에서 안쪽으로 들어간 깊이(음수는 칸 앞마당) */
 export function inBay(k, a, e) {
     const u = k * PITCH + 0.86 + a * (PITCH - 0.96);

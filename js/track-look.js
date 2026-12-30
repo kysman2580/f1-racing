@@ -176,6 +176,7 @@ const SURFACES = {
         float run = texture2D(uDetail, vec2(at.x * 0.45, at.y * 0.018)).g * 0.6 + texture2D(uDetail, vec2(at.x * 0.13, at.y * 0.009) + 0.5).g * 0.4;
         diffuseColor.rgb *= 0.97 + (fine.r - 0.5) * 0.24 + (mid.b - 0.5) * 0.16 + (mid.g - 0.5) * 0.3;
         diffuseColor.rgb *= 1.0 - upright * smoothstep(0.5, 0.78, run) * vec3(0.3, 0.33, 0.37);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.5, 0.62), smoothstep(0.6, 0.9, abs(plane.y)) * step(cameraPosition.y, vLook.y)); // 발코니와 처마의 밑면: 그늘지고, 풀밭에서 되비친 초록을 덜어 낸다
         lookRough = 0.86 - (mid.g - 0.5) * 0.2;`,
     // 창문이 있는 벽: 어두운 유리에는 하늘이 비친다
     glass: `
