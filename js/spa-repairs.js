@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mendForest } from './forest-edge.js';
 import { Pile, paint } from './pile.js';
 
 // 스파 모델에서 빠진 곳을 메운다: 가드레일이 끊겨 코스 밖으로 새던 샛길 입구, 땅이 없어 하늘이 비치던 자갈밭 가장자리.
@@ -34,6 +35,16 @@ export const SLOPE_TREES = SLOPE.slice(1).flatMap(([x1, , top1, z1], k) => {
     return trees;
 });
 
+/** 멀리 있는 숲 벽의 잘린 끝을 고친다 */
+function wholeForest(mesh) {
+    const g = mesh.geometry, list = (a, n) => Float32Array.from({ length: a.count * n }, (_, i) => [a.getX, a.getY, a.getZ][i % n].call(a, i / n | 0));
+    const up = new THREE.Vector3(0, 1, 0).transformDirection(mesh.matrixWorld.clone().invert()), position = list(g.attributes.position, 3), uv = list(g.attributes.uv, 2), whole = mendForest(position, uv, g.index.array, up.toArray());
+    if (!whole.mended.length) return;
+    const mended = new THREE.BufferGeometry(); mended.setIndex(whole.index);
+    mended.setAttribute('position', new THREE.Float32BufferAttribute([...position, ...whole.position], 3)); mended.setAttribute('uv', new THREE.Float32BufferAttribute([...uv, ...whole.uv], 2)); mended.computeVertexNormals();
+    mesh.geometry = mended; mesh.userData.mended = whole.mended.length;
+}
+
 export function repairSpa(root) {
     const group = new THREE.Group(), wall = new Pile(), ground = new Pile();
     for (const line of BARRIERS) for (let k = 0; k + 1 < line.length; k++) {
@@ -60,6 +71,7 @@ export function repairSpa(root) {
     root.traverse(m => { if (m.isMesh && /gbrm/i.test(m.material.name) && m.material.transparent) rims.push(m); });
     for (const m of rims) { const under = new THREE.Mesh(m.geometry, soil); under.applyMatrix4(m.matrixWorld); under.userData.decor = true; group.add(under); }
     group.add(guard, wall.mesh(paint('repairsegwall', { vertexColors: true }), true), ground.mesh(gravel || paint('repairgrvlax', { color: 0xb09a72, side: THREE.DoubleSide }), true));
+    root.traverse(m => { if (m.isMesh && /pinewall/i.test(m.material.name)) wholeForest(m); });
     const world = new THREE.Group();
     world.add(root, group);
     return world;
