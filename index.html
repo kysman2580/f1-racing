@@ -12,17 +12,17 @@
       gtag('config', 'G-VT85Z7DT4X');
     </script>
     <!-- Primary Meta (SEO: Google, Naver) -->
-    <title>F1 Style 3D Racing Game | Real-time Lap &amp; Sector Times – race.kysman.com</title>
-    <meta name="description" content="Play a real-time 3D F1-style racing game in your browser. Lap times, sector splits, and F1-style dashboard. Best experienced on desktop. Free to play at race.kysman.com.">
-    <meta name="keywords" content="F1 racing game, 3D racing, browser game, lap time, sector time, F1 dashboard, racing game online, free racing game">
+    <title>3D Formula Racing Game | Real-time Lap &amp; Sector Times – race.kysman.com</title>
+    <meta name="description" content="Play a real-time 3D formula racing game in your browser. Lap times, sector splits, and race dashboard. Best experienced on desktop. Free to play at race.kysman.com.">
+    <meta name="keywords" content="formula racing game, 3D racing, browser game, lap time, sector time, race dashboard, racing game online, free racing game">
     <meta name="robots" content="index, follow">
     <meta name="author" content="race.kysman.com">
     <link rel="canonical" href="https://race.kysman.com/">
     <!-- Open Graph (Facebook, Kakao, Naver sharing + GEO) -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://race.kysman.com/">
-    <meta property="og:title" content="F1 Style 3D Racing Game | Real-time Lap &amp; Sector Times">
-    <meta property="og:description" content="Play a real-time 3D F1-style racing game in your browser. Lap times, sector splits, and F1-style dashboard. Best on desktop. Free to play.">
+    <meta property="og:title" content="3D Formula Racing Game | Real-time Lap &amp; Sector Times">
+    <meta property="og:description" content="Play a real-time 3D formula racing game in your browser. Lap times, sector splits, and race dashboard. Best on desktop. Free to play.">
     <meta property="og:image" content="https://race.kysman.com/og-image.png">
     <meta property="og:site_name" content="race.kysman.com">
     <meta property="og:locale" content="en_US">
@@ -30,8 +30,8 @@
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://race.kysman.com/">
-    <meta name="twitter:title" content="F1 Style 3D Racing Game | Real-time Lap &amp; Sector Times">
-    <meta name="twitter:description" content="Play a real-time 3D F1-style racing game in your browser. Lap times, sector splits, F1 dashboard. Free to play.">
+    <meta name="twitter:title" content="3D Formula Racing Game | Real-time Lap &amp; Sector Times">
+    <meta name="twitter:description" content="Play a real-time 3D formula racing game in your browser. Lap times, sector splits, race dashboard. Free to play.">
     <meta name="twitter:image" content="https://race.kysman.com/og-image.png">
     <!-- International / 해외 유입: hreflang -->
     <link rel="alternate" hreflang="en" href="https://race.kysman.com/">
@@ -57,7 +57,7 @@
           "@id": "https://race.kysman.com/#website",
           "url": "https://race.kysman.com/",
           "name": "race.kysman.com",
-          "description": "F1-style 3D racing game. Real-time lap and sector times, F1 dashboard. Play in browser on desktop.",
+          "description": "formula-style 3D racing game. Real-time lap and sector times, race dashboard. Play in browser on desktop.",
           "inLanguage": ["en", "en-US"],
           "potentialAction": {
             "@type": "PlayAction",
@@ -67,9 +67,9 @@
         {
           "@type": "WebApplication",
           "@id": "https://race.kysman.com/#webapp",
-          "name": "F1 Style 3D Racing Game",
+          "name": "3D Formula Racing Game",
           "url": "https://race.kysman.com/",
-          "description": "A real-time 3D F1-style racing game you can play in your browser. Features lap times, sector splits, and an F1-style dashboard. Best experienced on desktop. Free to play.",
+          "description": "A real-time 3D formula racing game you can play in your browser. Features lap times, sector splits, and an race dashboard. Best experienced on desktop. Free to play.",
           "applicationCategory": "Game",
           "operatingSystem": "Any",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -684,8 +684,8 @@
 <body>
     <!-- SEO/GEO: Crawlable & AI-friendly page summary (visually hidden, not displayed in game) -->
     <div class="sr-only" aria-hidden="true" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">
-        <h1>F1 Style 3D Racing Game</h1>
-        <p>Play a real-time 3D F1-style racing game in your browser. Features lap times, sector splits, and an F1-style dashboard. Best on desktop. Free to play at race.kysman.com.</p>
+        <h1>3D Formula Racing Game</h1>
+        <p>Play a real-time 3D formula racing game in your browser. Features lap times, sector splits, and an race dashboard. Best on desktop. Free to play at race.kysman.com.</p>
     </div>
     <!-- 휴대폰을 세로로 들었을 때 -->
     <div id="rotateNotice" role="status">
@@ -757,7 +757,7 @@
         </header>
         <div class="start-main">
             <h2>Formula racing<br>simulator</h2>
-            <p>F1-style racing at Spa and on a night circuit by the sea, with qualifying, pit stops and overtake mode. Free in your browser.</p>
+            <p>formula-style racing at Spa and on a night circuit by the sea, with qualifying, pit stops and overtake mode. Free in your browser.</p>
             <div class="start-form">
                 <input type="text" id="nicknameInput" class="modal-input" placeholder="Nickname" aria-label="Nickname, 3 to 12 characters" maxlength="12" autocomplete="username" />
                 <button type="button" id="nicknamePlayBtn" class="btn-primary">Join race</button>
@@ -4005,6 +4005,9 @@
         function followCar() {
             const speedRatio = chaseSpeed(), lerpSpeed = 0.08 + speedRatio * 0.12;
             aimChase(speedRatio);
+            // 차가 방향을 틀면 카메라도 그만큼 바로 함께 돈다. 늦게 따라오면 핸들을 놓은 뒤에도 길이 비스듬해 보인다
+            const turned = playerPhysics.rotation - chaseTurn; chaseTurn = playerPhysics.rotation;
+            if (Math.abs(turned) < 0.2) for (const at of [chaseAt, cameraLookTarget]) at.sub(player.position).applyAxisAngle(_axisY, turned * CHASE_TURN).add(player.position);
             chaseAt.lerp(_camIdealPos, lerpSpeed);
             chaseAt.y = Math.max(chaseAt.y, player.position.y + CAMERA_HEIGHT_MIN);
             cameraLookTarget.lerp(_camDesiredLook, 0.08);
@@ -4016,6 +4019,7 @@
             camera.rotateZ(-feel.sway.roll * 0.5);
             setFov((ers.active ? 6 : 0) + tow * 6 + CAMERA_FOV_BASE + speedRatio * speedRatio * (CAMERA_FOV_AT_SPEED - CAMERA_FOV_BASE));
         }
+        const CHASE_TURN = 0.75; let chaseTurn = 0; // 차가 도는 만큼 가운데 카메라가 바로 함께 도는 몫과, 지난 걸음의 차 방향
         const chaseAt = new THREE.Vector3(); // 뒤따라가는 카메라의 자리. 다른 시점으로 보는 동안에는 쉰다
         const chaseSpeed = () => Math.min(1, Math.abs(playerPhysics.speed) / Math.max(0.1, F1_GEAR_MAX_SPEED[F1_GEARS - 1]));
         /** 뒤따라가는 카메라가 가려는 자리(_camIdealPos)와 보려는 곳(_camDesiredLook) */
@@ -4031,7 +4035,7 @@
         }
         /** 뒤따라가는 카메라를 한참 따라온 것처럼 바로 제자리에 둔다. 달리는 중에는 속도만큼 뒤처져 있는 것이 제자리다 */
         function settleChase() {
-            const speedRatio = chaseSpeed(), ease = 0.08 + speedRatio * 0.12; aimChase(speedRatio);
+            const speedRatio = chaseSpeed(), ease = 0.08 + speedRatio * 0.12; aimChase(speedRatio); chaseTurn = playerPhysics.rotation;
             chaseAt.copy(_camIdealPos).addScaledVector(playerPhysics.velocity, 1 - 1 / ease);
             cameraLookTarget.copy(_camDesiredLook).addScaledVector(playerPhysics.velocity, 1 - 1 / 0.08);
         }

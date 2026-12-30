@@ -1,4 +1,4 @@
-# race.kysman.com (F1 스타일 3D 레이싱)
+# race.kysman.com (3D 포뮬러 레이싱)
 
 원본 소스를 PC에서 찾지 못해, 2026-12-07에 배포된 사이트(https://race.kysman.com)에서 파일을 그대로 받아 복구한 폴더입니다.
 

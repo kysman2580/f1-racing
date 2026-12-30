@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { intoTurn } from './views.js';
 
 const STREAKS = 70;
 
@@ -50,7 +51,8 @@ export class SpeedFeel {
         ease('x', -steer * ratio * 0.035, 0.08); // 코너 바깥으로
         ease('yaw', steer * (0.35 + 0.65 * ratio) * 0.075, 0.045); // 시선은 코너 안쪽으로
         ease('roll', steer * ratio * 0.035, 0.07);
-        ease('look', look * Math.min(1, ratio * 2.2), 0.05); // 코너는 들어가기 전에 먼저 본다
+        const inside = look * intoTurn(steer, look) * Math.min(1, ratio * 2.2);
+        ease('look', inside, Math.abs(inside) < Math.abs(s.look) ? 0.14 : 0.05); // 핸들을 꺾는 쪽의 코너 안을 들여다보고, 풀면 바로 앞을 본다
         s.z -= this.jolt * 0.0045 * ratio;
         s.x += knock * 0.11;
         s.roll += knock * 0.05;

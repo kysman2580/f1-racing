@@ -28,3 +28,6 @@ export function glance(ahead, here, car) {
 }
 /** 뒤따르는 카메라가 벽 앞에서 멈출 만큼(0~1). 막히면 바로 당기고, 트이면 천천히 돌아간다 */
 export const reach = (now, clear) => clear < now ? now + (clear - now) * 0.35 : now + (clear - now) * 0.04;
+
+/** 꺾일 쪽으로 핸들을 돌린 만큼(0~1). 곧게 달리는데 화면만 먼저 돌아가면 길이 비스듬해 보여, 똑바로 가려고 비스듬히 몰게 된다 */
+export const intoTurn = (steer, look) => steer * look > 0 ? Math.min(1, Math.abs(steer) * 1.6) : 0;
