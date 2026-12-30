@@ -76,6 +76,7 @@ async function check(id) {
         await page.waitForFunction(() => __game.prepared, null, { timeout: 90000 });
         const shaders = () => page.evaluate(() => __game.renderer.info.programs.map(p => p.id + ' ' + p.name)), before = new Set(await shaders());
         await page.click('#vehicleStartBtn');
+        await page.waitForFunction(() => document.getElementById('vehicleSelectScreen').classList.contains('hidden'), null, { timeout: 60000 }); // 신호가 꺼지는 연출 뒤에 출발한다
         const r = await page.evaluate(inspect, { reach: REACH[id], seconds: 12 });
         for (let i = 0; i < 4; i++) { await page.evaluate(() => { for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { key: 'c', code: 'KeyC', bubbles: true })); }); await page.waitForTimeout(400); }
         const late = (await shaders()).filter(p => !before.has(p));

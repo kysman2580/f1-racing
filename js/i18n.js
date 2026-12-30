@@ -180,6 +180,7 @@ const ATTRIBUTES = ['placeholder', 'aria-label'];
 /** 문서에 적혀 있는 글자를 지금 언어로 바꾼다. 스크립트가 그 사이 바꾼 글자는 건드리지 않는다. */
 export function translatePage(root = document.body) {
     document.documentElement.lang = lang;
+    if (lang === 'ko') window.koreanFont?.();
     for (const el of root.querySelectorAll('[data-t]')) {
         if (!htmlOriginals.has(el)) htmlOriginals.set(el, el.innerHTML);
         el.innerHTML = lang === 'ko' ? KO_HTML[el.dataset.t] : htmlOriginals.get(el);

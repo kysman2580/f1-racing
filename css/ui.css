@@ -8,7 +8,9 @@
     --accent: #ff3a2f;
     --edge: clamp(20px, 3vw, 48px);
 }
-body, button, input, textarea, select { font-family: 'Titillium Web', 'Segoe UI', 'Malgun Gothic', sans-serif; }
+body, button, input, textarea, select { font-family: 'Titillium Web', 'IBM Plex Sans KR', 'Segoe UI', 'Malgun Gothic', sans-serif; }
+/* 한글 제목: 굵기가 하나뿐인 글꼴이라 브라우저가 억지로 더 굵게 만들지 않게 한다 */
+:lang(ko) :is(.start-main h2, #introTitle b, #startLabel, #nicknamePlayBtn, .modal-title, #resultPlace, #travel b, #raceToast, #flag) { font-family: 'Titillium Web', 'Black Han Sans', 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif; font-synthesis: style; letter-spacing: 0; }
 button { font-weight: 600; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
@@ -45,7 +47,7 @@ button { font-weight: 600; }
 .modal-box, #gameHelpModal .modal-box, #recordsModal .modal-box, #pauseModal .modal-box, #resultModal .modal-box, #endRaceModal .modal-box {
     background: #12151b; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
-.modal-title { font-size: 26px; font-weight: 700; }
+.modal-title { font-size: 30px; font-weight: 700; }
 .modal-desc, #gameHelpModal .help-section p { font-weight: 400; font-size: 15px; line-height: 1.55; color: #d5d9df; }
 #gameHelpModal .help-section h3 { font-size: 16px; font-weight: 700; }
 #gameHelpModal .modal-box { width: min(95vw, 620px); }
@@ -101,17 +103,17 @@ body.touch #resultModal .modal-box { width: min(52vw, 520px); }
 .start-head nav button:hover, .start-head nav a:hover { background: rgba(255, 255, 255, 0.16); color: #fff; border-color: transparent; }
 .start-main { align-self: center; max-width: 520px; }
 .start-main h2 { font-size: clamp(46px, 6.4vw, 92px); font-weight: 900; font-style: italic; line-height: 0.95; letter-spacing: -0.02em; }
-.start-main p { margin: 18px 0 26px; font-size: 18px; line-height: 1.5; color: #dfe2e7; max-width: 44ch; }
+.start-main p { margin: 18px 0 26px; font-size: 19px; line-height: 1.5; color: #dfe2e7; max-width: 44ch; }
 .start-form { display: flex; gap: 8px; max-width: 460px; }
 #nicknameScreen .modal-input { flex: 1; min-width: 0; margin: 0; padding: 15px 16px; font-size: 18px; font-weight: 600; color: #fff; background: rgba(8, 9, 12, 0.7); border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; }
 #nicknameScreen .modal-input::placeholder { color: #b3b9c3; }
 #nicknameScreen .modal-input:focus { border-color: #fff; background: rgba(8, 9, 12, 0.85); box-shadow: none; outline: none; }
-#nicknameScreen .btn-primary { width: auto; margin: 0; padding: 0 28px; font-size: 18px; white-space: nowrap; }
+#nicknameScreen .btn-primary { width: auto; margin: 0; padding: 0 30px; font-size: 22px; white-space: nowrap; }
 #nicknameScreen .modal-error { min-height: 24px; margin: 8px 0 0; text-align: left; color: #ff9d95; font-size: 15px; font-weight: 600; }
 #startBest { font-size: 15px; color: var(--muted); }
 #startBest b { color: #fff; }
 .start-board { align-self: end; width: 330px; background: var(--panel); padding: 16px 18px; border-radius: 6px; }
-.start-board h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.start-board h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
 .start-board ol { list-style: none; }
 .start-board li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .start-board li span:first-child { color: var(--muted); }
@@ -139,22 +141,22 @@ body.touch #resultModal .modal-box { width: min(52vw, 520px); }
 .garage-info #garagePrice:empty { margin: 0 0 12px; }
 .vehicle-card .vehicle-price:empty { display: none; }
 html[lang="ko"] body { word-break: keep-all; }
-body:not(.touch) .start-main h2 { font-size: clamp(40px, 5vw, 66px); line-height: 1.15; white-space: nowrap; }
-#garageTrait { font-size: 15px; margin: 12px 0 0; max-width: 420px; }
+body:not(.touch) .start-main h2 { font-size: clamp(46px, 6vw, 82px); line-height: 1.08; white-space: nowrap; }
+#garageTrait { font-size: 16px; margin: 12px 0 0; max-width: 420px; }
 #garageTrait b { color: #0b0d11; background: #fff; padding: 2px 8px; margin-right: 6px; border-radius: 3px; text-shadow: none; }
 #garageTrait:empty { display: none; }
 button[hidden] { display: none !important; }
-.stat { display: grid; grid-template-columns: 96px 1fr 84px; gap: 12px; align-items: center; font-size: 15px; font-weight: 600; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.stat { display: grid; grid-template-columns: 96px 1fr 84px; gap: 12px; align-items: center; font-size: 17px; font-weight: 600; padding: 4px 0; font-variant-numeric: tabular-nums; }
 .stat i { height: 6px; background: rgba(255, 255, 255, 0.2); display: block; }
 .stat i b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 0.35s; }
 .garage-side { grid-column: 2; grid-row: 1 / 4; align-self: end; background: var(--panel); border-radius: 6px; padding: 20px; max-height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
 .garage-side .race-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 0 18px; }
 .garage-side .race-options [role=group] { gap: 4px; }
-.garage-side .race-options .label { width: 76px; flex: none; font-size: 14px; color: var(--muted); margin: 0; }
-.garage-side .race-options button { flex: 1; padding: 9px 2px; font-size: 14px; }
+.garage-side .race-options .label { width: 80px; flex: none; font-size: 15px; color: var(--muted); margin: 0; }
+.garage-side .race-options button { flex: 1; padding: 8px 2px; font-size: 16px; }
 /* 글자 길이가 크게 다른 날씨 단추는 폭을 글자에 맞춰 한 줄에 담는다 */
-.garage-side [data-option="weather"] button { flex: 1 1 auto; font-size: 13px; white-space: nowrap; }
-.garage-side .btn-primary { width: 100%; margin: 0; padding: 15px; font-size: 19px; position: sticky; bottom: -20px; }
+.garage-side [data-option="weather"] button { flex: 1 1 auto; font-size: 15px; white-space: nowrap; }
+.garage-side .btn-primary { width: 100%; margin: 0; padding: 14px; font-size: 26px; line-height: 1.2; position: sticky; bottom: -20px; }
 .buy-terms { font-size: 14px; line-height: 1.45; color: #d5d9df; margin-bottom: 12px; }
 .buy-terms label { display: flex; gap: 8px; margin-top: 8px; cursor: pointer; }
 .buy-terms input { width: 17px; height: 17px; flex: none; margin-top: 2px; accent-color: var(--accent); }

@@ -81,6 +81,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
+    <script>
+        // 한글 글꼴은 한국어로 볼 때만, 화면을 막지 않고 뒤에서 받는다. 언어를 바꾸면 js/i18n.js가 다시 부른다
+        window.koreanFont = function () {
+            if (document.getElementById('koreanFont')) return;
+            var link = document.createElement('link'); link.id = 'koreanFont'; link.rel = 'stylesheet';
+            link.href = 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@500;700&display=swap';
+            document.head.appendChild(link);
+        };
+        try { if (/[?&]lang=ko/.test(location.search) || (localStorage.getItem('race_lang') || navigator.language).indexOf('ko') === 0) koreanFont(); } catch (e) {}
+    </script>
     <style>
         * {
             margin: 0;
@@ -669,6 +679,7 @@
     </style>
     <link rel="stylesheet" href="css/ui.css">
     <link rel="stylesheet" href="css/touch.css">
+    <link rel="stylesheet" href="css/garage.css">
 </head>
 <body>
     <!-- SEO/GEO: Crawlable & AI-friendly page summary (visually hidden, not displayed in game) -->
@@ -958,7 +969,7 @@
                 <p>You get this one vehicle, usable in your browser after payment. One-time price in USD, no subscription. Full refund within 7 days of purchase.</p>
                 <label><input type="checkbox" id="agreeTerms"> <span data-t="agree">I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="terms.html#refunds" target="_blank">refund policy</a>.</span></label>
             </div>
-            <button type="button" id="vehicleStartBtn" class="btn-primary">Start</button>
+            <button type="button" id="vehicleStartBtn" class="btn-primary"><i class="plate" aria-hidden="true"></i><i class="lamps" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i><span id="startLabel">Start</span><i class="go" aria-hidden="true"><b></b><b></b><b></b></i></button>
             <div id="unlockLinkRequest" class="unlock-link-request">
                 <button type="button" id="unlockLinkTrigger" class="unlock-link-trigger">Already purchased?</button>
                 <div id="unlockLinkForm" class="unlock-link-form hidden">
@@ -1995,10 +2006,12 @@
         store.refresh().then(redeemFromUrl).then(refreshGarageCards);
 
         /** 주문이 서버에 기록된 결제창으로만 보낸다. 기록 없이 결제되면 차량을 열어줄 수 없기 때문이다. */
+        /** 시작 단추의 글자. 단추 안에는 신호등과 무늬도 있어 글자만 바꾼다 */
+        const startLabel = () => document.getElementById('startLabel');
         function goToPayPalCheckout(vehicleId) {
             const btn = document.getElementById('vehicleStartBtn');
             btn.disabled = true;
-            btn.textContent = t('Opening PayPal…');
+            startLabel().textContent = t('Opening PayPal…');
             store.checkout(vehicleId).then(data => {
                 window.location.href = data.approval_url;
             }).catch(err => {
@@ -2028,7 +2041,7 @@
                 card.classList.toggle('paid-locked', !isUnlockedPaid(id));
             });
             document.getElementById('unlockLinkRequest').hidden = store.mode === 'free';
-            if (menuMode === 'garage' && document.getElementById('vehicleStartBtn').textContent !== t('Loading…')) updateGarage();
+            if (menuMode === 'garage' && startLabel().textContent !== t('Loading…')) updateGarage();
         }
 
         let playerLook = null, driverHelmet = null, playerDetail = null, playerModel = null, onboard = null; // onboard: 머리 위 카메라에서 보이는 드라이버
@@ -2195,7 +2208,7 @@
             var startBtn = document.getElementById('vehicleStartBtn');
             if (loadOverlay) loadOverlay.classList.remove('hidden');
             updateGarage();
-            if (startBtn) { startBtn.disabled = true; startBtn.textContent = t('Loading…'); }
+            if (startBtn) { startBtn.disabled = true; startLabel().textContent = t('Loading…'); }
             enterMenu('garage');
             hurry = true;
             Promise.all([
@@ -2208,7 +2221,7 @@
                 updateGarage();
             }).catch(function (err) {
                 if (loadOverlay) loadOverlay.classList.add('hidden');
-                if (startBtn) { startBtn.disabled = false; startBtn.textContent = t('Start'); }
+                if (startBtn) { startBtn.disabled = false; startLabel().textContent = t('Start'); }
                 alert(t('Failed to load vehicle or track. Refresh (F5) and try again.'));
             });
             var params = new URLSearchParams(window.location.search);
@@ -3603,8 +3616,9 @@
             if (agree.dataset.vehicle !== id) { agree.checked = false; agree.dataset.vehicle = id; }
             document.getElementById('buyTerms').hidden = !buying;
             btn.disabled = locked && !(buying && agree.checked);
-            btn.textContent = !locked ? t('Start race') : buying ? t('Buy for {price} with PayPal', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale');
-            if (changingTo) { btn.disabled = true; btn.textContent = t('Loading…'); }
+            btn.classList.toggle('plain', locked);
+            startLabel().textContent = !locked ? t('Start race') : buying ? t('Buy for {price} with PayPal', { price: PAID_VEHICLE_PRICE[id] }) : t('Not on sale');
+            if (changingTo) { btn.disabled = true; startLabel().textContent = t('Loading…'); }
         }
         /** 잠긴 유료 차량도 3D로 미리 볼 수 있다. 결제는 구매 버튼을 눌러야 진행된다. */
         function selectVehicle(id) {
@@ -3661,14 +3675,16 @@
                 engineAudio.start();
                 const btn = document.getElementById('vehicleStartBtn');
                 const wanted = selectedVehicleId;
+                if (btn.classList.contains('launch')) return;
                 if (loadedVehicleId === selectedVehicleId) {
-                    hideVehicleSelectScreen();
-                    beginEvent();
+                    // 신호가 꺼지고 빛이 지나가는 것을 보여 준 뒤 출발한다
+                    btn.classList.add('launch');
+                    setTimeout(() => { btn.classList.remove('launch'); if (menuMode !== 'garage' || wanted !== selectedVehicleId) return; hideVehicleSelectScreen(); beginEvent(); }, menuScene.calm ? 0 : 260);
                     return;
                 }
-                const origText = btn.textContent;
+                const origText = startLabel().textContent;
                 btn.disabled = true;
-                btn.textContent = t('Loading…');
+                startLabel().textContent = t('Loading…');
                 loadPlayerCar(selectedVehicleId)
                     .then(ok => {
                         updateGarage();
@@ -3679,7 +3695,7 @@
                     })
                     .catch((err) => {
                         btn.disabled = false;
-                        btn.textContent = origText;
+                        startLabel().textContent = origText;
                         alert(t('Failed to load vehicle. Refresh (F5) and try again.'));
                     });
             });

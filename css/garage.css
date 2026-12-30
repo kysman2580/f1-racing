@@ -1,0 +1,90 @@
+/* 차고의 단추: 출발 신호대를 단 시작 단추와, 기어처럼 맞물리는 설정 단추. 움직임은 transform과 opacity로만 한다(뒤에서 3D가 돌고 있다) */
+
+/* ───── 시작 단추 ───── */
+.garage-side { background-image: repeating-linear-gradient(115deg, var(--accent) 0 16px, #eceef0 16px 32px); background-size: 100% 4px; background-repeat: no-repeat; }
+#vehicleStartBtn { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding-left: 18px; padding-right: 20px; background: #101319; color: #fff; font-weight: 900; border-radius: 0; isolation: isolate; touch-action: manipulation; }
+#startLabel { grid-column: 2; text-align: center; white-space: nowrap; font-style: italic; letter-spacing: 0.01em; text-shadow: 0 1px 6px rgba(70, 0, 0, 0.45); }
+#vehicleStartBtn i, #vehicleStartBtn b { display: block; pointer-events: none; }
+#vehicleStartBtn .plate { position: absolute; inset: 0; z-index: -1; overflow: hidden; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); background: linear-gradient(100deg, #ff4b2f, #ea1c22 52%, #b80f1a); transition: filter 0.2s; }
+/* 오른쪽 끝의 체커 무늬 */
+#vehicleStartBtn .plate::before { content: ''; position: absolute; inset: 0 0 0 58%; background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 16px 16px; opacity: 0.2; transform: skewX(-13deg); -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); }
+/* 훑고 지나가는 빛 */
+#vehicleStartBtn .plate::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55) 70%, rgba(255, 255, 255, 0)); transform: translateX(-130%) skewX(-20deg); animation: start-sweep 5s linear infinite; }
+#vehicleStartBtn .lamps { display: flex; gap: 4px; padding: 5px 7px; background: #0b0c0f; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+#vehicleStartBtn .lamps b { position: relative; width: 10px; height: 10px; border-radius: 50%; background: #3a1112; }
+#vehicleStartBtn .lamps b::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffb3a6, #ff2a1c 55%); box-shadow: 0 0 9px 2px rgba(255, 50, 30, 0.85); opacity: 0; animation: start-lamp 5s linear infinite; }
+#vehicleStartBtn .lamps b:nth-child(2)::after { animation-name: start-lamp-2; }
+#vehicleStartBtn .lamps b:nth-child(3)::after { animation-name: start-lamp-3; }
+#vehicleStartBtn .lamps b:nth-child(4)::after { animation-name: start-lamp-4; }
+#vehicleStartBtn .lamps b:nth-child(5)::after { animation-name: start-lamp-5; }
+#vehicleStartBtn .go { display: flex; gap: 1px; }
+#vehicleStartBtn .go b { width: 11px; height: 16px; background: #fff; clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 55% 50%); opacity: 0.35; animation: start-go 1.25s linear infinite; }
+#vehicleStartBtn .go b:nth-child(2) { animation-delay: 0.16s; }
+#vehicleStartBtn .go b:nth-child(3) { animation-delay: 0.32s; }
+
+@media (hover: hover) {
+    #vehicleStartBtn:hover:enabled .plate { filter: brightness(1.14) saturate(1.1); }
+    #vehicleStartBtn:hover:enabled .plate::after { animation-duration: 1.5s; }
+    #vehicleStartBtn:hover:enabled .go b { animation-duration: 0.7s; }
+}
+/* 누르고 있으면 다섯 등이 모두 켜지고, 떼면 한꺼번에 꺼지며 출발한다 */
+#vehicleStartBtn:active:enabled { transform: scale(0.985); }
+#vehicleStartBtn:active:enabled .lamps b::after { animation: none; opacity: 1; }
+#vehicleStartBtn.launch .lamps b::after { animation: none; opacity: 0; }
+#vehicleStartBtn.launch .plate { filter: brightness(1.3); }
+#vehicleStartBtn.launch .plate::after { animation: start-launch 0.26s ease-in forwards; }
+#vehicleStartBtn.launch #startLabel, #vehicleStartBtn.launch .go { transform: translateX(26px); transition: transform 0.26s ease-in; }
+
+#vehicleStartBtn:disabled { background: #101319; }
+#vehicleStartBtn:disabled .plate { background: #3a3f49; }
+#vehicleStartBtn:disabled .plate::after, #vehicleStartBtn:disabled .lamps b::after, #vehicleStartBtn:disabled .go b { animation: none; }
+/* 결제나 준비 중 안내처럼 출발이 아닐 때는 글자만 둔다 */
+#vehicleStartBtn.plain { grid-template-columns: 1fr; }
+#vehicleStartBtn.plain #startLabel { grid-column: 1; font-style: normal; font-size: 18px; white-space: normal; }
+body.touch #vehicleStartBtn { gap: 6px; padding-left: 14px; padding-right: 16px; }
+body.touch #vehicleStartBtn .lamps { gap: 3px; padding: 4px 5px; }
+#vehicleStartBtn.plain .lamps, #vehicleStartBtn.plain .go { display: none; }
+
+@keyframes start-sweep { 0%, 62% { transform: translateX(-130%) skewX(-20deg); } 80%, 100% { transform: translateX(330%) skewX(-20deg); } }
+@keyframes start-launch { from { transform: translateX(-130%) skewX(-20deg); } to { transform: translateX(330%) skewX(-20deg); } }
+@keyframes start-lamp { 0%, 8% { opacity: 0; } 9%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes start-lamp-2 { 0%, 18% { opacity: 0; } 19%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes start-lamp-3 { 0%, 28% { opacity: 0; } 29%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes start-lamp-4 { 0%, 38% { opacity: 0; } 39%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes start-lamp-5 { 0%, 48% { opacity: 0; } 49%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes start-go { 0%, 100% { opacity: 0.3; } 25% { opacity: 1; } 60% { opacity: 0.3; } }
+
+/* ───── 설정 단추 ───── */
+.garage-side .race-options button { --edge: var(--accent); position: relative; isolation: isolate; overflow: hidden; border: 0; border-radius: 0; background: rgba(255, 255, 255, 0.11); font-weight: 700; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: color 0.12s 0.05s, background 0.15s; }
+.garage-side .race-options [role=group] { gap: 1px; }
+/* 고른 칸: 왼쪽에서 밀려와 채워진다. 앞머리에는 뜻에 맞는 색 띠가 선다 */
+.garage-side .race-options button::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(101deg, var(--edge) 0 13px, #fff 13.5px); transform: translateX(-102%); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.garage-side .race-options button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.11); color: #0b0d11; animation: option-notch 0.24s ease-out; }
+.garage-side .race-options button[aria-pressed="true"]::before { transform: none; }
+/* 지나가는 속도선 */
+.garage-side .race-options button::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; z-index: -1; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.4)); transform: translateX(-140%) skewX(-14deg); }
+@media (hover: hover) {
+    .garage-side .race-options button:hover { background: rgba(255, 255, 255, 0.2); }
+    .garage-side .race-options button[aria-pressed="false"]:hover::after { transform: translateX(330%) skewX(-14deg); transition: transform 0.45s ease-out; }
+}
+.garage-side .race-options button:active { background: rgba(255, 255, 255, 0.3); }
+.garage-side .race-options button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #fff; }
+.garage-side .race-options button[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 3px #0b0d11; }
+@keyframes option-notch { 0% { transform: translateX(-5px); } 55% { transform: translateX(2px); } 100% { transform: none; } }
+.garage-side .race-options [data-option="level"] button[data-value="easy"], .garage-side .race-options [data-option] button[data-value="on"] { --edge: #25c26a; }
+.garage-side .race-options [data-option="level"] button[data-value="normal"], .garage-side .race-options [data-option="tyre"] button[data-value="medium"] { --edge: #ffc61a; }
+.garage-side .race-options [data-option="tyre"] button[data-value="hard"] { --edge: #9aa3af; }
+.garage-side .race-options [data-option="weather"] button[data-value="clear"] { --edge: #ffb52e; }
+.garage-side .race-options [data-option="weather"] button[data-value="rain"] { --edge: #3d9bff; }
+.garage-side .race-options [data-option="weather"] button[data-value="night"] { --edge: #5b61e8; }
+.garage-side .race-options [data-option="weather"] button[data-value="mixed"] { --edge: #28b8b2; }
+.garage-side .race-options [data-option] button[data-value="off"] { --edge: #7c8490; }
+
+@media (prefers-reduced-motion: reduce) {
+    #vehicleStartBtn .plate::after, #vehicleStartBtn .go b, .garage-side .race-options button { animation: none !important; }
+    #vehicleStartBtn .lamps b::after { animation: none !important; opacity: 1; }
+    #vehicleStartBtn .go b { opacity: 0.9; }
+}
+/* 영어 날씨 이름은 길어서 한 줄에 담기게 줄인다 */
+body:not(.touch) .garage-side [data-option="weather"]:lang(en) button { padding: 8px 6px; font-size: 13px; letter-spacing: -0.02em; }
+body:not(.touch) .garage-side [data-option="weather"]:lang(en) .label { width: 62px; }

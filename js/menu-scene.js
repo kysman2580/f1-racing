@@ -66,8 +66,11 @@ export class MenuScene {
         // 코스 옆의 기둥과 벽에 부딪히지 않게 옆으로는 가깝게 돈다. 가까워진 만큼 넓게 잡아 차의 크기는 비슷하다
         const { facing } = this.track(), turn = this.angle - facing, ahead = Math.cos(turn) * 16.5, aside = Math.sin(turn) * 10.5, s = Math.sin(facing), c = Math.cos(facing);
         this.setFov(2 * Math.atan(5.36 / Math.hypot(ahead, aside)) * 180 / Math.PI);
-        camera.position.set(car.x + s * ahead + c * aside, car.y + 3, car.z + c * ahead - s * aside);
-        camera.lookAt(car.x, car.y + 0.8, car.z);
+        // 출발선은 오르막이라, 노면에 직각인 쪽을 위로 두어야 옆에서 볼 때 차와 땅이 비스듬하지 않다
+        const { slope = 0 } = this.line.sample(this.line.locate(car.x, car.z).s, 0, {}), k = 1 / Math.hypot(1, slope), up = [-s * slope * k, k, -c * slope * k];
+        const at = (ahead, aside, high) => [car.x + s * ahead * k + c * aside + up[0] * high, car.y + ahead * slope * k + up[1] * high, car.z + c * ahead * k - s * aside + up[2] * high];
+        camera.position.set(...at(ahead, aside, 3));
+        camera.up.set(...up); camera.lookAt(...at(0, 0, 0.8)); camera.up.set(0, 1, 0);
         this.offset(sidePanel / 2, -0.01);
     }
 
