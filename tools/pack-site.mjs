@@ -13,7 +13,7 @@ fs.mkdirSync(path.join(home, 'js'), { recursive: true });
 for (const f of files) fs.copyFileSync(path.join(root, 'js', f), path.join(home, 'js', f));
 fs.utimesSync(home, new Date(), new Date());
 for (const f of ['css', 'assets']) fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true, filter: from => !SOURCES.test(from.replace(/\\/g, '/')) });
-for (const f of ['404.html', '_headers', 'manifest.json', 'og-image.png', 'privacy.html', 'robots.txt', 'sitemap.xml', 'terms.html']) fs.copyFileSync(path.join(root, f), path.join(out, f));
+for (const f of ['404.html', '_headers', 'manifest.json', 'og-image.jpg', 'privacy.html', 'robots.txt', 'sitemap.xml', 'terms.html']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 // 차 모형과 그림도 바뀌면 주소가 달라지게 한다. 실서비스에서는 브라우저가 몇 시간씩 옛 파일을 쓴다
 const mark = createHash('sha256'); for (const dir of ['assets/Cars/opt', 'assets/CarThumbnail']) for (const f of fs.readdirSync(path.join(root, dir), { recursive: true }).map(String).sort()) if (/\.(bin|webp)$/.test(f)) mark.update(f.replace(/\\/g, '/')).update(fs.readFileSync(path.join(root, dir, f)));
 const cars = mark.digest('hex').slice(0, 8);
