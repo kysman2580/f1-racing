@@ -21,10 +21,22 @@ body.touch .modal-box { max-height: 94dvh; overflow-y: auto; }
 body.touch.racing #touchControls { display: block; }
 #touchControls button { touch-action: none; border: 0; background: none; color: #fff; font-weight: 700; padding: 0; }
 #tSteer { position: fixed; z-index: 105; left: 0; bottom: 0; width: 46vw; height: 62dvh; touch-action: none; }
-#tHint { position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: 14px; padding: 5px 10px; border-radius: 4px; background: rgba(8, 9, 12, 0.45); color: #fff; font-size: 13px; font-weight: 600; transition: opacity 0.4s; }
+#tHint { position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: 22px; padding: 5px 10px; border-radius: 4px; background: rgba(8, 9, 12, 0.45); color: #fff; font-size: 13px; font-weight: 600; transition: opacity 0.4s; }
 #tSteer.on #tHint, body.steered #tHint { opacity: 0; }
-#tBase { position: absolute; width: 164px; height: 4px; margin: -2px 0 0 -82px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); display: none; }
-#tSteer.on #tBase { display: block; }
+/* 쉬고 있을 때도 옅게 보여 손을 둘 자리를 알려 준다. 누르면 손가락 밑으로 온다 */
+#tBase { position: absolute; left: calc(118px + env(safe-area-inset-left)); top: calc(100% - 84px); width: 134px; height: 4px; margin: -2px 0 0 -67px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); opacity: 0.6; }
+#tBase::before, #tBase::after { content: ''; position: absolute; top: -4px; width: 9px; height: 9px; border: solid rgba(255, 255, 255, 0.75); border-width: 0 0 2.5px 2.5px; }
+#tBase::before { left: -22px; transform: rotate(45deg); }
+#tBase::after { right: -22px; transform: rotate(-135deg); }
+#tSteer.on #tBase { opacity: 1; }
+#tSteer .arrow { display: none; color: #fff; }
+#tSteer[data-hands="arrows"] :is(#tBase, #tHint), #tSteer[data-hands="tilt"] #tHint { display: none; }
+#tSteer[data-hands="arrows"] .arrow { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 96px; height: 92px; border: 1.5px solid rgba(255, 255, 255, 0.5); border-radius: 18px 6px 6px 18px; background: rgba(8, 9, 12, 0.26); opacity: 0.85; }
+#tSteer[data-hands="arrows"] .arrow:last-child { left: calc(118px + env(safe-area-inset-left)); border-radius: 6px 18px 18px 6px; }
+#tSteer .arrow:last-child svg { transform: scaleX(-1); }
+#tSteer .arrow.on { background: rgba(255, 255, 255, 0.72); color: #0b0d11; opacity: 1; }
+/* 기울이기: 손을 대지 않고, 지금 꺾인 만큼만 보여 준다 */
+#tSteer[data-hands="tilt"] { pointer-events: none; }
 #tKnob { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
 #tPedals { position: fixed; z-index: 105; right: env(safe-area-inset-right); bottom: 0; height: 58dvh; display: flex; }
 #tPedals button { width: 74px; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }

@@ -811,7 +811,8 @@
                         <span class="pedals"><i>ERS</i><i>BRAKE</i></span>
                     </div>
                     <div class="help-notes">
-                        <p><b>Steer</b> Hold the lower left of the screen and slide your thumb sideways.</p>
+                        <p><b>Steer</b> Hold the lower left of the screen and slide your thumb sideways. You can switch to arrows or tilt in the garage or the pause menu.</p>
+                        <p><b>Steering help</b> Straightens the car along the road when you let go. Turn it off for full control.</p>
                         <p><b>Throttle</b> It is automatic. Choose Pedal in the garage to press it yourself.</p>
                         <p><b>Brake</b> Ease off before a corner. Braking also recharges the battery.</p>
                         <p><b>ERS</b> Hold it on the straights for extra speed while the battery lasts.</p>
@@ -958,6 +959,10 @@
                     <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
                 <div role="group" aria-labelledby="option7" data-option="tyre"><span class="label" id="option7">Start on</span>
                     <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard" data-t="hard">Hard</button></div>
+                <div role="group" aria-labelledby="option13" data-option="hands" class="touch-only"><span class="label" id="option13">Steer by</span>
+                    <button type="button" data-value="slide">Slide</button><button type="button" data-value="arrows">Arrows</button><button type="button" data-value="tilt">Tilt</button></div>
+                <div role="group" aria-labelledby="option14" data-option="help" class="touch-only"><span class="label" id="option14">Steering help</span>
+                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
                 <div role="group" aria-labelledby="option8" data-option="gas" class="touch-only"><span class="label" id="option8">Throttle</span>
                     <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></div>
                 <div role="group" aria-labelledby="option9" data-option="gear"><span class="label" id="option9">Gears</span>
@@ -1070,6 +1075,10 @@
         <div class="modal-box">
             <div class="modal-title">Paused</div>
             <div class="race-options">
+                <div role="group" aria-labelledby="option15" data-option="hands" class="touch-only"><span class="label" id="option15">Steer by</span>
+                    <button type="button" data-value="slide">Slide</button><button type="button" data-value="arrows">Arrows</button><button type="button" data-value="tilt">Tilt</button></div>
+                <div role="group" aria-labelledby="option16" data-option="help" class="touch-only"><span class="label" id="option16">Steering help</span>
+                    <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
                 <div role="group" aria-labelledby="option12" data-option="steer"><span class="label" id="option12">Steering</span>
                     <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></div>
             </div>
@@ -1225,6 +1234,7 @@
     import { PitLane } from './js/pit-lane.js';
     import { Forecast } from './js/forecast.js';
     import { describe, report } from './js/stats.js';
+    import { straighten } from './js/steer-pad.js';
     import { bareGrip, COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
     import { RoadMap } from './js/road-map.js';
@@ -2333,8 +2343,8 @@
 
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
-        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', weather: 'clear', tyre: 'medium', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], weather: ['clear', 'rain', 'night', 'mixed'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'] };
+        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', weather: 'clear', tyre: 'medium', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto', hands: 'slide', help: 'on' };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], weather: ['clear', 'rain', 'night', 'mixed'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'], hands: ['slide', 'arrows', 'tilt'], help: ['on', 'off'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -3669,6 +3679,8 @@
                 };
                 set.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
                     raceOptions[name] = b.dataset.value;
+                    touch.set(raceOptions.hands, raceOptions.steer);
+                    if (name === 'hands' && b.dataset.value === 'tilt') tryTilt(sync);
                     try { localStorage.setItem(RACE_OPTIONS_KEY, JSON.stringify(raceOptions)); } catch (e) {}
                     sync();
                     if (menuMode === 'garage') updateGarage();
@@ -3683,6 +3695,7 @@
                 }
                 // 전체 화면과 소리는 버튼을 누른 순간에만 켤 수 있다.
                 enterFullscreen();
+                if (raceOptions.hands === 'tilt') tryTilt();
                 engineAudio.start();
                 const btn = document.getElementById('vehicleStartBtn');
                 const wanted = selectedVehicleId;
@@ -3837,6 +3850,17 @@
             else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) chooseView(VIEWS[e.code.slice(-1) - 1]);
         });
         const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack(), onView: () => cycleCamera() });
+        touch.set(raceOptions.hands, raceOptions.steer);
+        /** 기울기를 못 읽는 기기이거나 허락하지 않았으면 밀기로 돌아간다 */
+        async function tryTilt(sync) {
+            touch.set('tilt', raceOptions.steer);
+            if (await touch.canTilt() || raceOptions.hands !== 'tilt') return;
+            raceOptions.hands = 'slide';
+            touch.set('slide', raceOptions.steer);
+            try { localStorage.setItem(RACE_OPTIONS_KEY, JSON.stringify(raceOptions)); } catch (e) {}
+            sync?.();
+            showToast(t('Tilt is not available. Steering by sliding instead'), 'bad', 3500);
+        }
         translatePage(); // 방금 만든 터치 버튼까지
         /** 터치 입력을 게임패드와 같은 모양으로 합친다. 자동 가속은 소등 후 브레이크를 밟지 않는 동안 켜진다. */
         function withTouch(pad) {
@@ -3847,7 +3871,9 @@
                 brake: pad.brake || touch.brake,
                 shift: pad.shift || touch.shift,
                 ers: pad.ers || touch.ers,
-                steer: pad.steer || touch.steer
+                steer: pad.steer || touch.steer,
+                stepped: !pad.steer && touch.stepped,
+                helped: raceOptions.help === 'on' && !pad.steer
             };
         }
         // 전화가 오거나 다른 앱으로 넘어가면 멈춘다.
@@ -4083,6 +4109,7 @@
         /** 지금 조종석 안을 그리는가 */
         const insideNow = () => flight.time === Infinity ? seenView === 'Cockpit' : flight.inside;
 
+        const _road = {};
         function turnWheel(target, keyboard, speed) {
             const now = playerPhysics.steerInput;
             if (!keyboard) { steerSpeed = 0; return now + (target - now) * STEER_PAD; }
@@ -4254,8 +4281,10 @@
             const steerSpeedRatio = 0.92 * Math.min(1, absSpeed / STEER_ROLLING);
             const reverseSteer = playerPhysics.speed < 0 ? -1 : 1;
             const keySteer = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
-            const rawSteer = keySteer !== 0 ? keySteer : pad.steer;
-            playerPhysics.steerInput = turnWheel(rawSteer, keySteer !== 0 || pad.steer === 0, absSpeed);
+            let rawSteer = keySteer !== 0 ? keySteer : pad.steer;
+            const helped = pad.helped && keySteer === 0 && !onGrass && playerPhysics.speed > STEER_ROLLING; // 휴대폰의 조향 도움
+            if (helped) rawSteer = straighten(rawSteer, trackLine.sample(playerLoc.s + playerPhysics.speed * 60 * 0.25, 0, _road).heading - playerPhysics.rotation);
+            playerPhysics.steerInput = turnWheel(rawSteer, keySteer !== 0 || pad.stepped || pad.steer === 0 && !helped, absSpeed);
             if (Math.abs(playerPhysics.steerInput) < 0.005) playerPhysics.steerInput = 0;
 
             const globalSpeedRatio = Math.min(1, absSpeed / Math.max(0.01, vehicleMaxSpeedInternal));
