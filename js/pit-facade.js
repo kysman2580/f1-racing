@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const FRAME = '#3b4047', FRAME_LIGHT = '#5b626b', FRAME_DARK = '#2b2f35', RED = '#701a1c', RED_LIGHT = '#963234', RED_DARK = '#450d10', PLASTER = '#a9a8a2', SHADED = '#85857f', PANEL = '#4a4f56';
 
 /** w×h: 원본의 크기, k: 몇 배로 또렷하게 그리는가 */
-function picture(w, h, k, anisotropy, draw) {
+export function picture(w, h, k, anisotropy, draw) {
     const canvas = document.createElement('canvas'); canvas.width = w * k; canvas.height = h * k;
     const g = canvas.getContext('2d'); let seed = 97;
     g.scale(k, k); draw(g, () => (seed = (seed * 16807) % 2147483647) / 2147483647);

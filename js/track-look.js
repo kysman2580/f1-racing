@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MATTE_LIGHT } from './light-chunks.js';
 import { plantForest } from './forest.js';
 import { facadeOf } from './pit-facade.js';
+import { hospitality, stoneWall } from './stone-wall.js';
 import { SHADE_CODE, SHADE_HEAD, cloudNoise, useShade } from './shade.js';
 
 const SIZE = 512;
@@ -502,6 +503,8 @@ export function enhanceTrack(root, { anisotropy, lite, trees, moved }) {
         else if (/^coast/.test(name) && !/sign|glowing/.test(name)) lampLit(m);
         if (/fldgrass/.test(name)) m.color.setRGB(1.4, 1.4, 1.3); // 비탈 위 들판의 원본 그림은 길가 풀밭보다 훨씬 어둡다
         if (/bldnc|bldnd|bldgpw/.test(name)) m.map = blockWall(/bldnc/.test(name), anisotropy);
+        else if (/ptenta/.test(name)) m.map = hospitality(lite, anisotropy);
+        else if (/brkhsa/.test(name)) { m.map = stoneWall(lite, anisotropy); m.transparent = false; m.depthWrite = true; }
         else if (/bldgobj/.test(name)) m.map = facadeOf(name, lite, anisotropy) || m.map;
         if (kind === 'glass') { m.roughness = 0.8; m.metalness = 0; reflective.push([m, 1]); }
         else if (/grdrl/.test(name)) { m.metalness = 0.55; m.roughness = 0.42; reflective.push([m, 1]); }
