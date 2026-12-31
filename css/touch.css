@@ -21,8 +21,19 @@ body.touch .modal-box { max-height: 94dvh; overflow-y: auto; }
 body.touch.racing #touchControls { display: block; }
 #touchControls button { touch-action: none; border: 0; background: none; color: #fff; font-weight: 700; padding: 0; }
 #tSteer { position: fixed; z-index: 105; left: 0; bottom: 0; width: 46vw; height: 62dvh; touch-action: none; }
-#tHint { position: absolute; left: calc(58px + env(safe-area-inset-left)); bottom: 144px; padding: 5px 10px; border-radius: 4px; background: rgba(8, 9, 12, 0.45); color: #fff; font-size: 13px; font-weight: 600; transition: opacity 0.4s; }
-#tSteer.on #tHint, body.steered #tHint { opacity: 0; }
+#tSteer .hint { display: none; position: absolute; left: calc(58px + env(safe-area-inset-left)); bottom: 144px; padding: 5px 10px; border-radius: 4px; background: rgba(8, 9, 12, 0.45); color: #fff; font-size: 13px; font-weight: 600; transition: opacity 0.4s; }
+body.steered #tSteer .hint { opacity: 0; }
+#tSteer[data-hands="wheel"] .hint.wheel { display: block; }
+#tSteer[data-hands="drag"] .hint.drag { display: block; left: calc(18px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+/* 끌기: 단추 없이 화면 전체에서 끈다. 끄는 동안 손가락 옆에 좌우 화살이 옅게 보인다 */
+#tSteer[data-hands="drag"] { width: 100vw; }
+#tSteer[data-hands="drag"] #tWheel { display: none; }
+#tDot { display: none; position: absolute; left: -60px; margin-top: -62px; width: 120px; height: 14px; pointer-events: none; }
+#tDot::before, #tDot::after { content: ''; position: absolute; top: 0; width: 13px; height: 13px; border: solid rgba(255, 255, 255, 0.85); border-width: 0 0 3px 3px; }
+#tDot::before { left: 12px; transform: rotate(45deg); }
+#tDot::after { right: 12px; transform: rotate(-135deg); }
+#tSteer[data-hands="drag"].on #tDot { display: block; }
+body.touch #minimapWrap, body.touch #viewPick { z-index: 106; }
 /* 레이싱 핸들. 손을 두는 자리를 알려 주고, 꺾은 만큼 돌아간다 */
 #tWheel { position: absolute; left: calc(22px + env(safe-area-inset-left)); bottom: calc(30px + env(safe-area-inset-bottom)); width: 168px; opacity: 0.62; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55)); }
 #tWheel .rim { fill: rgba(14, 16, 21, 0.82); stroke: rgba(255, 255, 255, 0.75); stroke-width: 1.5; }
@@ -32,9 +43,9 @@ body.touch.racing #touchControls { display: block; }
 #tWheel circle { fill: rgba(255, 255, 255, 0.55); }
 #tSteer.on #tWheel { opacity: 0.95; }
 #tSteer .arrow { display: none; color: #fff; }
-#tSteer[data-hands="arrows"] :is(#tWheel, #tHint), #tSteer[data-hands="tilt"] #tHint { display: none; }
-#tSteer[data-hands="arrows"] .arrow { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 96px; height: 92px; border: 1.5px solid rgba(255, 255, 255, 0.5); border-radius: 18px 6px 6px 18px; background: rgba(8, 9, 12, 0.26); opacity: 0.85; }
-#tSteer[data-hands="arrows"] .arrow:last-child { left: calc(118px + env(safe-area-inset-left)); border-radius: 6px 18px 18px 6px; }
+#tSteer[data-hands="keys"] #tWheel { display: none; }
+#tSteer[data-hands="keys"] .arrow { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 96px; height: 92px; border: 1.5px solid rgba(255, 255, 255, 0.5); border-radius: 18px 6px 6px 18px; background: rgba(8, 9, 12, 0.26); opacity: 0.85; }
+#tSteer[data-hands="keys"] .arrow:last-child { left: calc(118px + env(safe-area-inset-left)); border-radius: 6px 18px 18px 6px; }
 #tSteer .arrow:last-child svg { transform: scaleX(-1); }
 #tSteer .arrow.on { background: rgba(255, 255, 255, 0.72); color: #0b0d11; opacity: 1; }
 /* 기울이기: 손을 대지 않고, 지금 꺾인 만큼만 보여 준다 */
@@ -137,6 +148,9 @@ body.touch .f1-light { width: 21px; height: 21px; }
     /* 영어는 날씨 이름이 길어 한 줄에 누를 만한 크기로 들어가지 않는다 */
     body.touch [data-option="weather"]:lang(en) { display: grid; grid-template-columns: 72px 1fr 1fr; }
     body.touch [data-option="weather"]:lang(en) .label { grid-row: 1 / 3; }
+    /* 조향 방법은 넷이라 두 줄로 */
+    body.touch .garage-side [data-option="hands"] { display: grid; grid-template-columns: 72px 1fr 1fr; }
+    body.touch .garage-side [data-option="hands"] .label { grid-row: 1 / 3; }
     body.touch .garage-side .btn-primary { padding: 9px 11px; font-size: 23px; margin-top: auto; bottom: 0; box-shadow: 0 14px 0 #0f1116; }
     /* 아래에 선택지가 더 있으면 단추 위에서 흐려진다 */
     body.touch .garage-side .btn-primary::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; background: linear-gradient(0deg, #0f1116, rgba(15, 17, 22, 0)); pointer-events: none; }
@@ -210,9 +224,10 @@ body.touch .help-sectors svg { height: min(66vh, 420px); }
 /* 손이 닿는 자리를 실제 화면과 같은 배치로 보여 준다 */
 .phone-map { position: relative; aspect-ratio: 19 / 9.6; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 16px; background: linear-gradient(0deg, #2b2f37 0 38%, #1a1e26 38%); color: #fff; font-size: 13px; font-weight: 700; }
 .phone-map em, .phone-map i { font-style: normal; }
-.phone-map .steer { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 4px; }
-.phone-map .steer i { display: grid; place-items: center; width: 52px; height: 50px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 10px 4px 4px 10px; }
-.phone-map .steer i:last-child { border-radius: 4px 10px 10px 4px; }
+.phone-map .steer { position: absolute; left: 9%; bottom: 22px; display: flex; gap: 9px; align-items: center; font-size: 26px; line-height: 1; }
+.phone-map .steer i { width: 26px; height: 26px; border-radius: 50%; background: #fff; animation: thumb 3.2s ease-in-out infinite; }
+@keyframes thumb { 0%, 50%, 100% { transform: none; } 20%, 32% { transform: translateX(-9px); } 70%, 82% { transform: translateX(9px); } }
+@media (prefers-reduced-motion: reduce) { .phone-map .steer i { animation: none; } }
 .phone-map .tools, .phone-map .pedals { position: absolute; right: 9px; display: flex; gap: 6px; align-items: end; }
 .phone-map .tools { top: 8px; }
 .phone-map .tools i { padding: 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); font-size: 12px; }

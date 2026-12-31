@@ -57,3 +57,33 @@ export function press(side, held, off, help) {
     if (!help || Math.abs(past) > 1) return side * strength;
     return side * Math.max(0, Math.min(strength, (ASIDE - past) * FIRM));
 }
+
+/**
+ * 끌기: 차가 레이싱 라인을 따라 스스로 돌고, 손가락으로 끈 만큼만 옆으로 옮긴다. 놓으면 천천히 라인으로 돌아온다.
+ * aim: 라인에서 오른쪽으로 떨어져 달릴 거리. left, right: 라인에서 길의 양 끝까지
+ */
+const PULL = { low: 0.11, normal: 0.16, high: 0.23 }; // 1px을 끌면 옮겨 가는 거리
+const VERGE = 2.6, HOME = 5, LINGER = 0.5;            // 길 끝에서 띄우는 거리, 라인으로 돌아오는 빠르기(초당), 놓은 뒤 머무는 시간(초)
+export class Drag {
+    constructor() { this.reset(); }
+    reset() { this.aim = this.pulled = this.idle = 0; this.held = false; this.fresh = true; }
+    start(x) { this.x = x; this.pulled = 0; this.held = this.fresh = true; }
+    move(x, sensitivity = 'normal') { this.pulled += (x - this.x) * PULL[sensitivity]; this.x = x; }
+    end() { this.held = false; this.idle = 0; }
+    /** lateral: 지금 차가 있는 곳. 끝을 넘겨 끈 것은 버려서, 되돌리는 순간 바로 움직인다 */
+    step(dt, lateral, left, right) {
+        const low = Math.min(0, VERGE - left), high = Math.max(0, right - VERGE);
+        if (this.fresh) { this.aim = lateral; this.fresh = false; }
+        this.leftward = this.held && this.pulled < -0.2;
+        if (this.held) { this.aim += this.pulled; this.pulled = 0; }
+        else if ((this.idle += dt) > LINGER) this.aim -= Math.sign(this.aim) * Math.min(Math.abs(this.aim), HOME * dt);
+        this.atRight = this.aim > high - 1;
+        return this.aim = Math.max(low, Math.min(high, this.aim));
+    }
+}
+/** 앞의 한 점을 향해 꺾는다. off: 그 점이 차의 방향에서 벗어난 각도(라디안, 왼쪽이 +) */
+export const ahead = speed => 10 + speed * 0.24;
+export const follow = off => clamp(-Math.atan2(Math.sin(off), Math.cos(off)) * 7);
+
+/** 제동 도움: 코너에 맞는 속도(limit)보다 빠르면 먼저 가속을 놓고, 더 빠르면 밟는다. 밟기 시작하면 다 줄일 때까지 밟는다 */
+export const slowing = (speed, limit, braking) => ({ lift: speed > limit + 1, brake: speed > limit + (braking ? 1 : 4) });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Slide, leanOf, press, straighten, tilt } from '../js/steer-pad.js';
+import { Drag, Slide, follow, leanOf, press, slowing, straighten, tilt } from '../js/steer-pad.js';
 
 test('어디를 누르든 누른 것만으로는 꺾이지 않는다', () => {
     for (const x of [2, 20, 60, 200, 390]) assert.equal(Math.abs(new Slide().start(x, 0)), 0);
@@ -48,4 +48,23 @@ test('방향키는 톡 누르면 살짝, 길게 누르면 끝까지 꺾고, 도�
     assert.equal(press(1, 1, -0.4, true), 1);
     assert.ok(press(1, 1, 0.25, true) < 0.5 && press(1, 1, 0.05, true) > 0);
     assert.ok(press(-1, 1, -0.25, true) > -0.5);
+});
+
+test('끌기: 끈 만큼만 옆으로 가고, 끝을 넘긴 것은 버리고, 놓으면 라인으로 돌아온다', () => {
+    const drag = new Drag(), step = (n = 1, lateral = 0) => { for (let i = 0; i < n; i++) drag.step(1 / 60, lateral, 12, 12); return drag.aim; };
+    assert.equal(step(), 0);
+    drag.start(200); assert.equal(step(), 0);
+    drag.move(230); assert.ok(Math.abs(step() - 4.8) < 1e-9);
+    drag.move(600); const edge = step(); assert.ok(edge < 12);
+    drag.move(590); assert.ok(step() < edge - 1);
+    drag.end(); assert.ok(step(20) > 5); assert.equal(step(300), 0);
+    drag.reset(); assert.ok(Math.abs(step(1, 5) - 5) < 0.1); // 출발 자리에서 홱 꺾지 않는다
+});
+
+test('끌기는 앞의 점을 향해 꺾고, 제동 도움은 한번 밟으면 다 줄일 때까지 밟는다', () => {
+    assert.ok(follow(0.1) < 0 && follow(-0.1) > 0 && Math.abs(follow(2)) === 1);
+    assert.deepEqual(slowing(100, 110, false), { lift: false, brake: false });
+    assert.deepEqual(slowing(102, 100, false), { lift: true, brake: false });
+    assert.deepEqual(slowing(102, 100, true), { lift: true, brake: true });
+    assert.equal(slowing(106, 100, false).brake, true);
 });

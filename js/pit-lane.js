@@ -61,6 +61,13 @@ export class PitLane {
         return { d, lateral: (z - p.z) * dir };
     }
 
+    /** 입구 쪽에서 가장 가까운 레인 위의 자리 */
+    near(x, z) {
+        let best = Infinity, at = 0;
+        for (let i = 0; i < this.dist.length && this.dist[i] < this.limitFrom; i++) { const p = this.plan.path[i], away = Math.hypot(p[0] - x, p[2] - z); if (away < best) { best = away; at = this.dist[i]; } }
+        return at;
+    }
+
     /** d 지점의 레인 가운데가 레이싱 라인에서 오른쪽으로 떨어진 거리 */
     away(d) {
         const i = Math.max(1, this.dist.findIndex(v => v >= Math.min(d, this.length))), f = Math.max(0, Math.min(1, (d - this.dist[i - 1]) / (this.dist[i] - this.dist[i - 1])));

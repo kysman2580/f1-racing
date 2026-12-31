@@ -806,15 +806,15 @@
             <div class="modal-desc" data-tab="controls">
                 <div class="help-section phone-only" data-tab="controls">
                     <div class="phone-map" aria-hidden="true">
-                        <span class="steer"><i>◀</i><i>▶</i></span>
+                        <span class="steer"><b>‹</b><i></i><b>›</b></span>
                         <span class="tools"><i>REAR</i><i>❚❚</i></span>
                         <span class="pedals"><i>ERS</i><i>BRAKE</i></span>
                     </div>
                     <div class="help-notes">
-                        <p><b>Steer</b> Hold an arrow at the lower left. Slide across to the other one without lifting. You can switch to a wheel or tilt in the garage or the pause menu.</p>
+                        <p><b>Steer</b> The car follows the road by itself. Drag anywhere to move it sideways, and let go to drift back to the racing line. Arrows, a wheel and tilt are in the pause menu.</p>
                         <p><b>Steering help</b> Straightens the car along the road when you let go. Turn it off for full control.</p>
                         <p><b>Throttle</b> It is automatic. Choose Pedal in the garage to press it yourself.</p>
-                        <p><b>Brake</b> Ease off before a corner. Braking also recharges the battery.</p>
+                        <p><b>Brake</b> The car slows for corners by itself. Brake later than it does by choosing Manual, or press the pedal any time to slow down more.</p>
                         <p><b>ERS</b> Hold it on the straights for extra speed while the battery lasts.</p>
                         <p><b>Map</b> The arrow shows the next corner. Red means brake now. Tap the map to see the whole circuit.</p>
                         <p><b>Drift, slipstream</b> Brake and steer together above 100 km/h to drift. Follow close behind a rival for extra speed.</p>
@@ -828,7 +828,7 @@
                     <p data-t="gear"><kbd>Space</kbd> Upshift in Manual (8 gears). Downshift is automatic. Shifting early yourself accelerates faster than Auto.</p>
                     <p>Drift: brake and steer together above 100 km/h. Slipstream: follow close behind a rival for extra speed.</p>
                     <p data-t="keys"><kbd>C</kbd> Next camera · <kbd>1</kbd>–<kbd>4</kbd> Pick a camera · <kbd>B</kbd> Look back (hold) · <kbd>L</kbd> Racing line · <kbd>N</kbd> Map · <kbd>T</kbd> Back to track · <kbd>R</kbd> Restart · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause</p>
-                    <p data-t="phone"><b>Phone</b>: steer with the arrows at the lower left. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
+                    <p data-t="phone"><b>Phone</b>: the car follows the road. Drag the screen to move it sideways. Brake and ERS are on the right. The throttle is automatic unless you choose Pedal.</p>
                     <p data-t="pad">Gamepad: right / left trigger to accelerate / brake, left stick to steer, <kbd>A</kbd> to upshift, <kbd>X</kbd> for ERS.</p>
                 </div>
                 <div class="help-section" data-tab="race">
@@ -960,9 +960,11 @@
                 <div role="group" aria-labelledby="option7" data-option="tyre"><span class="label" id="option7">Start on</span>
                     <button type="button" data-value="soft">Soft</button><button type="button" data-value="medium">Medium</button><button type="button" data-value="hard" data-t="hard">Hard</button></div>
                 <div role="group" aria-labelledby="option13" data-option="hands" class="touch-only"><span class="label" id="option13">Steer by</span>
-                    <button type="button" data-value="arrows">Arrows</button><button type="button" data-value="wheel">Wheel</button><button type="button" data-value="tilt">Tilt</button></div>
+                    <button type="button" data-value="drag">Drag</button><button type="button" data-value="keys">Arrows</button><button type="button" data-value="wheel">Wheel</button><button type="button" data-value="tilt">Tilt</button></div>
                 <div role="group" aria-labelledby="option14" data-option="help" class="touch-only"><span class="label" id="option14">Steering help</span>
                     <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
+                <div role="group" aria-labelledby="option18" data-option="stop" class="touch-only"><span class="label" id="option18">Braking</span>
+                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Manual</button></div>
                 <div role="group" aria-labelledby="option8" data-option="gas" class="touch-only"><span class="label" id="option8">Throttle</span>
                     <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Pedal</button></div>
                 <div role="group" aria-labelledby="option9" data-option="gear"><span class="label" id="option9">Gears</span>
@@ -1076,9 +1078,11 @@
             <div class="modal-title">Paused</div>
             <div class="race-options">
                 <div role="group" aria-labelledby="option15" data-option="hands" class="touch-only"><span class="label" id="option15">Steer by</span>
-                    <button type="button" data-value="arrows">Arrows</button><button type="button" data-value="wheel">Wheel</button><button type="button" data-value="tilt">Tilt</button></div>
+                    <button type="button" data-value="drag">Drag</button><button type="button" data-value="keys">Arrows</button><button type="button" data-value="wheel">Wheel</button><button type="button" data-value="tilt">Tilt</button></div>
                 <div role="group" aria-labelledby="option16" data-option="help" class="touch-only"><span class="label" id="option16">Steering help</span>
                     <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button></div>
+                <div role="group" aria-labelledby="option17" data-option="stop" class="touch-only"><span class="label" id="option17">Braking</span>
+                    <button type="button" data-value="auto">Auto</button><button type="button" data-value="manual">Manual</button></div>
                 <div role="group" aria-labelledby="option12" data-option="steer"><span class="label" id="option12">Steering</span>
                     <button type="button" data-value="low">Low</button><button type="button" data-value="normal">Normal</button><button type="button" data-value="high">High</button></div>
             </div>
@@ -1234,7 +1238,7 @@
     import { PitLane } from './js/pit-lane.js';
     import { Forecast } from './js/forecast.js';
     import { describe, report } from './js/stats.js';
-    import { press, straighten } from './js/steer-pad.js';
+    import { ahead, follow, press, slowing, straighten } from './js/steer-pad.js';
     import { bareGrip, COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
     import { RoadMap } from './js/road-map.js';
@@ -2343,8 +2347,8 @@
 
         // ========== 레이스 진행 ==========
         const RACE_OPTIONS_KEY = 'f1_race_options';
-        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', weather: 'clear', tyre: 'medium', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto', hands: 'arrows', help: 'on' };
-        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], weather: ['clear', 'rain', 'night', 'mixed'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'], hands: ['arrows', 'wheel', 'tilt'], help: ['on', 'off'] };
+        const raceOptions = { mode: 'race', level: 'normal', laps: '3', quali: 'on', weather: 'clear', tyre: 'medium', gear: 'auto', guide: 'on', steer: 'normal', gas: 'auto', hands: 'drag', help: 'on', stop: 'auto' };
+        const RACE_CHOICES = { mode: ['race', 'time'], level: ['easy', 'normal', 'hard'], laps: ['1', '3', '5'], quali: ['on', 'off'], weather: ['clear', 'rain', 'night', 'mixed'], tyre: ['soft', 'medium', 'hard'], gear: ['auto', 'manual'], guide: ['on', 'off'], steer: ['low', 'normal', 'high'], gas: ['auto', 'manual'], hands: ['drag', 'keys', 'wheel', 'tilt'], help: ['on', 'off'], stop: ['auto', 'manual'] };
         try {
             const saved = JSON.parse(localStorage.getItem(RACE_OPTIONS_KEY)) || {};
             for (const k in RACE_CHOICES) if (RACE_CHOICES[k].includes(saved[k])) raceOptions[k] = saved[k];
@@ -2522,9 +2526,9 @@
         function showPitHint() {
             const lane = pitLane; if (entryOf?.lane !== lane) entryOf = { lane, ...pitEntry(trackLine, lane) };
             const wanted = tyres && lightsOutHappened && !pitRun && !raceFinished && !director.scene && raceClock > pitExitUntil && lapsLeft() > 1, left = wanted ? pitDistance(trackLine, entryOf, playerLoc.s) : null;
-            const key = left === null ? null : left + (needsTyres() ? ' worn' : ''); if (key === hintShown) return;
+            const key = left === null ? null : left + (needsTyres() ? ' worn' : '') + (pitBound ? ' in' : ''); if (key === hintShown) return;
             hintShown = key; const el = document.getElementById('pitHint'); el.hidden = left === null; if (left === null) return;
-            el.classList.toggle('worn', needsTyres()); el.children[1].textContent = left ? t('Entry in {n} m, on the right', { n: left }) : t('Keep right to enter');
+            el.classList.toggle('worn', needsTyres()); el.children[1].textContent = pitBound ? t('Turning into the pits') : left ? t('Entry in {n} m, on the right', { n: left }) : t('Keep right to enter');
         }
 
         const trackGrip = () => tyres ? tyres.grip : bareGrip(forecast.road);
@@ -2899,6 +2903,7 @@
             raiseChequered();
             placePlayerOnTrack();
             playerLoc = trackLine.locate(player.position.x, player.position.z);
+            touch.drag?.reset(); pitBound = false;
             ghost.load(ghostPrefix() + selectedVehicleId + (raceOptions.mode === 'race' ? '_race' + (chosenWeather()[0] ? '_wet' : '') : ''), trackLine);
             const stats = drivenStats();
             guide.enabled = raceOptions.guide === 'on';
@@ -3851,15 +3856,15 @@
         });
         const touch = new TouchControls({ onPause: () => openPause(), onReset: () => returnToTrack(), onView: () => cycleCamera() });
         touch.set(raceOptions.hands, raceOptions.steer);
-        /** 기울기를 못 읽는 기기이거나 허락하지 않았으면 방향키로 돌아간다 */
+        /** 기울기를 못 읽는 기기이거나 허락하지 않았으면 끌기로 돌아간다 */
         async function tryTilt(sync) {
             touch.set('tilt', raceOptions.steer);
             if (await touch.canTilt() || raceOptions.hands !== 'tilt') return;
-            raceOptions.hands = 'arrows';
-            touch.set('arrows', raceOptions.steer);
+            raceOptions.hands = 'drag';
+            touch.set('drag', raceOptions.steer);
             try { localStorage.setItem(RACE_OPTIONS_KEY, JSON.stringify(raceOptions)); } catch (e) {}
             sync?.();
-            showToast(t('Tilt is not available. Using arrows instead'), 'bad', 3500);
+            showToast(t('Tilt is not available. Using drag instead'), 'bad', 3500);
         }
         translatePage(); // 방금 만든 터치 버튼까지
         /** 터치 입력을 게임패드와 같은 모양으로 합친다. 자동 가속은 소등 후 브레이크를 밟지 않는 동안 켜진다. */
@@ -3873,7 +3878,9 @@
                 ers: pad.ers || touch.ers,
                 steer: pad.steer || touch.steer,
                 stepped: !pad.steer && touch.stepped,
-                helped: raceOptions.help === 'on' && !pad.steer
+                helped: raceOptions.help === 'on' && !pad.steer,
+                drag: raceOptions.hands === 'drag' && !pad.steer && !pad.accel ? touch.drag : null,
+                eased: raceOptions.stop === 'auto' && !pad.accel && !pad.brake
             };
         }
         // 전화가 오거나 다른 앱으로 넘어가면 멈춘다.
@@ -4119,6 +4126,16 @@
             steerSpeed += ((target - now) * quick * quick - 2 * quick * steerSpeed) * SIM_STEP;
             return Math.max(-1, Math.min(1, now + steerSpeed * SIM_STEP));
         }
+        const CAUTION = 0.93; // 제동 도움은 한계보다 이만큼 느리게 돈다. 직접 밟는 사람이 더 빨라야 한다
+        let easing = false; // 제동 도움이 밟고 있는지
+        /** 끌기: 피트 안내가 떠 있을 때 오른쪽 끝까지 끌면 피트로 들어간다. 왼쪽으로 되돌리면 그만둔다 */
+        let pitBound = false, pitGate = 0; // pitGate: 안내가 꺼진 뒤 흐른 시간. 마지막 몇 걸음은 안내 없이 들어간다
+        function headForPits(drag) {
+            pitGate = hintShown === null ? pitGate + SIM_STEP : 0;
+            if (drag.held && drag.atRight && !pitGate) pitBound = true;
+            if (drag.leftward || pitGate > 2.5) pitBound = false;
+            return pitBound;
+        }
         let steerSpeed = 0, arrowHeld = 0, arrowSide = 0; // 휴대폰의 방향키를 누르고 있은 시간과 쪽
         // 가속·제동·코너링에 따른 차체 쏠림 (보이는 모습만)
         let bodyPitch = 0, bodyRoll = 0;
@@ -4198,9 +4215,12 @@
             const accelHeld = !!(keys['w'] || keys['keyw'] || keys['arrowup'] || pad.accel);
             // 재시작 전부터 누르고 있던 가속은 키를 떼거나 소등될 때까지 무시한다 (의도치 않은 실격 방지).
             if (!accelHeld || lightsOutHappened) ignoreHeldAccel = false;
-            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld && !(falseStart && !lightsOutHappened) && !director.is('intro');
+            // 휴대폰의 제동 도움: 코너 앞에서 먼저 가속을 놓고, 더 빠르면 밟는다
+            const v60 = playerPhysics.speed * 60, eased = pad.eased && lightsOutHappened && playerPhysics.speed > STEER_ROLLING ? slowing(v60, Math.min(guide.targetSpeed(playerLoc.s + v60 * 0.1) * CAUTION, pitBound && (pitGate || hintShown?.startsWith('0')) ? circuit.pits.entryPace * 1.15 : Infinity), easing) : null;
+            easing = !!eased?.brake;
+            const keyAccel = !raceFinished && !ignoreHeldAccel && accelHeld && !eased?.lift && !(falseStart && !lightsOutHappened) && !director.is('intro');
             if (raceFinished && racers) cruise();
-            const keyBrake = raceFinished ? playerPhysics.speed > (finale && !feel.calm ? 1.15 : 0) : !!(keys['s'] || keys['keys'] || keys['arrowdown'] || pad.brake);
+            const keyBrake = raceFinished ? playerPhysics.speed > (finale && !feel.calm ? 1.15 : 0) : !!(keys['s'] || keys['keys'] || keys['arrowdown'] || pad.brake || easing);
             const keyLeft = !(raceFinished && racers) && !!(keys['a'] || keys['keya'] || keys['arrowleft']);
             const keyRight = !(raceFinished && racers) && !!(keys['d'] || keys['keyd'] || keys['arrowright'] || keys['numpad6'] || keys['controlright']);
             const onGrass = playerPhysics._lastSurfaceHit ? isGrassMesh(playerPhysics._lastSurfaceHit.object) : false;
@@ -4285,9 +4305,15 @@
             const helped = pad.helped && keySteer === 0 && !onGrass && playerPhysics.speed > STEER_ROLLING; // 휴대폰의 조향 도움
             const aside = helped ? trackLine.sample(playerLoc.s + playerPhysics.speed * 60 * 0.25, 0, _road).heading - playerPhysics.rotation : 0;
             arrowHeld = pad.stepped && arrowSide === rawSteer ? arrowHeld + SIM_STEP : 0; arrowSide = rawSteer;
-            if (pad.stepped) rawSteer = press(rawSteer, arrowHeld, aside, helped);
+            if (pad.drag && !raceFinished) {
+                // 끌기: 라인에서 aim만큼 떨어진 길을 스스로 따라간다
+                const v = Math.max(0, playerPhysics.speed * 60), here = trackLine.sample(playerLoc.s, 0, _road), aim = pad.drag.step(SIM_STEP, playerLoc.lateral, here.left, here.right);
+                let to = trackLine.sample(playerLoc.s + ahead(v), aim, _road);
+                if (headForPits(pad.drag)) { const d = pitLane.near(player.position.x, player.position.z) + ahead(v); if (pitLane.away(d) > aim) to = pitLane.sample(d, 0, _road); }
+                if (keySteer === 0 && playerPhysics.speed > 0) rawSteer = follow(Math.atan2(to.x - player.position.x, to.z - player.position.z) - playerPhysics.rotation);
+            } else if (pad.stepped) rawSteer = press(rawSteer, arrowHeld, aside, helped);
             else if (helped) rawSteer = straighten(rawSteer, aside);
-            playerPhysics.steerInput = turnWheel(rawSteer, keySteer !== 0 || pad.stepped || pad.steer === 0 && !helped, absSpeed);
+            playerPhysics.steerInput = turnWheel(rawSteer, keySteer !== 0 || pad.stepped || pad.steer === 0 && !helped && !pad.drag, absSpeed);
             if (Math.abs(playerPhysics.steerInput) < 0.005) playerPhysics.steerInput = 0;
 
             const globalSpeedRatio = Math.min(1, absSpeed / Math.max(0.01, vehicleMaxSpeedInternal));

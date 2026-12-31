@@ -1,4 +1,4 @@
-import { Slide, leanOf, tilt } from './steer-pad.js';
+import { Drag, Slide, leanOf, tilt } from './steer-pad.js';
 
 /** 손가락이 주 입력인 기기 (휴대폰, 태블릿). 터치 화면이 달린 노트북은 해당하지 않는다. */
 export const IS_TOUCH = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
@@ -9,7 +9,7 @@ export const NEEDS_INSTALL = IS_TOUCH && /iPhone|iPod/.test(navigator.userAgent)
 
 /**
  * 왼손은 조향, 오른손은 페달. 요소마다 손가락을 따로 붙잡으므로 동시에 눌러도 섞이지 않는다.
- * 조향 방법(hands)은 셋이다. arrows: 방향키, wheel: 그림 핸들을 좌우로 밀기, tilt: 휴대폰 기울이기
+ * 조향 방법(hands)은 넷이다. drag: 차가 스스로 돌고 화면을 끈 만큼 옆으로 옮기기, keys: 방향키, wheel: 그림 핸들을 좌우로 밀기, tilt: 휴대폰 기울이기
  */
 export class TouchControls {
     constructor({ onPause, onReset, onView }) {
@@ -20,7 +20,7 @@ export class TouchControls {
         const root = this.root = document.createElement('div');
         root.id = 'touchControls';
         root.innerHTML = `
-            <div id="tSteer" aria-label="Steering pad"><span id="tHint">Slide to steer</span><svg id="tWheel" viewBox="0 0 160 104" aria-hidden="true"><path class="rim" d="M44 6h72c10 0 15 4 20 11 9 11 15 24 15 38 0 17-6 33-16 41-7 5-16 2-18-6l-4-15c-1-5-4-7-9-7H56c-5 0-8 2-9 7l-4 15c-2 8-11 11-18 6C15 88 9 72 9 55c0-14 6-27 15-38C29 10 34 6 44 6z"/><path class="grip" d="M27 25c-7 9-11 19-11 30 0 14 5 27 12 34 3 3 7 1 8-3l5-20M133 25c7 9 11 19 11 30 0 14-5 27-12 34-3 3-7 1-8-3l-5-20"/><rect class="glass" x="55" y="19" width="50" height="27" rx="4"/><path class="lamps" d="M59 12.5h6M69 12.5h6M79 12.5h6M89 12.5h6"/><circle cx="46" cy="27" r="4"/><circle cx="114" cy="27" r="4"/><circle cx="46" cy="42" r="4"/><circle cx="114" cy="42" r="4"/><circle cx="68" cy="57" r="4.5"/><circle cx="92" cy="57" r="4.5"/></svg><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i></div>
+            <div id="tSteer" aria-label="Steering pad"><span class="hint drag">Drag sideways to move the car</span><span class="hint wheel">Slide to steer</span><i id="tDot"></i><svg id="tWheel" viewBox="0 0 160 104" aria-hidden="true"><path class="rim" d="M44 6h72c10 0 15 4 20 11 9 11 15 24 15 38 0 17-6 33-16 41-7 5-16 2-18-6l-4-15c-1-5-4-7-9-7H56c-5 0-8 2-9 7l-4 15c-2 8-11 11-18 6C15 88 9 72 9 55c0-14 6-27 15-38C29 10 34 6 44 6z"/><path class="grip" d="M27 25c-7 9-11 19-11 30 0 14 5 27 12 34 3 3 7 1 8-3l5-20M133 25c7 9 11 19 11 30 0 14-5 27-12 34-3 3-7 1-8-3l-5-20"/><rect class="glass" x="55" y="19" width="50" height="27" rx="4"/><path class="lamps" d="M59 12.5h6M69 12.5h6M79 12.5h6M89 12.5h6"/><circle cx="46" cy="27" r="4"/><circle cx="114" cy="27" r="4"/><circle cx="46" cy="42" r="4"/><circle cx="114" cy="42" r="4"/><circle cx="68" cy="57" r="4.5"/><circle cx="92" cy="57" r="4.5"/></svg><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i></div>
             <div id="tPedals">
                 <button type="button" id="tShift"><span>GEAR+</span></button>
                 <button type="button" id="tErs"><span>ERS</span></button>
@@ -42,16 +42,20 @@ export class TouchControls {
         this.wheel = root.querySelector('#tWheel');
         this.arrows = [...pad.querySelectorAll('.arrow')];
         this.slide = new Slide();
+        this.drag = new Drag();
+        const dot = root.querySelector('#tDot');
         pad.addEventListener('pointerdown', e => {
             pad.setPointerCapture(e.pointerId);
             pad.classList.add('on');
-            if (this.hands === 'arrows') return this.press(e.clientX);
+            if (this.hands === 'keys') return this.press(e.clientX);
+            if (this.hands === 'drag') { dot.style.top = e.clientY - pad.getBoundingClientRect().top + 'px'; dot.style.transform = `translateX(${e.clientX}px)`; return this.drag.start(e.clientX); }
             this.steer = this.slide.start(e.clientX, pad.getBoundingClientRect().left, this.sensitivity);
             this.show(this.slide.knob);
         });
         pad.addEventListener('pointermove', e => {
             if (!pad.hasPointerCapture(e.pointerId)) return;
-            if (this.hands === 'arrows') return this.press(e.clientX);
+            if (this.hands === 'keys') return this.press(e.clientX);
+            if (this.hands === 'drag') { dot.style.transform = `translateX(${e.clientX}px)`; document.body.classList.add('steered'); return this.drag.move(e.clientX, this.sensitivity); }
             this.steer = this.slide.move(e.clientX);
             this.show(this.slide.knob);
         });
@@ -79,13 +83,14 @@ export class TouchControls {
 
     letGo() {
         this.steer = 0;
+        this.drag.end();
         this.pad.classList.remove('on');
         this.arrows.forEach(arrow => arrow.classList.remove('on'));
         this.show(0);
     }
 
     /** 방향키는 누름과 뗌뿐이라 키보드처럼 부드럽게 붙여야 한다 */
-    get stepped() { return this.hands === 'arrows' && this.steer !== 0; }
+    get stepped() { return this.hands === 'keys' && this.steer !== 0; }
 
     /** 조향 방법과 감도를 바꾼다 */
     set(hands, sensitivity) {
@@ -94,6 +99,7 @@ export class TouchControls {
         this.hands = hands;
         this.letGo();
         this.pad.dataset.hands = hands;
+        this.drag.reset();
         if (hands === 'tilt') window.addEventListener('deviceorientation', this.lean); else window.removeEventListener('deviceorientation', this.lean);
     }
 

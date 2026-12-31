@@ -3,7 +3,7 @@
 /** 어떤 경주인지. 타임어택에서는 레이스에서만 쓰는 선택을 뺀다 */
 export function describe({ circuit, car, touch, qualifying, options }) {
     const kind = options.mode !== 'race' ? 'time_attack' : qualifying ? 'qualifying' : 'race';
-    const run = { circuit, car, kind, device: touch ? 'touch' : 'keyboard' };
+    const run = { circuit, car, kind, device: touch ? 'touch' : 'keyboard', ...touch && { hands: options.hands } };
     return kind === 'time_attack' ? run : { ...run, weather: options.weather, level: options.level, race_laps: Number(options.laps) };
 }
 
