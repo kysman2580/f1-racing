@@ -218,12 +218,12 @@ void main() {
         for (const side of [-1.6, 1.6]) if (Math.random() < 0.35 + 0.55 * fast) this.clouds.puff(x - fx * 2.8 - fz * side, groundY, z - fz * 2.8 + fx * side, color, { vx: fx * speed * 0.5, vz: fz * speed * 0.5, stretch: speed * 0.034, size: 0.6 + 0.2 * fast, grow: 2.4 + 1.4 * fast, seconds: 0.9 - 0.35 * fast, strength: 0.4 - 0.12 * fast });
     }
 
-    /** 출발할 때 헛도는 뒷바퀴: 뒤로 뿜는 짙은 연기와 노면의 자국. 매 스텝 부른다. amount: 헛도는 정도 0~1, dry: 마른 노면 */
+    /** 출발할 때 헛도는 뒷바퀴: 바퀴 뒤에 낮게 깔렸다 곧 흩어지는 연기와 노면의 자국. 여러 대가 함께 출발해도 앞차가 비쳐 보일 만큼 옅다. 매 스텝 부른다. amount: 헛도는 정도 0~1, dry: 마른 노면 */
     burnout(key, x, groundY, z, rotation, amount, dry) {
         if (amount < 0.05) return this.lift(key);
         const fx = Math.sin(rotation), fz = Math.cos(rotation);
         if (dry) this.lay(key, x, groundY, z, rotation);
-        for (const side of [-1.6, 1.6]) if (Math.random() < 0.34 * amount) this.clouds.puff(x - fx * 3.1 - fz * side, groundY, z - fz * 3.1 + fx * side, 0xdfe2e6, { vx: -fx * 5 * amount - fz * side * 0.7, vz: -fz * 5 * amount + fx * side * 0.7, size: 0.75, grow: 2.9, seconds: 1.5, strength: (dry ? 0.5 : 0.22) * (0.5 + 0.5 * amount) });
+        for (const side of [-1.6, 1.6]) if (Math.random() < 0.34 * amount) this.clouds.puff(x - fx * 3.1 - fz * side, groundY, z - fz * 3.1 + fx * side, 0xdfe2e6, { vx: -fx * 5 * amount - fz * side * 0.7, vz: -fz * 5 * amount + fx * side * 0.7, stretch: 1, size: 0.55, grow: 2.2, seconds: 1.1, up: 0.1, fall: 0.4, strength: (dry ? 0.38 : 0.18) * (0.4 + 0.6 * amount) });
     }
 
     /** 뒷바퀴 둘의 타이어 자국을 잇는다. key: 차마다 하나 */
