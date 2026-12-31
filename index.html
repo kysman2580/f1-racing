@@ -1224,6 +1224,7 @@
     import { SpeedFeel } from './js/speed-feel.js';
     import { PitLane } from './js/pit-lane.js';
     import { Forecast } from './js/forecast.js';
+    import { describe, report } from './js/stats.js';
     import { bareGrip, COMPOUNDS, Tyres } from './js/tyres.js';
     import { Minimap } from './js/minimap.js';
     import { RoadMap } from './js/road-map.js';
@@ -2807,6 +2808,9 @@
             runF1LightsSequence({ intro: true });
         }
 
+        /** 이용 통계에 남긴다. 무엇을 보내는지는 js/stats.js */
+        const tell = (name, more) => report(name, { ...describe({ circuit: circuit.id, car: selectedVehicleId, touch: IS_TOUCH, qualifying: !!quali, options: raceOptions }), ...more });
+
         function startRace() {
             const fromQualifying = !!quali;
             quali = null;
@@ -3129,6 +3133,7 @@
                 return;
             }
             const record = ghost.finishLap(lapTime);
+            if (!raceFinished) tell('lap_finish');
             if (quali) { if (!raceFinished) finishQualifying(lapTime); return; }
             showToast(t(record ? 'NEW BEST LAP  {time}' : 'LAP  {time}', { time: formatTime(lapTime) }), record ? 'good' : '', 3000);
         }
@@ -3147,6 +3152,7 @@
             standings = [...racers.cars, me].sort((a, b) => timeOf(a) - timeOf(b));
             playerPosition = standings.indexOf(me) + 1;
             showFlag('');
+            tell('race_finish', { place: playerPosition });
             const winner = timeOf(standings[0]);
             radio.reset();
             startFinale({
@@ -4331,6 +4337,7 @@
             // 출발(움직이기 시작)할 때부터 시간 시작
             if (gameStarted && raceStartTime === null && Math.abs(playerPhysics.speed) >= DEPART_SPEED_THRESHOLD) {
                 raceStartTime = simMs;
+                tell('drive_start');
                 lapStartSessionTime = 0;
                 lastFinishTime = 0;
                 lastS1Time = 0;
