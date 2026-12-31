@@ -2992,7 +2992,10 @@
                 racers.step(dt, raceClock, { x: player.position.x, z: player.position.z, progress: playerProgress, lateral: playerLoc.lateral, speed: playerPhysics.speed * 60, halfWidth: halfWidthOf(selectedVehicleId), me: true, pit: !!pitRun, stops: pitStops }, Number(raceOptions.laps) * trackLine.length);
                 if (!pitRun) hitRivals();
                 if (tyres) updateTyres();
-                for (const c of racers.cars) if (c.lockup > 0.01) tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading, undefined, c.speed);
+                for (const c of racers.cars) {
+                    if (c.lockup > 0.01) { tyreEffects.smoke(c.pose.x, c.pose.y, c.pose.z, c.pose.heading, undefined, c.speed); if (weather.road < 0.3) tyreEffects.lay(c, c.pose.x, c.pose.y, c.pose.z, c.pose.heading, 0.8); }
+                    else if (raceClock > 6) tyreEffects.lift(c);
+                }
                 placeRivals();
             }
             if (racers) {
@@ -3062,7 +3065,7 @@
             }
             const { road } = weather;
             if (launchedAt !== null && pedals.accel) burning = wheelspin(raceClock - launchedAt, playerPhysics.speed * 60, road);
-            if (burning > 0) tyreEffects.burnout('me', player.position.x, ground, player.position.z, playerPhysics.rotation, burning, road < 0.3);
+            if (burning > 0) tyreEffects.burnout('my launch', player.position.x, ground, player.position.z, playerPhysics.rotation, burning, road < 0.3);
             if (racers) for (const c of racers.cars) {
                 c.burning = wheelspin(raceClock - c.reaction, c.speed, road);
                 if (Math.hypot(c.pose.x - player.position.x, c.pose.z - player.position.z) < 130) tyreEffects.burnout(c, c.pose.x, c.pose.y, c.pose.z, c.pose.heading, c.burning, road < 0.3);
@@ -3077,7 +3080,7 @@
             const braking = pedals.brake && playerPhysics.speed > 1;
             const sliding = !onGrass && speed > 0.6 && (slip > 0.6 || driftAmount > 0.35 || braking);
             const ground = player.position.y - PLAYER_HEIGHT_ABOVE_TRACK;
-            tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: sliding, dust: onGrass && speed > 0.3, speed: playerPhysics.speed * 60 });
+            tyreEffects.step(player.position.x, ground, player.position.z, playerPhysics.rotation, { smoke: sliding, mark: !sliding || weather.road >= 0.3 ? 0 : slip > 0.6 || driftAmount > 0.35 ? 1 : 0.6, dust: onGrass && speed > 0.3, speed: playerPhysics.speed * 60 });
             stepLaunch(ground);
             const gearMax = playerPhysics.gear >= 1 ? F1_GEAR_MAX_SPEED[playerPhysics.gear - 1] : F1_REVERSE_MAX;
             const surface = playerPhysics._lastSurfaceHit?.object.material.name || '';

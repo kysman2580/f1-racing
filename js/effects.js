@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Smoke } from './smoke.js';
+import { TyreMarks, ribbon, rubber } from './tyre-marks.js';
 
 const _piece = new THREE.Object3D();
 /** 벽을 뚫고 가지 않게, 벽으로 파고드는 속도를 뺀다 */
 const glance = (vx, vz, n) => { const into = Math.min(0, vx * n.x + vz * n.z); return [vx - n.x * into, vz - n.z * into]; };
 const SMOKE = [280, 150]; // PC, 휴대폰
-const MARKS = 1000;
+const MARKS = [2400, 1200]; // 노면의 자국 칸 수. PC, 휴대폰
 const SPARKS = 1000;
 const SCUFFS = 240;  // 벽에 남는 자국
 const SHARDS = 28;   // 깨져 나가는 조각
@@ -37,27 +38,16 @@ export class TyreEffects {
             return { pool, core, life: 0 };
         });
 
-        this.marks = new THREE.BufferGeometry();
-        this.positions = new THREE.BufferAttribute(new Float32Array(MARKS * 4 * 3), 3);
-        this.marks.setAttribute('position', this.positions);
-        const index = [];
-        for (let i = 0; i < MARKS; i++) { const k = i * 4; index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-        this.marks.setIndex(index);
-        const mesh = new THREE.Mesh(this.marks, new THREE.MeshBasicMaterial({
-            color: 0x0a0a0a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide,
-            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-        }));
-        mesh.frustumCulled = false;
-        scene.add(mesh);
-        this.nextMark = 0;
-        this.trails = new Map(); // 차 → 자국이 이어지는 자리
+        const black = rubber();
+        this.marks = new TyreMarks(scene, MARKS[Number(!!lite)], black);
 
         // 벽을 긁고 간 검은 자국. 타이어 자국과 같은 재질이다
         this.scuffs = new THREE.BufferAttribute(new Float32Array(SCUFFS * 4 * 3), 3);
         const walls = new THREE.BufferGeometry();
         walls.setAttribute('position', this.scuffs);
-        walls.setIndex(index.slice(0, SCUFFS * 6));
-        this.scuffMesh = new THREE.Mesh(walls, mesh.material);
+        walls.setAttribute('aMark', new THREE.BufferAttribute(new Float32Array(SCUFFS * 12).map((_, i) => i % 3 === 1 ? 1 : i % 3 === 2 ? (i / 12 | 0) * 3.7 + (i % 12 > 5 ? 3 : 0) : i % 6 ? 1 : -1), 3));
+        walls.setIndex(ribbon(SCUFFS));
+        this.scuffMesh = new THREE.Mesh(walls, black);
         this.scuffMesh.frustumCulled = this.scuffMesh.visible = false;
         scene.add(this.scuffMesh);
         this.nextScuff = 0;
@@ -222,31 +212,23 @@ void main() {
     burnout(key, x, groundY, z, rotation, amount, dry) {
         if (amount < 0.05) return this.lift(key);
         const fx = Math.sin(rotation), fz = Math.cos(rotation);
-        if (dry) this.lay(key, x, groundY, z, rotation);
+        if (dry) this.lay(key, x, groundY, z, rotation, 0.35 + 0.65 * amount);
         for (const side of [-1.6, 1.6]) if (Math.random() < 0.34 * amount) this.clouds.puff(x - fx * 3.1 - fz * side, groundY, z - fz * 3.1 + fx * side, 0xdfe2e6, { vx: -fx * 5 * amount - fz * side * 0.7, vz: -fz * 5 * amount + fx * side * 0.7, stretch: 1, size: 0.55, grow: 2.2, seconds: 1.1, up: 0.1, fall: 0.4, strength: (dry ? 0.38 : 0.18) * (0.4 + 0.6 * amount) });
     }
 
-    /** 뒷바퀴 둘의 타이어 자국을 잇는다. key: 차마다 하나 */
-    lay(key, x, groundY, z, rotation) {
-        const fx = Math.sin(rotation), fz = Math.cos(rotation), rx = -fz, rz = fx, last = this.trails.get(key);
-        if (last && Math.hypot(x - last.x, z - last.z) < 0.35) return;
-        const edges = [-1.6, 1.6].map(side => { const wx = x - fx * 2.6 + rx * side, wz = z - fz * 2.6 + rz * side; return [wx - rx * 0.4, groundY + 0.06, wz - rz * 0.4, wx + rx * 0.4, groundY + 0.06, wz + rz * 0.4]; });
-        if (last) {
-            edges.forEach((edge, w) => { this.positions.array.set([...last.edges[w], ...edge], this.nextMark * 12); this.nextMark = (this.nextMark + 1) % MARKS; });
-            this.positions.needsUpdate = true;
-        }
-        this.trails.set(key, { x, z, edges });
-    }
+    /** 뒷바퀴 둘의 타이어 자국을 잇는다. key: 차마다 하나, strength: 짙기 0~1 */
+    lay(key, x, groundY, z, rotation, strength = 1) { this.marks.lay(key, x, groundY, z, rotation, strength); }
     /** 자국을 끊는다 */
-    lift(key) { this.trails.delete(key); }
+    lift(key) { this.marks.lift(key); }
 
-    /** groundY: 노면 높이, rotation: 차 방향 */
+    /** groundY: 노면 높이, rotation: 차 방향, mark: 자국의 짙기 0~1 */
     step(x, groundY, z, rotation, { smoke, mark, dust, speed = 0 }) {
         if (smoke || dust) this.smoke(x, groundY, z, rotation, dust ? 0x9c8a62 : 0xe5e7eb, speed);
-        if (mark) this.lay('me', x, groundY, z, rotation); else this.lift('me');
+        if (mark) this.lay('me', x, groundY, z, rotation, mark); else this.lift('me');
     }
 
     render(dt) {
+        this.marks.render();
         const { position, aTail, aHeat } = this.streaks.geometry.attributes;
         let alive = false;
         this.sparkles.forEach((p, i) => {
@@ -311,8 +293,6 @@ void main() {
         this.streaks.visible = false;
         for (const light of this.scrapes) { light.life = 0; light.pool.visible = light.core.visible = false; }
         this.clouds.clear();
-        this.positions.array.fill(0);
-        this.positions.needsUpdate = true;
-        this.trails.clear();
+        this.marks.clear();
     }
 }
