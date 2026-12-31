@@ -21,23 +21,24 @@ body.touch .modal-box { max-height: 94dvh; overflow-y: auto; }
 body.touch.racing #touchControls { display: block; }
 #touchControls button { touch-action: none; border: 0; background: none; color: #fff; font-weight: 700; padding: 0; }
 #tSteer { position: fixed; z-index: 105; left: 0; bottom: 0; width: 46vw; height: 62dvh; touch-action: none; }
-#tHint { position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: 22px; padding: 5px 10px; border-radius: 4px; background: rgba(8, 9, 12, 0.45); color: #fff; font-size: 13px; font-weight: 600; transition: opacity 0.4s; }
+#tHint { position: absolute; left: calc(58px + env(safe-area-inset-left)); bottom: 144px; padding: 5px 10px; border-radius: 4px; background: rgba(8, 9, 12, 0.45); color: #fff; font-size: 13px; font-weight: 600; transition: opacity 0.4s; }
 #tSteer.on #tHint, body.steered #tHint { opacity: 0; }
-/* 쉬고 있을 때도 옅게 보여 손을 둘 자리를 알려 준다. 누르면 손가락 밑으로 온다 */
-#tBase { position: absolute; left: calc(118px + env(safe-area-inset-left)); top: calc(100% - 84px); width: 134px; height: 4px; margin: -2px 0 0 -67px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); opacity: 0.6; }
-#tBase::before, #tBase::after { content: ''; position: absolute; top: -4px; width: 9px; height: 9px; border: solid rgba(255, 255, 255, 0.75); border-width: 0 0 2.5px 2.5px; }
-#tBase::before { left: -22px; transform: rotate(45deg); }
-#tBase::after { right: -22px; transform: rotate(-135deg); }
-#tSteer.on #tBase { opacity: 1; }
+/* 레이싱 핸들. 손을 두는 자리를 알려 주고, 꺾은 만큼 돌아간다 */
+#tWheel { position: absolute; left: calc(22px + env(safe-area-inset-left)); bottom: calc(30px + env(safe-area-inset-bottom)); width: 168px; opacity: 0.62; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55)); }
+#tWheel .rim { fill: rgba(14, 16, 21, 0.82); stroke: rgba(255, 255, 255, 0.75); stroke-width: 1.5; }
+#tWheel .grip { fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 3; stroke-linecap: round; }
+#tWheel .glass { fill: rgba(255, 255, 255, 0.14); stroke: rgba(255, 255, 255, 0.4); }
+#tWheel .lamps { stroke: var(--accent); stroke-width: 4; }
+#tWheel circle { fill: rgba(255, 255, 255, 0.55); }
+#tSteer.on #tWheel { opacity: 0.95; }
 #tSteer .arrow { display: none; color: #fff; }
-#tSteer[data-hands="arrows"] :is(#tBase, #tHint), #tSteer[data-hands="tilt"] #tHint { display: none; }
+#tSteer[data-hands="arrows"] :is(#tWheel, #tHint), #tSteer[data-hands="tilt"] #tHint { display: none; }
 #tSteer[data-hands="arrows"] .arrow { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 96px; height: 92px; border: 1.5px solid rgba(255, 255, 255, 0.5); border-radius: 18px 6px 6px 18px; background: rgba(8, 9, 12, 0.26); opacity: 0.85; }
 #tSteer[data-hands="arrows"] .arrow:last-child { left: calc(118px + env(safe-area-inset-left)); border-radius: 6px 18px 18px 6px; }
 #tSteer .arrow:last-child svg { transform: scaleX(-1); }
 #tSteer .arrow.on { background: rgba(255, 255, 255, 0.72); color: #0b0d11; opacity: 1; }
 /* 기울이기: 손을 대지 않고, 지금 꺾인 만큼만 보여 준다 */
 #tSteer[data-hands="tilt"] { pointer-events: none; }
-#tKnob { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
 #tPedals { position: fixed; z-index: 105; right: env(safe-area-inset-right); bottom: 0; height: 58dvh; display: flex; }
 #tPedals button { width: 74px; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 #tPedals #tBrake, #tPedals #tGas { width: 86px; }
@@ -209,17 +210,15 @@ body.touch .help-sectors svg { height: min(66vh, 420px); }
 /* 손이 닿는 자리를 실제 화면과 같은 배치로 보여 준다 */
 .phone-map { position: relative; aspect-ratio: 19 / 9.6; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 16px; background: linear-gradient(0deg, #2b2f37 0 38%, #1a1e26 38%); color: #fff; font-size: 13px; font-weight: 700; }
 .phone-map em, .phone-map i { font-style: normal; }
-.phone-map .steer { position: absolute; left: 0; bottom: 0; width: 47%; height: 62%; display: grid; place-content: center; justify-items: center; gap: 9px; border-radius: 0 10px 0 13px; background: rgba(255, 255, 255, 0.12); }
-.phone-map .steer i { position: relative; width: 84px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.45); }
-.phone-map .steer i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: #fff; animation: thumb 3.2s ease-in-out infinite; }
-@keyframes thumb { 0%, 50%, 100% { transform: none; } 20%, 32% { transform: translateX(-32px); } 70%, 82% { transform: translateX(32px); } }
+.phone-map .steer { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 4px; }
+.phone-map .steer i { display: grid; place-items: center; width: 52px; height: 50px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 10px 4px 4px 10px; }
+.phone-map .steer i:last-child { border-radius: 4px 10px 10px 4px; }
 .phone-map .tools, .phone-map .pedals { position: absolute; right: 9px; display: flex; gap: 6px; align-items: end; }
 .phone-map .tools { top: 8px; }
 .phone-map .tools i { padding: 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); font-size: 12px; }
 .phone-map .pedals { bottom: 10px; }
 .phone-map .pedals i { display: grid; place-items: center; width: 42px; height: 42px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 50%; font-size: 11px; }
 .phone-map .pedals i:last-child { width: 54px; height: 54px; }
-@media (prefers-reduced-motion: reduce) { .phone-map .steer i::after { animation: none; } }
 
 body.touch #recordsModal .modal-box { grid-template: 44px minmax(0, 1fr) / auto auto minmax(0, 1fr) auto; }
 body.touch #recordsModal #recordsSorts { overflow-x: auto; scrollbar-width: none; }

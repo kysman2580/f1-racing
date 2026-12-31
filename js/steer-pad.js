@@ -45,3 +45,15 @@ export function straighten(steer, off) {
     if (Math.abs(angle) > 1) return steer; // 돌아 버렸을 때는 맡긴다
     return clamp(steer - clamp(angle * GAIN, HELP) * Math.max(0, 1 - Math.abs(steer) / HANDS_OFF));
 }
+
+/**
+ * 방향키: 톡 누르면 살짝, 누르고 있으면 점점 많이 꺾는다. held: 누르고 있은 시간(초)
+ * 도움을 켜면 길에 견주어 누른 쪽으로 ASIDE만큼 향할 때까지만 꺾는다. 코너에서 너무 돌거나 직선에서 벽으로 꺾이지 않는다.
+ */
+const TAP = 0.3, FULL = 0.4, ASIDE = 0.1, FIRM = 9;
+export function press(side, held, off, help) {
+    const strength = TAP + (1 - TAP) * Math.min(1, held / FULL);
+    const past = Math.atan2(Math.sin(off), Math.cos(off)) * side; // 누른 쪽으로 이미 더 향한 각도
+    if (!help || Math.abs(past) > 1) return side * strength;
+    return side * Math.max(0, Math.min(strength, (ASIDE - past) * FIRM));
+}

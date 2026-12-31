@@ -9,7 +9,7 @@ export const NEEDS_INSTALL = IS_TOUCH && /iPhone|iPod/.test(navigator.userAgent)
 
 /**
  * 왼손은 조향, 오른손은 페달. 요소마다 손가락을 따로 붙잡으므로 동시에 눌러도 섞이지 않는다.
- * 조향 방법(hands)은 셋이다. slide: 좌우로 밀기, arrows: 방향키, tilt: 휴대폰 기울이기
+ * 조향 방법(hands)은 셋이다. arrows: 방향키, wheel: 그림 핸들을 좌우로 밀기, tilt: 휴대폰 기울이기
  */
 export class TouchControls {
     constructor({ onPause, onReset, onView }) {
@@ -20,7 +20,7 @@ export class TouchControls {
         const root = this.root = document.createElement('div');
         root.id = 'touchControls';
         root.innerHTML = `
-            <div id="tSteer" aria-label="Steering pad"><span id="tHint">Slide to steer</span><i id="tBase"><b id="tKnob"></b></i><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i></div>
+            <div id="tSteer" aria-label="Steering pad"><span id="tHint">Slide to steer</span><svg id="tWheel" viewBox="0 0 160 104" aria-hidden="true"><path class="rim" d="M44 6h72c10 0 15 4 20 11 9 11 15 24 15 38 0 17-6 33-16 41-7 5-16 2-18-6l-4-15c-1-5-4-7-9-7H56c-5 0-8 2-9 7l-4 15c-2 8-11 11-18 6C15 88 9 72 9 55c0-14 6-27 15-38C29 10 34 6 44 6z"/><path class="grip" d="M27 25c-7 9-11 19-11 30 0 14 5 27 12 34 3 3 7 1 8-3l5-20M133 25c7 9 11 19 11 30 0 14-5 27-12 34-3 3-7 1-8-3l-5-20"/><rect class="glass" x="55" y="19" width="50" height="27" rx="4"/><path class="lamps" d="M59 12.5h6M69 12.5h6M79 12.5h6M89 12.5h6"/><circle cx="46" cy="27" r="4"/><circle cx="114" cy="27" r="4"/><circle cx="46" cy="42" r="4"/><circle cx="114" cy="42" r="4"/><circle cx="68" cy="57" r="4.5"/><circle cx="92" cy="57" r="4.5"/></svg><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i></div>
             <div id="tPedals">
                 <button type="button" id="tShift"><span>GEAR+</span></button>
                 <button type="button" id="tErs"><span>ERS</span></button>
@@ -38,25 +38,21 @@ export class TouchControls {
         // iOS에서 길게 누르거나 두 번 누를 때 확대·선택되는 것을 막는다.
         root.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
-        const pad = this.pad = root.querySelector('#tSteer'), base = root.querySelector('#tBase');
-        this.knob = root.querySelector('#tKnob');
+        const pad = this.pad = root.querySelector('#tSteer');
+        this.wheel = root.querySelector('#tWheel');
         this.arrows = [...pad.querySelectorAll('.arrow')];
         this.slide = new Slide();
         pad.addEventListener('pointerdown', e => {
             pad.setPointerCapture(e.pointerId);
             pad.classList.add('on');
             if (this.hands === 'arrows') return this.press(e.clientX);
-            const box = pad.getBoundingClientRect();
-            base.style.left = e.clientX - box.left + 'px';
-            base.style.top = Math.max(24, Math.min(box.height - 24, e.clientY - box.top)) + 'px';
-            this.steer = this.slide.start(e.clientX, box.left, this.sensitivity);
+            this.steer = this.slide.start(e.clientX, pad.getBoundingClientRect().left, this.sensitivity);
             this.show(this.slide.knob);
         });
         pad.addEventListener('pointermove', e => {
             if (!pad.hasPointerCapture(e.pointerId)) return;
             if (this.hands === 'arrows') return this.press(e.clientX);
             this.steer = this.slide.move(e.clientX);
-            base.style.left = this.slide.origin - pad.getBoundingClientRect().left + 'px';
             this.show(this.slide.knob);
         });
         pad.addEventListener('lostpointercapture', () => this.letGo());
@@ -78,13 +74,13 @@ export class TouchControls {
         this.arrows.forEach((arrow, i) => arrow.classList.toggle('on', i === (this.steer > 0 ? 1 : 0)));
     }
 
-    show(knob) { this.knob.style.transform = `translateX(${knob * 67}px)`; }
+    /** 그림 핸들을 꺾은 만큼 돌린다 */
+    show(turn) { this.wheel.style.transform = `rotate(${turn * 62}deg)`; }
 
     letGo() {
         this.steer = 0;
         this.pad.classList.remove('on');
         this.arrows.forEach(arrow => arrow.classList.remove('on'));
-        this.pad.querySelector('#tBase').removeAttribute('style');
         this.show(0);
     }
 

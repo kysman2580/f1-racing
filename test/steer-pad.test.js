@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Slide, leanOf, straighten, tilt } from '../js/steer-pad.js';
+import { Slide, leanOf, press, straighten, tilt } from '../js/steer-pad.js';
 
 test('어디를 누르든 누른 것만으로는 꺾이지 않는다', () => {
     for (const x of [2, 20, 60, 200, 390]) assert.equal(Math.abs(new Slide().start(x, 0)), 0);
@@ -41,4 +41,11 @@ test('조향 도움은 손을 놓았을 때만 조금 돕고, 꺾고 있으면 �
     assert.equal(straighten(0.7, 0.5), 0.7);
     assert.equal(straighten(0, 3), 0);
     assert.equal(straighten(0, 0) + 0, 0);
+});
+
+test('방향키는 톡 누르면 살짝, 길게 누르면 끝까지 꺾고, 도움은 너무 돈 만큼만 덜어 준다', () => {
+    assert.ok(press(1, 0, 0, false) < 0.4 && press(1, 1, 0, false) === 1 && press(-1, 1, 0, false) === -1);
+    assert.equal(press(1, 1, -0.4, true), 1);
+    assert.ok(press(1, 1, 0.25, true) < 0.5 && press(1, 1, 0.05, true) > 0);
+    assert.ok(press(-1, 1, -0.25, true) > -0.5);
 });
