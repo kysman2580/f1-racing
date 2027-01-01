@@ -1225,6 +1225,7 @@
     import { CarDetail } from './js/car-detail.js';
     import { drawNearFirst } from './js/draw-order.js';
     import { standStill } from './js/standstill.js';
+    import { buildStands } from './js/stands.js';
     import { raiseBoards, seatCrowd, seatsOn } from './js/crowd.js';
     import { Helicopter } from './js/helicopter.js';
     import { Cinema } from './js/cinema.js';
@@ -1848,12 +1849,11 @@
         /** 관중과 광고판. 서킷 모델에서 관중석 면과 가드레일 자리를 찾아 놓는다. */
         function dressCircuit(root) {
             stage.add(wearRoad(trackLine, (x, z, y) => getTrackSurfaceHit(x, z, y)?.point.y ?? null, { anisotropy: Math.min(IS_TOUCH ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), lite: IS_TOUCH }));
-            const stands = [], concrete = [], share = IS_TOUCH ? 0.5 : 1; let garages = [];
+            const stands = [], banks = [], concrete = [], share = IS_TOUCH ? 0.5 : 1; let garages = [];
             root.traverse(m => {
                 if (!m.isMesh) return;
-                if (/bldgpf/i.test(m.material.name)) stands.push([m, 20000 * share]);      // 관중석
-                else if (/bldgpw/i.test(m.material.name)) stands.push([m, 7500 * share]);  // 지붕 있는 관중석
-                else if (/twtpa/i.test(m.material.name)) stands.push([m, 4500 * share]);   // 방호벽 뒤
+                if (/bldgp[fw]/i.test(m.material.name)) stands.push(m);                     // 비스듬한 관중석
+                else if (/twtpa/i.test(m.material.name)) banks.push([m, 4500 * share]);   // 방호벽 뒤
                 else if (/concrtb/i.test(m.material.name)) concrete.push([m, 12000 * share]); // 출발선 옆의 콘크리트 관중석
             });
             // 방호벽 바로 뒤의 자리. 스파에서는 코스 바깥으로 나가며 가드레일을 찾는다
@@ -1875,14 +1875,17 @@
                 // 자리가 수만 개라, 가까운 자리끼리는 코스에서 찾은 곳을 나눠 쓴다
                 const found = new Map(), locate = (x, z) => { const key = `${x >> 5},${z >> 5}`; if (!found.has(key)) found.set(key, trackLine.locate(x, z).index); return trackLine.locate(x, z, found.get(key)); };
                 // 피트 벽과 가드레일 위처럼 코스에 바짝 붙은 낮은 자리에는 아무도 없다
+                const topmost = (x, y, z, kind = '') => { _raySurface.set(_originSurface.set(x, y + 8, z), _dirDown); return surfaceGrid.cast(_raySurface, kind); };
                 const settle = seat => {
                     const [x, y, z] = seat, at = locate(x, z), side = Math.sign(at.lateral), p = trackLine.sample(at.s, 0, {});
-                    if (y > trackLine.points[at.index][1] + 4) return true;
+                    if (y > trackLine.points[at.index][1] + 4) return false; // 높은 타이어 벽 위에는 서 있을 바닥이 없다
                     // 낮은 자리는 타이어 벽의 윗면이다. 그 위가 아니라 벽 너머에 서 있게 한다
-                    seat[0] -= Math.cos(p.heading) * side * 2.4;
-                    seat[1] -= 0.75;
-                    seat[2] += Math.sin(p.heading) * side * 2.4;
-                    return Math.abs(at.lateral) > 24;
+                    if (Math.abs(at.lateral) <= 24) return false;
+                    for (const back of [3, 5, 7.5]) { // 벽의 두께가 제각각이라, 벽을 벗어난 첫 풀밭을 찾는다
+                        const px = x - Math.cos(p.heading) * side * back, pz = z + Math.sin(p.heading) * side * back, hit = topmost(px, y, pz);
+                        if (hit && isGrassMesh(hit.object)) { seat[0] = px; seat[1] = hit.point.y + 0.35; seat[2] = pz; seat[3] = 1.72; return true; }
+                    }
+                    return false;
                 };
                 const atStart = ([x, , z]) => { const at = locate(x, z), far = Math.min(at.s, trackLine.length - at.s); return far < 700 && Math.abs(at.lateral) > 60; };
                 // 피트 벽 뒤의 팀 지휘석: 정비 칸마다 하나씩, 가드레일과 레인 사이에
@@ -1892,7 +1895,9 @@
                 stage.add(terraces.mesh);
                 garages = [buildMainPits, buildOldPits].map(build => build({ anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH }));
                 stage.add(...garages.flatMap(g => g.meshes));
-                stage.add(crowd = seatCrowd([...seatsOn(stands, settle), ...seatsOn(concrete, atStart), ...stations.people, ...terraces.people, ...garages.flatMap(g => g.people)], IS_TOUCH));
+                const rows = buildStands(stands, { share: IS_TOUCH ? 0.66 : 0.86, lite: IS_TOUCH, anisotropy: IS_TOUCH ? 4 : 8, buried: (x, y, z) => topmost(x, y, z, 'open')?.point.y > y + 0.3 });
+                stage.add(rows.mesh);
+                stage.add(crowd = seatCrowd([...rows.people, ...seatsOn(banks, settle), ...seatsOn(concrete, atStart), ...stations.people, ...terraces.people, ...garages.flatMap(g => g.people)], IS_TOUCH));
             }
             stage.add(paintPitMarks(entry.marks, (x, z) => getTrackSurfaceHit(x, z)?.point.y ?? null, IS_TOUCH ? 4 : 8));
             trackside = buildTrackside(trackLine, behind, { signs, plates, posts: weather.lamps, name: circuit.name.toUpperCase(), screens: circuit.screens, bridges: circuit.bridges, anisotropy: IS_TOUCH ? 2 : 8, lite: IS_TOUCH });

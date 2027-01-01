@@ -163,7 +163,7 @@ export function repairs(length, random) {
         const kind = random(), skew = (random() - 0.5) * 2.4;
         if (kind < 0.24) { jobs.push({ s, long: 90 + random() * 170, f0: 0, f1: 1, tone: 0.6 + random() * 0.4, skew }); s += 200; } // 길 전체를 새로 깐 구간
         else if (kind < 0.7) { const f = random() < 0.5 ? 0 : 1 / 3, two = random() < 0.4; jobs.push({ s, long: 50 + random() * 120, f0: f, f1: f + (two ? 2 : 1) / 3, tone: 0.55 + random() * 0.45, skew: skew * 0.5 }); s += 80; } // 포장 폭 하나나 둘
-        else { const f = 0.08 + random() * 0.66; jobs.push({ s, long: 7 + random() * 15, f0: f, f1: f + 0.1 + random() * 0.12, tone: 0.7 + random() * 0.35, skew: 0 }); } // 작은 보수
+        else { const f = 0.08 + random() * 0.66; jobs.push({ s, long: 7 + random() * 15, f0: f, f1: f + 0.1 + random() * 0.12, tone: 0.3 + random() * 0.25, skew: 0 }); } // 작은 보수
     }
     return jobs;
 }
