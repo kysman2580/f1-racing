@@ -1,114 +1,13 @@
 import * as THREE from 'three';
 import { randomFrom } from './pile.js';
+import { drawPerson } from './spectator.js';
 import { GLOW_HEAD, GLOW_POOL, NIGHT, WET, useGlow } from './track-look.js';
 
 const PEOPLE = 16;      // 그림 한 장에 담긴 사람 종류
-const SHIRTS = ['#a3262a', '#d9d8d2', '#28477f', '#b98a2e', '#3b6148', '#23252b', '#a8542c', '#66707c', '#8fa3b5', '#46393a'];
-const TROUSERS = ['#2b3444', '#1d1f24', '#6d6450', '#3d4a5e', '#4a4038'];
-const SKINS = ['#d9a583', '#b57d58', '#7c5137', '#e2b595', '#96643f'];
-const HAIR = ['#1b1512', '#2e2018', '#5a3f28', '#8a6a42', '#77736e'];
-
-/** 색을 밝게(+) 또는 어둡게(-) */
-function tone(hex, amount) {
-    const n = parseInt(hex.slice(1), 16), f = 1 + amount;
-    return `rgb(${[n >> 16, n >> 8 & 255, n & 255].map(v => Math.min(255, v * f) | 0)})`;
-}
-
-/**
- * 한 사람을 그린다. x: 가운데, y: 칸 위쪽 (칸은 128x256, 발은 252). 빛은 왼쪽 위에서 온다.
- * pose: 'rest' 쉬는 자세, 'cheer' 두 팔을 든 자세, 'phone' 휴대폰으로 찍는 자세
- */
-function drawPerson(g, x, y, pose, seed, umbrella) {
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 3; i++) random();
-    const pick = list => list[random() * list.length | 0];
-    const skin = pick(SKINS), shirt = pick(SHIRTS), trousers = pick(TROUSERS), hair = pick(HAIR);
-    const build = 0.88 + random() * 0.26, jacket = random() < 0.4, cap = random() < 0.42, long = !cap && random() < 0.4, glasses = random() < 0.4, sleeves = jacket || random() < 0.25, folded = random() < 0.4, bag = random() < 0.3;
-    const shade = (x0, x1, colour, lit = 0.22, dark = -0.45) => { const f = g.createLinearGradient(x0, 0, x1, 0); f.addColorStop(0, tone(colour, lit * 0.6)); f.addColorStop(0.3, tone(colour, lit)); f.addColorStop(1, tone(colour, dark)); return f; };
-    const limb = (points, width, colour, end = width) => {
-        // 어두운 테두리를 먼저 깔고 그 위에 밝은 면을 조금 비껴 겹쳐 둥글게 보이게 한다
-        for (const [w, dx, amount] of [[1, 0, -0.42], [0.74, -1.2, 0], [0.34, -2.4, 0.2]]) {
-            g.strokeStyle = tone(colour, amount);
-            for (let i = 0; i < points.length - 1; i++) {
-                g.lineWidth = (i === points.length - 2 ? end : width) * w;
-                g.beginPath(); g.moveTo(x + points[i][0] + dx, y + points[i][1]); g.lineTo(x + points[i + 1][0] + dx, y + points[i + 1][1]); g.stroke();
-            }
-        }
-    };
-    g.lineCap = g.lineJoin = 'round';
-    // 다리와 신발
-    for (const side of [1, -1]) {
-        limb([[side * 8 * build, 158], [side * 9.5 * build, 204], [side * 10 * build, 242]], 16 * build, trousers, 12.5 * build);
-        g.fillStyle = side > 0 ? '#17181b' : '#24262b';
-        g.beginPath(); g.ellipse(x + side * 11 * build, y + 248, 8, 4.5, 0, 0, 7); g.fill();
-    }
-    const w = 23 * build, arm = sleeves ? shirt : skin;
-    const drawArm = side => {
-        const shoulder = [side * (w - 3), 92];
-        let elbow, hand;
-        if (pose === 'cheer') { elbow = [side * (w + 11), 66 - random() * 6]; hand = [side * (w + 4 + random() * 9), 32 + random() * 8]; }
-        else if (pose === 'phone') { elbow = [side * (w + 3), 118]; hand = [side * 7, 78]; }
-        else if (folded) { elbow = [side * (w + 4), 126]; hand = [-side * 9, 121 + side * 3]; }
-        else { elbow = [side * (w + 5), 126]; hand = [side * (w + 3), 160]; }
-        limb([elbow, hand], 9.5 * build, arm, 8 * build);
-        limb([shoulder, elbow], 13 * build, shirt, 12 * build);
-        g.fillStyle = tone(skin, side < 0 ? 0.08 : -0.18);
-        g.beginPath(); g.ellipse(x + hand[0], y + hand[1], 4.8, 5.8, 0, 0, 7); g.fill();
-    };
-    if (pose === 'cheer') { drawArm(1); drawArm(-1); }
-    // 몸통
-    g.fillStyle = shade(x - w, x + w, shirt);
-    g.beginPath();
-    g.moveTo(x - 8, y + 80); g.quadraticCurveTo(x - w, y + 83, x - w, y + 96); g.lineTo(x - w * 0.86, y + 128); g.lineTo(x - w * 0.9, y + 166);
-    g.quadraticCurveTo(x, y + 172, x + w * 0.9, y + 166); g.lineTo(x + w * 0.86, y + 128); g.lineTo(x + w, y + 96); g.quadraticCurveTo(x + w, y + 83, x + 8, y + 80);
-    g.fill();
-    g.lineWidth = 2; // 옷 주름
-    for (let i = 0; i < 6; i++) {
-        const fy = y + 104 + random() * 54, fx = x + (random() - 0.5) * w * 1.3;
-        g.strokeStyle = i % 2 ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.1)';
-        g.beginPath(); g.moveTo(fx - 8, fy); g.quadraticCurveTo(fx, fy + 5, fx + 9, fy - 2 + random() * 6); g.stroke();
-    }
-    if (jacket) {
-        g.fillStyle = tone(pick(SHIRTS), 0); g.beginPath(); g.moveTo(x - 6, y + 81); g.lineTo(x + 6, y + 81); g.lineTo(x + 3, y + 122); g.lineTo(x - 3, y + 122); g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y + 120); g.lineTo(x, y + 168); g.stroke();
-    } else if (random() < 0.5) { g.fillStyle = 'rgba(240,240,236,0.6)'; g.fillRect(x - 9, y + 104, 18, 6 + random() * 9); }
-    if (bag) { g.strokeStyle = '#1c1a18'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(x - w * 0.72, y + 84); g.lineTo(x + w * 0.8, y + 156); g.stroke(); }
-    if (pose !== 'cheer') { drawArm(1); drawArm(-1); }
-    // 목과 머리
-    g.fillStyle = tone(skin, -0.38);
-    g.fillRect(x - 5.5, y + 70, 11, 13);
-    if (long) { g.fillStyle = tone(hair, -0.1); g.beginPath(); g.ellipse(x, y + 66, 15, 23, 0, 0, 7); g.fill(); }
-    const face = g.createRadialGradient(x - 5, y + 54, 2, x, y + 60, 18);
-    face.addColorStop(0, tone(skin, 0.16)); face.addColorStop(0.6, skin); face.addColorStop(1, tone(skin, -0.42));
-    g.fillStyle = face;
-    g.beginPath(); g.ellipse(x, y + 60, 11.5, 15.5, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(30,16,10,0.6)';
-    if (glasses) { g.fillStyle = '#0e1013'; g.fillRect(x - 10, y + 55, 20, 5.5); }
-    else for (const side of [-1, 1]) g.fillRect(x + side * 4.6 - 1.8, y + 57, 3.6, 2.4);
-    g.fillStyle = 'rgba(60,20,15,0.42)';
-    g.fillRect(x - 3.5, y + 67.5, 7, pose === 'cheer' ? 3.6 : 1.6);
-    g.fillStyle = 'rgba(0,0,0,0.13)'; g.beginPath(); g.moveTo(x + 1, y + 58); g.lineTo(x + 4, y + 65); g.lineTo(x, y + 65); g.fill();
-    g.fillStyle = cap ? shade(x - 13, x + 13, random() < 0.5 ? shirt : '#23252b') : shade(x - 13, x + 13, hair, 0.35);
-    g.beginPath(); g.ellipse(x, y + 53, 13, 12.5, 0, Math.PI, 0); g.fill();
-    if (cap) { g.fillStyle = 'rgba(12,12,14,0.9)'; g.beginPath(); g.ellipse(x - 1, y + 53.5, 13.5, 3.2, 0, 0, 7); g.fill(); }
-    else { g.beginPath(); g.moveTo(x - 12, y + 60); g.quadraticCurveTo(x - 11, y + 48, x + 2, y + 49); g.quadraticCurveTo(x + 11, y + 49, x + 12, y + 60); g.lineTo(x + 13, y + 50); g.lineTo(x - 13, y + 50); g.fill(); }
-    if (pose === 'phone') { g.fillStyle = '#0c0d10'; g.fillRect(x - 10, y + 63, 20, 12); g.fillStyle = '#39424f'; g.fillRect(x - 3, y + 65, 3, 3); }
-    if (umbrella) {
-        g.strokeStyle = '#15161a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x + 14, y + 128); g.lineTo(x + 4, y + 12); g.stroke();
-        const top = pick(SHIRTS), f = g.createLinearGradient(x - 58, y, x + 58, y + 44);
-        f.addColorStop(0, tone(top, 0.3)); f.addColorStop(0.55, top); f.addColorStop(1, tone(top, -0.5));
-        g.fillStyle = f;
-        g.beginPath(); g.moveTo(x - 60, y + 46); g.quadraticCurveTo(x - 46, y + 6, x, y + 4); g.quadraticCurveTo(x + 46, y + 6, x + 60, y + 46);
-        for (let k = 3; k > -3; k--) g.quadraticCurveTo(x + k * 20 - 10, y + 36, x + (k - 1) * 20, y + 46);
-        g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1.4;
-        for (const k of [-20, 0, 20]) { g.beginPath(); g.moveTo(x, y + 4); g.quadraticCurveTo(x + k * 0.8, y + 18, x + k, y + 42); g.stroke(); }
-    }
-}
 
 /** 네 줄: 쉬는 자세, 같은 사람이 팔을 든 자세, 휴대폰으로 찍는 자세, 우산을 쓴 자세 */
 function peopleTexture(lite) {
-    const canvas = document.createElement('canvas'), scale = lite ? 0.5 : 1;
+    const canvas = document.createElement('canvas'), scale = lite ? 0.75 : 1;
     canvas.width = 128 * PEOPLE * scale; canvas.height = 256 * 4 * scale;
     const g = canvas.getContext('2d');
     g.scale(scale, scale);
@@ -182,16 +81,16 @@ export function seatCrowd(seats, lite) {
                 vec3 glow = uNight > 0.01 ? texture2D(uGlow, (aSeat.xz - uGlowArea.xy) * uGlowArea.zw).rgb : vec3(0.0);
                 vPool = glow * glow * ${GLOW_POOL};
                 float beat = floor(uTime * 9.0 + aLook.y * 77.0);
-                vFlash = step(0.9985, fract(sin(beat * 12.9898 + aLook.x * 3.1 + aLook.z * 911.0) * 43758.5453));
+                vFlash = step(0.9985, fract(sin(beat * 12.9898 + aLook.x * 3.1 + aLook.z * 911.0) * 43758.5453)) * max(float(row == 2.0), smoothstep(50.0, 90.0, vFar));
                 gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
             }`,
-        // 밤에는 어둡고, 드문드문 카메라 플래시가 터진다
+        // 밤에는 어둡고, 드문드문 카메라 플래시가 터진다. 멀면 머리만 한 점으로, 가까우면 휴대폰에서 작게 빛난다
         fragmentShader: `uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar, uWet, uNight; varying vec2 vUv; varying vec3 vPool; varying float vFar, vShade, vFlash;
             void main() {
                 vec4 c = texture2D(map, vUv);
                 if (c.a < mix(0.5, 0.28, smoothstep(40.0, 220.0, vFar))) discard;
                 vec3 colour = c.rgb * c.rgb * vShade * mix(vec3(mix(1.0, 0.55, uWet)), 0.14 + min(vec3(0.8), vPool * 0.75), uNight);
-                colour = mix(colour, vec3(1.6), vFlash * mix(0.0, 1.0, max(uNight, 0.25)) * step(0.72, fract(vUv.y * 4.0)) * step(0.12, fract(vUv.x * 16.0)));
+                colour = mix(colour, vec3(1.6), vFlash * mix(0.0, 1.0, max(uNight, 0.25)) * smoothstep(1.0, 0.4, length((fract(vec2(vUv.x * 16.0, vUv.y * 4.0)) - vec2(0.5, 0.727)) * vec2(1.0, 2.0)) / mix(0.07, 0.34, smoothstep(25.0, 120.0, vFar))));
                 gl_FragColor = vec4(colour, 1.0);
                 #include <encodings_fragment>
                 gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFar));

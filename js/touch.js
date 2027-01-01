@@ -23,9 +23,9 @@ export class TouchControls {
             <div id="tSteer" aria-label="Steering pad"><span class="hint drag">Drag sideways to move the car</span><span class="hint wheel">Slide to steer</span><i id="tDot"></i><svg id="tWheel" viewBox="0 0 160 104" aria-hidden="true"><path class="rim" d="M44 6h72c10 0 15 4 20 11 9 11 15 24 15 38 0 17-6 33-16 41-7 5-16 2-18-6l-4-15c-1-5-4-7-9-7H56c-5 0-8 2-9 7l-4 15c-2 8-11 11-18 6C15 88 9 72 9 55c0-14 6-27 15-38C29 10 34 6 44 6z"/><path class="grip" d="M27 25c-7 9-11 19-11 30 0 14 5 27 12 34 3 3 7 1 8-3l5-20M133 25c7 9 11 19 11 30 0 14-5 27-12 34-3 3-7 1-8-3l-5-20"/><rect class="glass" x="55" y="19" width="50" height="27" rx="4"/><path class="lamps" d="M59 12.5h6M69 12.5h6M79 12.5h6M89 12.5h6"/><circle cx="46" cy="27" r="4"/><circle cx="114" cy="27" r="4"/><circle cx="46" cy="42" r="4"/><circle cx="114" cy="42" r="4"/><circle cx="68" cy="57" r="4.5"/><circle cx="92" cy="57" r="4.5"/></svg><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i><i class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16.5 4v16L5.5 12z"/></svg></i></div>
             <div id="tPedals">
                 <button type="button" id="tShift"><span>GEAR+</span></button>
-                <button type="button" id="tErs"><span>ERS</span></button>
-                <button type="button" id="tBrake"><span>BRAKE</span></button>
-                <button type="button" id="tGas"><span>GAS</span></button>
+                <button type="button" id="tErs"><span><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.6 2 5 13.4h5.3L8.9 22 19 9.6h-6.1z"/></svg>ERS</span></button>
+                <button type="button" id="tBrake" class="pedal"><span>BRAKE</span></button>
+                <button type="button" id="tGas" class="pedal"><span>GAS</span></button>
             </div>
             <div id="tTools">
                 <button type="button" id="tReset">Back to track</button>
@@ -87,6 +87,20 @@ export class TouchControls {
         this.pad.classList.remove('on');
         this.arrows.forEach(arrow => arrow.classList.remove('on'));
         this.show(0);
+    }
+
+    /** 단추에 상태를 비춘다. charge: 남은 ERS(0~1), ready: 지금 쓸 수 있는지, active: 쓰는 중인지, slowing: 차가 스스로 줄이는 중인지 */
+    light({ charge, ready, active, slowing }) {
+        if (slowing) this.glow = performance.now() + 280; // 밟았다 놓기를 잘게 되풀이해도 깜빡이지 않게
+        slowing = performance.now() < (this.glow || 0);
+        const now = `${Math.round(charge * 100)} ${ready} ${active} ${slowing}`;
+        if (!this.root || this.lit === now) return;
+        this.lit = now;
+        const ers = this.root.querySelector('#tErs');
+        ers.style.setProperty('--charge', Math.round(charge * 100) + '%');
+        ers.classList.toggle('spent', !ready);
+        ers.classList.toggle('live', active);
+        this.root.querySelector('#tBrake').classList.toggle('self', slowing);
     }
 
     /** 방향키는 누름과 뗌뿐이라 키보드처럼 부드럽게 붙여야 한다 */

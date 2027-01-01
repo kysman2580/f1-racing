@@ -4507,6 +4507,7 @@
             const ersBar = document.getElementById('ersBar');
             ersBar.style.transform = 'scaleX(' + ers.charge.toFixed(3) + ')';
             ersBar.classList.toggle('active', ers.active);
+            touch.light({ charge: ers.charge, ready: !ers.locked || ers.overtake > 0, active: ers.active, slowing: easing });
             const boost = document.getElementById('slipstream');
             const boostText = ers.overtake > 0 ? t('OVERTAKE {left}', { left: ers.overtake.toFixed(1) }) : t('SLIPSTREAM') + ' +' + Math.round(Math.min(towGain() * drivenStats().topSpeedKmh, F1_GEAR_MAX_SPEED[F1_GEARS - 1] * 100 - drivenStats().topSpeedKmh));
             if (boost.textContent !== boostText) boost.textContent = boostText;
