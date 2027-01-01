@@ -48,13 +48,13 @@ function marksTexture(anisotropy) {
     for (let i = 0; i < 240; i++) { // 노면의 굵은 알갱이 사이는 비어 있다
         g.clearRect(x + random() * w, random() * H, 1 + random() * 2, 2 + random() * 9);
     }
-    // 틈을 메운 타르: 굵기가 들쭉날쭉하고 군데군데 닳아 끊긴다. joint는 메우지 않은 가는 이음매
-    for (const [art, thick, worn] of [[ART.tar, 0.5, 70], [ART.joint, 0.16, 150]]) {
+    // 틈을 메운 타르: 굵기가 들쭉날쭉하고 군데군데 닳아 끊긴다. joint는 기계로 반듯하게 이은 가는 이음매
+    for (const [art, thick, worn, sway] of [[ART.tar, 0.5, 70, 0.07], [ART.joint, 0.11, 420, 0]]) {
         [x, w] = box(art);
         const phase = random() * 6;
         for (let y = 0; y < H; y++) {
             const turn = y / H * Math.PI * 2, half = w * thick / 2 * (1 + 0.22 * Math.sin(turn * 5 + phase) + 0.16 * Math.sin(turn * 13) + (random() - 0.5) * 0.3);
-            const mid = x + w / 2 + w * 0.07 * Math.sin(turn * 3 + phase);
+            const mid = x + w / 2 + w * sway * Math.sin(turn * 3 + phase);
             g.fillStyle = `rgba(0,0,0,${0.72 + random() * 0.2})`;
             g.fillRect(mid - half, y, half * 2, 1);
         }
@@ -146,7 +146,7 @@ class Strips {
 
 /** 노면의 왼쪽 끝(0)에서 오른쪽 끝(1)까지의 옆 위치. 끝이 뚝뚝 바뀌는 곳은 고르게 펴서 이음매가 꺾이지 않게 한다 */
 export function acrossRoad(line) {
-    const n = line.count, SPAN = 4, smooth = side => line.points.map((_, i) => { let sum = 0; for (let k = -SPAN; k <= SPAN; k++) sum += line.points[(i + k + n) % n][side]; return sum / (SPAN * 2 + 1); });
+    const n = line.count, SPAN = 9, smooth = side => line.points.map((_, i) => { let sum = 0; for (let k = -SPAN; k <= SPAN; k++) sum += line.points[(i + k + n) % n][side]; return sum / (SPAN * 2 + 1); });
     const lefts = smooth(3), rights = smooth(4);
     return (s, f) => {
         s = line.wrap(s);
@@ -181,14 +181,14 @@ function pave(line, paving, marks, { random, lite }) {
         }
         const seam = Math.min(0.5, tone * 0.6);
         for (const t of [0, 1]) marks.ribbon(Array.from({ length: cols + 1 }, (_, c) => { const f = f0 + wide * c / cols, at = end(f, t); return [at, across(at, f), seam * wear(0.6, 1)]; }), 0.36, ART.tar, 9, random());
-        for (const f of [f0, f1]) if (f > 0.02 && f < 0.98) marks.ribbon(Array.from({ length: n + 1 }, (_, i) => { const at = end(f, i / n); return [at, across(at, f), seam * wear(0.45, 0.95)]; }), 0.32, ART.tar, 9, random());
+        for (const f of [f0, f1]) if (f > 0.02 && f < 0.98) marks.ribbon(Array.from({ length: n + 1 }, (_, i) => { const at = end(f, i / n); return [at, across(at, f), seam * wear(0.45, 0.95)]; }), 0.7, ART.joint, 9, random());
     }
     // 포장 폭 사이의 이음매는 한 바퀴 내내 이어지고, 군데군데 옅어진다
-    for (const f of [1 / 3, 2 / 3]) {
+    for (const f of [1 / 3, 2 / 3]) { // 진하거나 구불거리면 길 전체가 금 간 것처럼 보인다
         const path = [], step = lite ? 18 : 10, n = Math.ceil(line.length / step);
-        let tone = 0.4;
-        for (let i = 0; i <= n; i++) { tone = Math.max(0.12, Math.min(0.75, tone + (random() - 0.5) * 0.22)); const s = Math.min(line.length - 0.01, i * step); path.push([s, across(s, f), tone]); }
-        marks.ribbon(path, 0.6, ART.joint, 12);
+        let tone = 0.2;
+        for (let i = 0; i <= n; i++) { tone = Math.max(0.04, Math.min(0.4, tone + (random() - 0.5) * 0.14)); const s = Math.min(line.length - 0.01, i * step); path.push([s, across(s, f), tone]); }
+        marks.ribbon(path, 0.5, ART.joint, 12);
     }
     // 금을 따라 구불구불 메운 타르. 몇 줄씩 모여 있다
     for (let s = 150; s < line.length - 150; s += 130 + random() * (lite ? 520 : 330)) {

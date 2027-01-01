@@ -143,8 +143,15 @@ export class Weather {
                     vec3 q = d * 210.0, cell = floor(q); float spark = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
                     float star = step(0.9965, spark) * smoothstep(0.55, 0.0, length(fract(q) - 0.5)) * (0.7 + 0.3 * sin(uTime * 3.0 + spark * 900.0));
                     vec3 moon = normalize(vec3(-0.45, 0.32, 0.83)); float close = dot(d, moon), veil = smoothstep(0.45, 0.8, c);
-                    fair += vec3(0.75, 0.82, 1.0) * star * smoothstep(0.04, 0.2, up) * (1.0 - veil);
-                    fair += vec3(0.95, 0.93, 0.86) * smoothstep(0.99972, 0.99980, close) * (0.75 + 0.25 * noise(d.xy * 90.0)) + vec3(0.10, 0.13, 0.19) * pow(max(close, 0.0), 60.0) + vec3(0.12, 0.14, 0.18) * pow(max(close, 0.0), 900.0);
+                    // 달은 화면 위의 거리로 잰다. 각도로 재면 넓은 화각의 가장자리에서 달걀처럼 늘어난다
+                    vec3 seen = (viewMatrix * vec4(d, 0.0)).xyz, centre = (viewMatrix * vec4(moon, 0.0)).xyz;
+                    vec2 face = (seen.xy / max(-seen.z, 0.01) - centre.xy / max(-centre.z, 0.01)) / 0.029; float edge = length(face), disc = step(0.9, close) * step(0.02, -seen.z) * step(0.02, -centre.z) * smoothstep(1.02, 0.96, edge);
+                    fair += vec3(0.75, 0.82, 1.0) * star * smoothstep(0.04, 0.2, up) * (1.0 - veil) * (1.0 - disc);
+                    if (disc > 0.0) { // 어두운 바다와 밝은 고지, 살짝 어두워지는 가장자리
+                        float sea = smoothstep(0.42, 0.68, noise(face * 1.7 + 4.3) * 0.7 + noise(face * 4.1 + 9.1) * 0.3), pits = noise(face * 11.0);
+                        fair += vec3(0.86, 0.84, 0.78) * disc * (0.98 - 0.5 * sea) * (0.9 + 0.2 * pits) * (1.0 - 0.3 * pow(min(edge, 1.0), 4.0));
+                    }
+                    fair += vec3(0.10, 0.13, 0.19) * pow(max(close, 0.0), 60.0) + vec3(0.12, 0.14, 0.18) * pow(max(close, 0.0), 900.0);
                     fair = mix(fair, fair * 0.6 + vec3(0.026, 0.032, 0.045) * (0.6 + 3.0 * pow(max(close, 0.0), 14.0)), veil * smoothstep(0.02, 0.2, up) * 0.8);
                     colour = mix(colour, mix(fair, dark, uWet), uNight);
                     gl_FragColor = vec4(colour, uAmount);
